@@ -9,7 +9,7 @@ assert.ok(flags.length <= 1 && flags.every(flag => ['--model', '--unauthorized']
 const expectModel = flags.includes('--model');
 const unauthorized = flags.includes('--unauthorized');
 const modelError = unauthorized ? 'MODEL_UNAUTHORIZED' : 'MODEL_NOT_CONFIGURED';
-const latencySamples = expectModel || unauthorized ? 1 : 30;
+const latencySamples = 1;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function request(path, { token, body, code = 200, status } = {}) {
@@ -51,6 +51,19 @@ if (!expectModel && !unauthorized) assert.equal(capabilities.modelStatus, 'NOT_C
 const courses = await request('/chat/courses', { token });
 const courseId = courses.find(course => course.courseName === '计算机网络')?.id;
 assert.ok(courseId, 'original sample course missing');
+
+if (!expectModel && !unauthorized) {
+  await request('/agent/runs', {
+    token, status: 200, code: 40911,
+    body: { clientRequestId: randomUUID(), mode: 'profile', message: '建立学习画像' },
+  });
+  await request('/chat/send', {
+    token, status: 200, code: 40911,
+    body: { mode: 'learning_qa', courseKnowledgeId: courseId, content: 'TCP 三次握手的作用是什么？' },
+  });
+  console.log(JSON.stringify({ noKeyBehavior: 'verified', modelResult: modelError }));
+  process.exit(0);
+}
 
 const getRun = id => request(`/agent/runs/${id}`, { token });
 const create = body => request('/agent/runs', {
@@ -169,4 +182,3 @@ console.log(JSON.stringify({
   planningStages: 4, firstStageP95Ms: p95, firstStageMs: stages, testedWithModel: expectModel,
   modelResult: expectModel ? 'VERIFIED' : modelError,
 }));
-if (!expectModel && !unauthorized) assert.ok(p95 <= 1000, 'local SSE first-stage p95 exceeded 1000 ms');

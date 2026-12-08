@@ -172,13 +172,20 @@ class FirstRoundRecheckIntegrationTest {
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.modelStatus").value("NOT_CONFIGURED"))
                 .andExpect(jsonPath("$.data.engine").value("native"));
+        mvc.perform(get("/agent/model/readiness"))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.status").value("NOT_CONFIGURED"))
+                .andExpect(jsonPath("$.data.usable").value(false));
         mvc.perform(get("/agent/model/config").header("Token", token))
-                .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.configStatus").value("NOT_CONFIGURED"))
-                .andExpect(jsonPath("$.data.effective.configured").value(false));
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value(41010));
         mvc.perform(post("/agent/model/config/test").header("Token", token))
-                .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.testCode").value("NOT_CONFIGURED"));
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value(41010));
+        mvc.perform(post("/agent/runs").header("Token", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(Map.of("clientRequestId", UUID.randomUUID().toString(),
+                                "mode", "profile", "message", "建立学习画像"))))
+                .andExpect(jsonPath("$.code").value(40911));
         // 空 Key 下资料库与识题能力查询仍可用（不因模型未配置而整体不可用）。
         mvc.perform(get("/agent/materials/capabilities").header("Token", token))
                 .andExpect(jsonPath("$.code").value(200));

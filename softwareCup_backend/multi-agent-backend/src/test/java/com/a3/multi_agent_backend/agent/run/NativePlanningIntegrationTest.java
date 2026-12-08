@@ -41,7 +41,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @ActiveProfiles("demo")
 @AutoConfigureMockMvc
 @SpringBootTest(properties = {"app.env-imports=optional:file:./.env.m4-unused[.properties]",
-        "agent.runtime.worker-enabled=false"})
+        "agent.runtime.worker-enabled=false",
+        "model.deepseek.api-key=local-test-no-network",
+        "model.deepseek.base-url=http://127.0.0.1:1"})
 class NativePlanningIntegrationTest {
     @Autowired private AgentRunStore store;
     @Autowired private PublicCourseCatalog catalog;
@@ -381,6 +383,7 @@ class NativePlanningIntegrationTest {
         String session = asking.path("sessionId").asText();
         String event = asking.path("eventId").asText();
         var aside = replyTo(asking, "先插一个问题，TCP 三次握手为什么需要三次？");
+        assertThat(aside.path("mode").asText()).isEqualTo("learning_qa");
         assertThat(aside.at("/pendingContext/eventId").asText()).isEqualTo(event);
         assertThat(aside.path("needReply").asBoolean()).isFalse();
         assertThat(aside.at("/assistantMessage/content").asText()).doesNotContain("开启新对话");

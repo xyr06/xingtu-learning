@@ -50,7 +50,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @SpringBootTest(properties = {
         "app.env-imports=optional:file:./.env.chat-delete-unused[.properties]",
-        "agent.engine=native", "agent.runtime.worker-enabled=false"
+        "agent.engine=native", "agent.runtime.worker-enabled=false",
+        "model.deepseek.api-key=local-test-no-network",
+        "model.deepseek.base-url=http://127.0.0.1:1"
 })
 class ChatSessionDeletionIntegrationTest {
     @Autowired private MockMvc mvc;

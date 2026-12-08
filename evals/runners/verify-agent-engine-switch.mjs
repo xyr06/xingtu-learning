@@ -74,7 +74,8 @@ const sharedEnv = {
   XFYUN_AGENT_API_SECRET: fixtureSecret,
   XFYUN_ROUTER_FLOW_ID: 'fixture-router',
   XFYUN_PROFILE_BUILD_FLOW_ID: 'fixture-profile',
-  DEEPSEEK_API_KEY: '',
+  DEEPSEEK_API_KEY: 'local-test-no-network',
+  DEEPSEEK_BASE_URL: 'http://127.0.0.1:1',
   QWEN_LONG_API_KEY: '',
   QWEN_VL_API_KEY: '',
 };
@@ -174,8 +175,10 @@ try {
     bootOrder.push(capabilities.engine);
     const courses = await request(base, '/chat/courses', { token });
     await request(base, '/profile/build', { token, body: { inputText: '建立学习档案' }, code: 40910 });
-    await request(base, '/chat/send', { token, body: { content: '建立学习档案', mode: 'auto' }, code: 40910 });
     assert.deepEqual(await request(base, '/chat/sessions', { token }), []);
+    const nativeChat = await request(base, '/chat/send', { token, body: { content: '建立学习档案', mode: 'auto' } });
+    assert.equal(nativeChat.needReply, true);
+    assert.equal(nativeChat.mode, 'profile_build');
     const run = await request(base, '/agent/runs', { token, body: nativeBody, status: 202 });
     assert.equal(run.status, 'WAITING_INPUT');
     const timeline = `/agent/runs/${run.runId}/timeline`;
@@ -251,8 +254,12 @@ try {
     const chat = `/chat/messages?sessionId=${legacy.continuation.sessionId}`;
     const before = await request(base, chat, auth);
     await request(base, chat, { token: otherToken, code: 404 });
-    await request(base, '/chat/send', { ...auth, body: legacy.continuation, code: 40910 });
-    assert.deepEqual(await request(base, chat, auth), before);
+    const stale = await request(base, '/chat/send', { ...auth, body: legacy.continuation });
+    assert.match(stale.assistantMessage.content, /旧会话流程/);
+    assert.equal(stale.needReply, false);
+    assert.equal(stale.artifact, null);
+    const after = await request(base, chat, auth);
+    assert.deepEqual(after.slice(0, before.length), before);
     const newRun = await request(base, '/agent/runs', { ...auth, body: { ...nativeBody, clientRequestId: randomUUID() }, status: 202 });
     assert.notEqual(newRun.runId, run.runId);
   });

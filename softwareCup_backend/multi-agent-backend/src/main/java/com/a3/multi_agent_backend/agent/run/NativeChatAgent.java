@@ -491,8 +491,10 @@ public class NativeChatAgent {
             if (value.has("answerStatus")) payload.put("qaMessageId", run.runId().replace("-", ""));
             return new Turn(payload, null, state.taskId());
         }
-        return new Turn(message(value == null ? "任务未完成，请重新发起。"
-                : value.path("message").asText("任务未完成，请重新发起。")), null, state.taskId());
+        var failure = new LinkedHashMap<>(message(value == null ? "任务未完成，请重新发起。"
+                : value.path("message").asText("任务未完成，请重新发起。")));
+        if (state.mode() == Mode.LEARNING_QA) failure.put("mode", mode);
+        return new Turn(failure, null, state.taskId());
     }
 
     private Turn waiting(AgentRun.View run, AgentRunStore.State state, String text) {

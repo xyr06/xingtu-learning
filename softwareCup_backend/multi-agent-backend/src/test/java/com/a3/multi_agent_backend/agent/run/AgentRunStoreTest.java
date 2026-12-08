@@ -71,7 +71,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("demo")
 @AutoConfigureMockMvc
 @SpringBootTest(properties = {"app.env-imports=optional:file:./.env.m3-unused[.properties]",
-        "agent.runtime.worker-enabled=false"})
+        "agent.runtime.worker-enabled=false",
+        "model.deepseek.api-key=local-test-no-network",
+        "model.deepseek.base-url=http://127.0.0.1:1"})
 class AgentRunStoreTest {
     private static final String QUESTION = "TCP 如何处理未确认的数据？";
     @Autowired private AgentRunStore store;

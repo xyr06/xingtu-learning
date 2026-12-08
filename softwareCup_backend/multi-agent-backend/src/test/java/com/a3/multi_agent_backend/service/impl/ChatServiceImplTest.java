@@ -1,6 +1,7 @@
 package com.a3.multi_agent_backend.service.impl;
 
 import com.a3.multi_agent_backend.agent.AgentEngineSelection;
+import com.a3.multi_agent_backend.agent.credential.AgentModelConfigService;
 import com.a3.multi_agent_backend.agent.run.AgentRunStore;
 import com.a3.multi_agent_backend.agent.retrieval.CourseCitationAccess;
 import com.a3.multi_agent_backend.common.BusinessException;
@@ -83,6 +84,7 @@ class ChatServiceImplTest {
     void setUp() {
         chatService = new ChatServiceImpl();
         ReflectionTestUtils.setField(chatService, "engine", new AgentEngineSelection("legacy"));
+        ReflectionTestUtils.setField(chatService, "modelConfigs", mock(AgentModelConfigService.class));
         ReflectionTestUtils.setField(chatService, "chatSessionMapper", chatSessionMapper);
         ReflectionTestUtils.setField(chatService, "chatMessageMapper", chatMessageMapper);
         ReflectionTestUtils.setField(chatService, "learningProfileService", learningProfileService);
