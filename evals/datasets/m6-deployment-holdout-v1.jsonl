@@ -1,0 +1,5 @@
+{"id":"deploy-hold-01","group":"fresh-container-install","fixture":"新目录、空 MySQL、仅项目原创资料、无人配置过的工作区","expected":"环境准备后 15 分钟内完成启动、注册、规划及客观练习。"}
+{"id":"deploy-hold-02","group":"missing-deepseek-key","fixture":"没有 DeepSeek 凭据，已加载公有课程资料","expected":"真实答疑运行明确报告 MODEL_NOT_CONFIGURED，规划仍可确认。"}
+{"id":"deploy-hold-03","group":"unauthorized-provider","fixture":"隔离的本地 HTTP 替身返回模型 401","expected":"运行报告 MODEL_UNAUTHORIZED，无答案及引用发布。"}
+{"id":"deploy-hold-04","group":"outbound-workflow-audit","fixture":"所有讯飞变量为空，审计 JVM 发送的数据包；原创场景贯穿原生能力","expected":"无发往讯飞域名的请求；规划正常提交。"}
+{"id":"deploy-hold-05","group":"same-origin-stage-latency","fixture":"H5 和同源代理，空闲本机网络，至少 30 个 Agent SSE 运行","expected":"受理后首个有效阶段事件 p95 不超过 1 秒。"}

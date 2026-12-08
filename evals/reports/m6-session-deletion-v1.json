@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-03",
+  "environment": "Windows, Java 17, isolated MySQL 9.4",
+  "integrationTests": [
+    {
+      "name": "deletingSessionWhileAnswerIsInProgressDiscardsLateMessageAndCitation",
+      "result": "passed",
+      "fixture": "Paused native course QA returning a synthetic answer with a citation",
+      "assertions": [
+        "The user message is visible in the database while the provider is paused",
+        "A different user cannot delete the session",
+        "The owner can delete it before the provider returns",
+        "The late answer returns business code 404",
+        "The session, messages and citation artifacts are absent after completion"
+      ]
+    },
+    {
+      "name": "deletingSessionWhileLegacyDailyDraftIsInProgressDiscardsItsLateArtifact",
+      "result": "passed",
+      "fixture": "Paused legacy plan generation with an imported chat path",
+      "assertions": [
+        "The owner can delete the session while generation is paused",
+        "The late draft returns business code 404",
+        "The session, messages and artifacts remain absent"
+      ]
+    }
+  ],
+  "backendVerification": { "discovered": 222, "passed": 213, "failures": 0, "errors": 0, "skipped": 9 },
+  "engineSwitchRegression": { "bootOrder": ["native", "legacy", "native"], "passed": true },
+  "nativeCourseQaLive": {
+    "test": "VerifiedCourseQaLiveTest",
+    "model": "deepseek-flash",
+    "providerRequests": 2,
+    "elapsedMs": 2242,
+    "passed": true
+  }
+}

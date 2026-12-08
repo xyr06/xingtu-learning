@@ -1,0 +1,86 @@
+{
+  "courseName": "数据结构",
+  "courseVersion": "v1",
+  "courseId": "demo-ds-v1",
+  "dataVersion": "d5-2026.12",
+  "title": "数据结构 · 二分查找专项演示题集",
+  "summary": "项目内编写的「二分查找」演示题库（6 道，含单选、多选、判断与填空），用于演示定向组卷的题库复用、练习提交、成绩与错题链路。",
+  "questions": [
+    {
+      "type": "single",
+      "stem": "对长度为 n 的有序数组使用标准的二分查找，单次查找的时间复杂度是？",
+      "options": ["A. O(1)", "B. O(log n)", "C. O(n)", "D. O(n log n)"],
+      "answer": "B",
+      "analysis": "每次比较后候选区间长度大约减半，因此比较次数随 n 对数增长，时间复杂度为 O(log n)。",
+      "knowledgePoints": ["二分查找"],
+      "chapterTitle": "查找算法",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 数据结构课程补齐，2026-12）"
+    },
+    {
+      "type": "single",
+      "stem": "二分查找对输入数据的必要前提是什么？",
+      "options": [
+        "A. 所有元素互不相同",
+        "B. 元素有序且支持按下标随机访问",
+        "C. 数据必须用链表存储",
+        "D. 元素个数必须是 2 的整数次幂"
+      ],
+      "answer": "B",
+      "analysis": "二分查找依赖有序性判断该往哪一半收缩，同时依赖 O(1) 的下标访问能力；链表无法在 O(1) 内定位中间结点，所以标准二分查找需要顺序存储。",
+      "knowledgePoints": ["二分查找"],
+      "chapterTitle": "查找算法",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 数据结构课程补齐，2026-12）"
+    },
+    {
+      "type": "single",
+      "stem": "在升序数组 [1, 3, 5, 7, 9, 11, 13] 中查找 7，若中点下标取 (left + right) / 2 向下取整，第一步比较的元素是？",
+      "options": ["A. 3", "B. 5", "C. 7", "D. 9"],
+      "answer": "C",
+      "analysis": "初始 left=0、right=6，中点下标为 (0+6)/2=3，arr[3]=7，与目标相等，第一步即命中。",
+      "knowledgePoints": ["二分查找"],
+      "chapterTitle": "查找算法",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 数据结构课程补齐，2026-12）"
+    },
+    {
+      "type": "multiple",
+      "stem": "关于二分查找的实现与性质，下列说法正确的是？",
+      "options": [
+        "A. 每次比较后可以排除掉大约一半的候选区间",
+        "B. 循环实现既可用 [left, right] 闭区间，也可用 [left, right) 半开区间，但两种写法的边界更新不同",
+        "C. 在有序链表上也能达到 O(log n) 的单次查找",
+        "D. 查找失败时得到的边界位置可用于确定目标值的插入位置"
+      ],
+      "answer": "A,B,D",
+      "analysis": "二分查找的核心是每次排除一半区间；闭区间与半开区间的循环条件和中点更新不同，必须整体统一；失败的边界可用于定位插入点。链表不支持随机访问，定位中点是 O(n)，因此 C 错误。",
+      "knowledgePoints": ["二分查找"],
+      "chapterTitle": "查找算法",
+      "difficulty": "中等",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 数据结构课程补齐，2026-12）"
+    },
+    {
+      "type": "judge",
+      "stem": "如果二分查找的区间更新写错，导致候选区间在迭代中没有缩小，循环可能无法结束。",
+      "options": [],
+      "answer": "正确",
+      "analysis": "二分查找要求每轮迭代都严格缩小候选区间；若把 left 更新为 mid 而不是 mid+1 之类的写法，可能在中点停留，形成死循环。",
+      "knowledgePoints": ["二分查找"],
+      "chapterTitle": "查找算法",
+      "difficulty": "中等",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 数据结构课程补齐，2026-12）"
+    },
+    {
+      "type": "fill",
+      "stem": "二分查找的英文名称是____（用空格分隔的两个单词，例如 linear search 的形式）。",
+      "options": [],
+      "answer": "binary search",
+      "analysis": "二分查找（折半查找）的英文是 binary search；判定时会忽略空格与大小写。",
+      "knowledgePoints": ["二分查找"],
+      "chapterTitle": "查找算法",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 数据结构课程补齐，2026-12）"
+    }
+  ]
+}

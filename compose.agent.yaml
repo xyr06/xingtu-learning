@@ -1,0 +1,86 @@
+name: software-cup-agent
+
+services:
+  db:
+    image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+    environment:
+      MYSQL_DATABASE: software_cup_demo
+      MYSQL_USER: demo
+      MYSQL_PASSWORD: ${AGENT_DB_PASSWORD:?set AGENT_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${AGENT_DB_ROOT_PASSWORD:?set AGENT_DB_ROOT_PASSWORD}
+    volumes:
+      - agent-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1" >/dev/null']
+      start_period: 10s
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SERVER_ADDRESS: 0.0.0.0
+      APP_ENV_IMPORTS: 'optional:file:/app/.env.disabled[.properties]'
+      DEMO_DB_URL: 'jdbc:mysql://db:3306/software_cup_demo?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false'
+      DEMO_DB_USERNAME: demo
+      DEMO_DB_PASSWORD: ${AGENT_DB_PASSWORD:?set AGENT_DB_PASSWORD}
+      DEMO_JWT_SECRET: ${AGENT_JWT_SECRET:?set AGENT_JWT_SECRET}
+      AGENT_ENGINE: ${AGENT_ENGINE:-native}
+      # D12：整台实例共用一个服务端模型 Key，由部署环境（.env.agent / 平台环境变量）注入；
+      # 本机一键启动不把 Key 落盘。留空则模型状态为 NOT_CONFIGURED
+      # （答疑/规划入口 40911），资料原文与历史仍可用。普通账号不再绑定个人 Key。
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      AGENT_DEEPSEEK_MODEL: ${AGENT_DEEPSEEK_MODEL:-deepseek-flash}
+      # 内部密钥（归档用）：历史「账号自备 Key」密文的解密材料，应用路径不再读取。
+      AGENT_CREDENTIAL_MASTER_KEY: ${AGENT_CREDENTIAL_MASTER_KEY:-}
+      AGENT_RUNTIME_HISTORY_RETENTION_DAYS: ${AGENT_RUNTIME_HISTORY_RETENTION_DAYS:-30}
+      AGENT_DEEPSEEK_SESSION_THINKING: ${AGENT_DEEPSEEK_SESSION_THINKING:-false}
+      AGENT_DEEPSEEK_SESSION_STREAMING: ${AGENT_DEEPSEEK_SESSION_STREAMING:-false}
+      XFYUN_AGENT_API_KEY: ${XFYUN_AGENT_API_KEY:-}
+      XFYUN_AGENT_API_SECRET: ${XFYUN_AGENT_API_SECRET:-}
+      XFYUN_PROFILE_BUILD_FLOW_ID: ${XFYUN_PROFILE_BUILD_FLOW_ID:-}
+      XFYUN_PROFILE_UPDATE_FLOW_ID: ${XFYUN_PROFILE_UPDATE_FLOW_ID:-}
+      XFYUN_PATH_GENERATE_FLOW_ID: ${XFYUN_PATH_GENERATE_FLOW_ID:-}
+      XFYUN_DAILY_PLAN_FLOW_ID: ${XFYUN_DAILY_PLAN_FLOW_ID:-}
+      XFYUN_ROUTER_FLOW_ID: ${XFYUN_ROUTER_FLOW_ID:-}
+      XFYUN_LEARNING_PATH_UPDATE_FLOW_ID: ${XFYUN_LEARNING_PATH_UPDATE_FLOW_ID:-}
+      XFYUN_DAILY_PLAN_UPDATE_FLOW_ID: ${XFYUN_DAILY_PLAN_UPDATE_FLOW_ID:-}
+      XFYUN_LEARNING_QA_FLOW_ID: ${XFYUN_LEARNING_QA_FLOW_ID:-}
+      XFYUN_LEARNING_ASSESSMENT_FLOW_ID: ${XFYUN_LEARNING_ASSESSMENT_FLOW_ID:-}
+      XFYUN_COURSE_KNOWLEDGE_FLOW_ID: ${XFYUN_COURSE_KNOWLEDGE_FLOW_ID:-}
+      XFYUN_QUESTION_MAPPING_FLOW_ID: ${XFYUN_QUESTION_MAPPING_FLOW_ID:-}
+    volumes:
+      - agent-uploads:/app/uploads-demo
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ready"]
+      start_period: 25s
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  h5:
+    build:
+      context: .
+      dockerfile: deploy/h5.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${AGENT_H5_PORT:-8090}:80'
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null http://127.0.0.1/api/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  agent-db:
+  agent-uploads:

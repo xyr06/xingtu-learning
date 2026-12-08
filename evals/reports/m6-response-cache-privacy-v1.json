@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "database": "Isolated MySQL 9.4",
+    "server": "Java 17 backend over local HTTP",
+    "providers": "Local workflow fixture"
+  },
+  "backendRegression": {
+    "discovered": 230,
+    "passed": 221,
+    "skipped": 9,
+    "failures": 0,
+    "asyncRequestContextCleared": true
+  },
+  "frontendRegression": {
+    "command": "node --test evals/runners/verify-chat-handoff.mjs evals/runners/verify-request-cache.mjs",
+    "passed": 9,
+    "cacheSpecificCases": 5,
+    "failures": 0,
+    "h5Build": "passed",
+    "appResourceBuild": "passed"
+  },
+  "httpSmoke": {
+    "runner": "evals/runners/verify-agent-engine-switch.mjs",
+    "bootOrder": ["native", "legacy", "native"],
+    "nativeWorkflowFixtureRequests": 0,
+    "legacyWorkflowFixtureRequests": 4,
+    "protectedResponsesProhibitCaching": true,
+    "timelineAndChatRejectOtherAccounts": true,
+    "unauthenticatedTimelineResponseProhibitsCaching": true,
+    "resumedStreamProhibitsCachingAndTransformation": true
+  },
+  "scope": "Direct loopback backend, built frontend and deterministic frontend request tests. This run did not exercise Android devices, container proxy behavior or real model calls."
+}

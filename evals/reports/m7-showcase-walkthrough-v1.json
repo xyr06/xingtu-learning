@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-03",
+  "walkthrough": {
+    "file": "deliverables/learning-agent-walkthrough.mp4",
+    "sha256": "6a52d2ae0a6919417eb56b9e98441f727be8a821e755d2121d27b75479957dd9",
+    "durationSeconds": 349.2,
+    "bytes": 36769444,
+    "video": "1920x1080 H.264",
+    "narration": "Mandarin synthesized locally",
+    "fullAudioVideoDecode": "passed",
+    "integratedLoudnessLufs": -19.1,
+    "subtitleCueCount": 32,
+    "chapterStartsSeconds": [0, 18, 57, 99, 159, 202, 247, 291, 333]
+  },
+  "originalH5Footage": {
+    "file": "deliverables/learning-agent-h5-demo.mp4",
+    "sha256": "eed2b6837339f79e85d62c31924dd730c0a3f89b2ebd2f04ec8b615018b79366",
+    "durationSeconds": 59.9,
+    "workflowStartsAtSeconds": 99
+  },
+  "verifiedMetrics": {
+    "holdoutQuestions": 40,
+    "answerableWithExpectedCitation": "27/28",
+    "insufficientWithoutPublishedAnswer": "8/8",
+    "conflictsWithoutPublishedAnswer": "4/4",
+    "declarationsSupportedByCodexReview": "61/63",
+    "qaP95Ms": 2893,
+    "estimatedCostUsd": 0.021238,
+    "planningHoldoutPassed": 20,
+    "recoveryHoldoutPassed": 15,
+    "localStartupThroughWorkflowSeconds": 30.83,
+    "localFirstSseStageP95Ms": 640,
+    "localSseObservations": 30
+  },
+  "validation": "Compared the figures with the holdout report and local deployment logs. Decoded the entire video and audio, extracted and counted subtitle cues, and inspected the chapter visual layouts.",
+  "remainingReleaseGates": ["Container clean install", "Remote CI execution", "Independent human evidence review", "Public distribution rights"]
+}

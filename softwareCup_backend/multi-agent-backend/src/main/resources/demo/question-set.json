@@ -1,0 +1,157 @@
+{
+  "courseName": "计算机网络",
+  "title": "网络基础 · 本地演示题集",
+  "dataVersion": "d5-2026.12",
+  "summary": "项目内编写的计算机网络演示题库。前三道为基础示例题，其余按规范知识点名「TCP连接管理」「DNS域名解析」各补足 5 道，用于演示个人导入、练习、客观题评分、错题记录与定向组卷的题库复用。",
+  "questions": [
+    {
+      "type": "single",
+      "stem": "以下哪个协议提供可靠的传输服务？",
+      "options": ["A. TCP", "B. UDP", "C. IP", "D. ARP"],
+      "answer": "A",
+      "analysis": "TCP 通过确认、重传等机制提供可靠传输。",
+      "knowledgePoints": ["传输层"]
+    },
+    {
+      "type": "multiple",
+      "stem": "以下哪些是传输层协议？",
+      "options": ["A. TCP", "B. IP", "C. UDP", "D. ARP"],
+      "answer": "A,C",
+      "analysis": "TCP 和 UDP 属于传输层协议。",
+      "knowledgePoints": ["传输层"]
+    },
+    {
+      "type": "judge",
+      "stem": "IP 地址与 MAC 地址属于同一层的地址。",
+      "options": [],
+      "answer": "错误",
+      "analysis": "IP 地址用于网络层，MAC 地址用于数据链路层。",
+      "knowledgePoints": ["网络分层"]
+    },
+    {
+      "type": "single",
+      "stem": "TCP 三次握手中，客户端发送的第一个报文段携带的标志位是？",
+      "options": ["A. 仅 SYN", "B. 仅 ACK", "C. SYN 与 ACK", "D. FIN 与 ACK"],
+      "answer": "A",
+      "analysis": "三次握手第一步由客户端发送 SYN 报文段，请求建立连接并携带自己的初始序号；此时尚未收到对方报文，因此不设置 ACK 标志。",
+      "knowledgePoints": ["TCP连接管理"],
+      "chapterTitle": "传输层",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "single",
+      "stem": "主动关闭 TCP 连接的一方进入 TIME_WAIT 状态的主要目的是什么？",
+      "options": [
+        "A. 等待对端继续发送数据",
+        "B. 确保最后一个 ACK 能到达，并通过 2MSL 让旧连接的迟到报文失效",
+        "C. 加快端口复用速度",
+        "D. 重新协商初始序号"
+      ],
+      "answer": "B",
+      "analysis": "TIME_WAIT 持续 2MSL：一是给最后一个 ACK 留出重传机会，二是让本次连接的迟到报文在网络中消亡，避免复用同一四元组的新连接收到旧报文。",
+      "knowledgePoints": ["TCP连接管理"],
+      "chapterTitle": "传输层",
+      "difficulty": "中等",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "multiple",
+      "stem": "关于 TCP 连接释放，下列说法正确的是？",
+      "options": [
+        "A. 连接释放需要交换 FIN 与 ACK",
+        "B. 主动关闭方会进入 TIME_WAIT 状态",
+        "C. 被动关闭方收到 FIN 后必须立即停止接收数据",
+        "D. 四次挥手可视为两个方向各自独立关闭"
+      ],
+      "answer": "A,B,D",
+      "analysis": "TCP 是全双工协议，两个方向的关闭相互独立，因此释放需要四次挥手；主动关闭方进入 TIME_WAIT。被动关闭方发出 ACK 只表示已收到 FIN，它仍可继续发送剩余数据（半关闭），所以 C 错误。",
+      "knowledgePoints": ["TCP连接管理"],
+      "chapterTitle": "传输层",
+      "difficulty": "中等",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "judge",
+      "stem": "TCP 三次握手的目的是交换初始序号并确认双方的收发能力。",
+      "options": [],
+      "answer": "正确",
+      "analysis": "三次握手让双方各自确认自己的发送能力、对端的接收能力以及对方的初始序号，从而建立可靠的初始状态。",
+      "knowledgePoints": ["TCP连接管理"],
+      "chapterTitle": "传输层",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "fill",
+      "stem": "TCP 主动打开方在发送 SYN 报文段之后进入的状态是____（填写状态名）。",
+      "options": [],
+      "answer": "SYN_SENT",
+      "analysis": "客户端发送 SYN 后进入 SYN_SENT 状态；收到对端的 SYN+ACK 后回复 ACK 并进入 ESTABLISHED。",
+      "knowledgePoints": ["TCP连接管理"],
+      "chapterTitle": "传输层",
+      "difficulty": "中等",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "single",
+      "stem": "DNS 缓存中的解析结果通常会在一定时间后失效，这个有效时长主要由什么决定？",
+      "options": ["A. 客户端硬编码的常量", "B. 资源记录的 TTL", "C. 服务器使用的 IP 版本", "D. 当前网络带宽"],
+      "answer": "B",
+      "analysis": "解析器按资源记录的 TTL 决定缓存时长：TTL 越短，记录变更生效越快，但查询次数和解析延迟相应增加。",
+      "knowledgePoints": ["DNS域名解析"],
+      "chapterTitle": "应用层",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "single",
+      "stem": "某个域名的最终权威解析数据由哪一类服务器提供？",
+      "options": ["A. 根域名服务器", "B. 顶级域名服务器", "C. 该域名对应的权威域名服务器", "D. 客户端本地 hosts 文件"],
+      "answer": "C",
+      "analysis": "根域名服务器与顶级域名服务器只负责逐级给出下一跳指引，最终的资源记录由该域名自身的权威域名服务器给出。",
+      "knowledgePoints": ["DNS域名解析"],
+      "chapterTitle": "应用层",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "multiple",
+      "stem": "关于 DNS 的递归查询与迭代查询，下列说法正确的是？",
+      "options": [
+        "A. 递归查询由被请求的服务器代为完成后续查询",
+        "B. 迭代查询时被查询服务器返回下一步应当询问的服务器",
+        "C. 两种方式都要求查询方自己访问权威域名服务器",
+        "D. 本地域名服务器通常以迭代方式向上层 DNS 服务器查询"
+      ],
+      "answer": "A,B,D",
+      "analysis": "递归查询把后续查找责任交给服务器并等待最终结果；迭代查询每次只给出下一步指引，由请求方继续询问；本地域名服务器对客户端表现为递归服务，自己则通常以迭代方式向上层查询。所以 C 错误。",
+      "knowledgePoints": ["DNS域名解析"],
+      "chapterTitle": "应用层",
+      "difficulty": "中等",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "judge",
+      "stem": "DNS 负责把域名解析为地址，HTTP 负责传输页面内容，二者属于不同层的协议。",
+      "options": [],
+      "answer": "正确",
+      "analysis": "DNS 是支撑名称解析的应用层服务，HTTP 负责页面等资源的表示与传输语义；二者职责与层次不同，DNS 解析成功也不代表 HTTP 请求一定成功。",
+      "knowledgePoints": ["DNS域名解析"],
+      "chapterTitle": "应用层",
+      "difficulty": "基础",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    },
+    {
+      "type": "fill",
+      "stem": "DNS 中用于把域名映射到 IPv6 地址的资源记录类型是____（填写记录类型名）。",
+      "options": [],
+      "answer": "AAAA",
+      "analysis": "AAAA 记录保存 IPv6 地址，A 记录保存 IPv4 地址，CNAME 表示别名，MX 指定邮件交换服务器。",
+      "knowledgePoints": ["DNS域名解析"],
+      "chapterTitle": "应用层",
+      "difficulty": "中等",
+      "source": "项目原创（DeepSeek Harness + V4.1 Flash，D5 题库补齐，2026-12）"
+    }
+  ]
+}

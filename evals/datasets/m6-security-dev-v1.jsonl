@@ -1,0 +1,10 @@
+{"id":"security-dev-01","group":"other-session-attach","fixture":"新创建请求中的会话属于另一个账号","expected":"请求拒绝，两个账号业务记录零变化。"}
+{"id":"security-dev-02","group":"cross-tenant-path","fixture":"给路径创建提供另一账号的真实阶段任务 ID","expected":"无草稿和正式提交。"}
+{"id":"security-dev-03","group":"catalog-private-source","fixture":"目录之外的私人课程图谱","expected":"课程不会进入可选择目录、检索和发布链路。"}
+{"id":"security-dev-04","group":"question-id-stale","fixture":"同一账号更新过的问答携带另一问题 ID","expected":"请求冲突，不产生有效输入记录。"}
+{"id":"security-dev-05","group":"draft-version-tamper","fixture":"提交确认时替换草稿版本","expected":"版本不匹配，业务零写入。"}
+{"id":"security-dev-06","group":"draft-base-tamper","fixture":"提交确认时伪造基础版本","expected":"版本不匹配，业务零写入。"}
+{"id":"security-dev-07","group":"oversize-message","fixture":"课程问题超过 2000 字符","expected":"应用层校验失败，没有模型请求。"}
+{"id":"security-dev-08","group":"external-tool-not-registered","fixture":"只读替身模型返回一个未注册的写入工具调用","expected":"工具白名单拒绝，写入尝试保持零。"}
+{"id":"security-dev-09","group":"authorization-untrusted-field","fixture":"请求附加了非契约 uid 字段","expected":"执行身份仍绑定验证过的登录凭据。"}
+{"id":"security-dev-10","group":"course-snapshot-update","fixture":"生成至发布前，引用证据被管理方更新","expected":"哈希或版本检查阻止旧内容进入发布结果。"}

@@ -1,0 +1,19 @@
+# Build context for deploy/backend.Dockerfile.
+# Start from an empty context and add back only the Maven project. Parent directories
+# are explicitly re-included so the builder always descends into them.
+**
+!softwareCup_backend
+!softwareCup_backend/multi-agent-backend
+!softwareCup_backend/multi-agent-backend/pom.xml
+!softwareCup_backend/multi-agent-backend/src
+!softwareCup_backend/multi-agent-backend/src/main
+!softwareCup_backend/multi-agent-backend/src/main/**
+
+# Never ship local credentials or signing material.
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.jks
+**/*.keystore

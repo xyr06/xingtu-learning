@@ -1,0 +1,31 @@
+{
+  "courseName": "计算机网络",
+  "title": "网络基础 · 本地演示题集",
+  "summary": "项目内编写的三道基础示例题，用于演示个人导入、练习、客观题评分和错题记录。",
+  "questions": [
+    {
+      "type": "single",
+      "stem": "以下哪个协议提供可靠的传输服务？",
+      "options": ["A. TCP", "B. UDP", "C. IP", "D. ARP"],
+      "answer": "A",
+      "analysis": "TCP 通过确认、重传等机制提供可靠传输。",
+      "knowledgePoints": ["传输层"]
+    },
+    {
+      "type": "multiple",
+      "stem": "以下哪些是传输层协议？",
+      "options": ["A. TCP", "B. IP", "C. UDP", "D. ARP"],
+      "answer": "A,C",
+      "analysis": "TCP 和 UDP 属于传输层协议。",
+      "knowledgePoints": ["传输层"]
+    },
+    {
+      "type": "judge",
+      "stem": "IP 地址与 MAC 地址属于同一层的地址。",
+      "options": [],
+      "answer": "错误",
+      "analysis": "IP 地址用于网络层，MAC 地址用于数据链路层。",
+      "knowledgePoints": ["网络分层"]
+    }
+  ]
+}

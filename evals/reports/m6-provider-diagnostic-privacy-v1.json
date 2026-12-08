@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "database": "Isolated MySQL 9.4",
+    "providers": "Local HTTP fixtures"
+  },
+  "backendRegression": {
+    "discovered": 230,
+    "passed": 221,
+    "skipped": 9,
+    "failures": 0,
+    "errors": 0
+  },
+  "providerPrivacyTests": [
+    "Xfyun workflow retries after an unsupported parameter and preserves the business output. HTTP 429 and workflow code 77 responses omit the supplier body.",
+    "Xfyun profile preserves structured business output and omits raw content from console diagnostics and failure messages.",
+    "Qwen HTTP 502 feedback omits the supplier response body."
+  ],
+  "engineSwitch": {
+    "bootOrder": ["native", "legacy", "native"],
+    "nativeWorkflowFixtureRequests": 0,
+    "legacyWorkflowFixtureRequests": 4,
+    "nativeRunContinuedInLegacy": true,
+    "repeatConfirmationReturnedSameReceipt": true,
+    "legacyEventAcceptedInLegacy": true,
+    "legacyEventRejectedInNative": true
+  },
+  "persistedLegacyDiagnosticRows": {
+    "total": 1,
+    "withInputAndOutputSha256AndWithoutCourseNameOrWorkflowId": 1
+  },
+  "scope": "New writes in an isolated database. Historical diagnostic records and backups were outside this check."
+}

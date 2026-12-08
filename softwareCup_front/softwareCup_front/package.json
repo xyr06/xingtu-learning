@@ -1,0 +1,29 @@
+{
+  "name": "software-cup-front",
+  "version": "1.0.1",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev:h5": "node scripts/uni.cjs --host 127.0.0.1",
+    "build:h5": "node scripts/uni.cjs build",
+    "build:app": "node scripts/uni.cjs build -p app"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030420261029002",
+    "@dcloudio/uni-app-plus": "3.0.0-5030420261029002",
+    "@dcloudio/uni-components": "3.0.0-5030420261029002",
+    "@dcloudio/uni-h5": "3.0.0-5030420261029002",
+    "vue": "3.4.21",
+    "vue-i18n": "9.14.5"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "3.4.31",
+    "@dcloudio/uni-cli-shared": "3.0.0-5030420261029002",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030420261029002",
+    "@vue/runtime-core": "3.4.21",
+    "sass": "1.77.8",
+    "vite": "5.2.8"
+  }
+}

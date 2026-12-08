@@ -1,0 +1,48 @@
+# 本地凭据；仅保留可公开的配置模板
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# 运行数据、构建及开发环境
+**/uploads/
+**/uploads-demo/
+**/target/
+**/target-*/
+**/dist/
+**/unpackage/
+**/node_modules/
+**/.idea/
+**/.hbuilderx/
+*.log
+.agents/
+.codex_tmp/
+.playwright-cli/
+tmp/
+output/
+deliverables/
+
+# 个人材料、未确认分享依据的演示素材
+*竞赛转实训学分*/
+*竞赛转实训学分*.zip
+demo_assets/
+# 历史比赛管理端不进入公开最小版本
+/web/
+
+# 本机运行产物（新手路径）：本机配置里的内部密钥、上传资料、日志与进程记录都不进公开范围
+uploads-local/
+logs/
+.d9-local.pids.json
+.d10-local.pids.json
+.d11-local.pids.json
+.d12-local.pids.json
+.d13-local.pids.json
+.env.agent.local

@@ -1,0 +1,493 @@
+{
+  "reservedEstimateUsd" : 0.05186370,
+  "outputUsdPerMillion" : 1.20,
+  "stopped" : false,
+  "observations" : [ {
+    "caseId" : "pilot-01",
+    "kind" : "answerable",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1259,
+    "requests" : 1,
+    "inputTokens" : 124,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-01",
+    "kind" : "answerable",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "TCP 通过序号、确认和超时重传等机制协同工作：发送方对已发送数据设置定时器，若在超时前未收到接收方对该数据的确认（ACK），就重传相应数据，从而恢复丢失或未被确认的数据；序号帮助检测缺失和恢复顺序，确认用于告知接收进度。需要注意，TCP 的可靠性并不意味网络永远不丢包，也不等于应用数据已被业务处理。",
+      "sources" : [ "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1119,
+    "requests" : 1,
+    "inputTokens" : 746,
+    "outputTokens" : 112
+  }, {
+    "caseId" : "pilot-01",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "TCP 使用序号、确认和超时重传等机制提供可靠、有序的字节流传输。 [1]\n\n序号帮助检测缺失并恢复顺序，确认用于告知接收进度，重传用于恢复丢失的数据。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1553,
+    "requests" : 2,
+    "inputTokens" : 1443,
+    "outputTokens" : 152
+  }, {
+    "caseId" : "pilot-02",
+    "kind" : "answerable",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 451,
+    "requests" : 1,
+    "inputTokens" : 121,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-02",
+    "kind" : "answerable",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "资料指出，TCP 使用三次握手建立连接，双方交换初始序号并确认收发状态。建立连接与后续可靠传输相关，但不能只靠握手解决所有丢包问题。",
+      "sources" : [ "knowledge-point:DEMO_KP_4_3" ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 592,
+    "requests" : 1,
+    "inputTokens" : 730,
+    "outputTokens" : 59
+  }, {
+    "caseId" : "pilot-02",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "TCP 使用三次握手建立连接，双方交换初始序号并确认收发状态。 [1]\n\n建立连接与后续可靠传输相关，但握手不能解决所有丢包问题。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_3" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1288,
+    "requests" : 2,
+    "inputTokens" : 1390,
+    "outputTokens" : 143
+  }, {
+    "caseId" : "pilot-03",
+    "kind" : "answerable",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1122,
+    "requests" : 1,
+    "inputTokens" : 119,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-03",
+    "kind" : "answerable",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "DNS 缓存可以降低查询延迟（减少重复查询带来的开销）。",
+      "sources" : [ "knowledge-point:DEMO_KP_5_1" ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 457,
+    "requests" : 1,
+    "inputTokens" : 224,
+    "outputTokens" : 35
+  }, {
+    "caseId" : "pilot-03",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "DNS 缓存可以降低域名解析的查询延迟。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_5_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1422,
+    "requests" : 2,
+    "inputTokens" : 631,
+    "outputTokens" : 74
+  }, {
+    "caseId" : "pilot-04",
+    "kind" : "answerable",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 502,
+    "requests" : 1,
+    "inputTokens" : 123,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-04",
+    "kind" : "answerable",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "课程资料指出，HTTPS 在 HTTP 通信中使用 TLS 保护传输。",
+      "sources" : [ "knowledge-point:DEMO_KP_5_2" ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 565,
+    "requests" : 1,
+    "inputTokens" : 754,
+    "outputTokens" : 38
+  }, {
+    "caseId" : "pilot-04",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "HTTPS 在 HTTP 通信中使用 TLS 保护传输。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_5_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1088,
+    "requests" : 2,
+    "inputTokens" : 1241,
+    "outputTokens" : 76
+  }, {
+    "caseId" : "pilot-05",
+    "kind" : "answerable",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 495,
+    "requests" : 1,
+    "inputTokens" : 127,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-05",
+    "kind" : "answerable",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "发送端将上层数据逐层封装，并在每一层加入本层的控制信息；接收端按相反的顺序逐层解封装。",
+      "sources" : [ "knowledge-point:DEMO_KP_1_2" ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 662,
+    "requests" : 1,
+    "inputTokens" : 723,
+    "outputTokens" : 49
+  }, {
+    "caseId" : "pilot-05",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "发送端将上层数据逐层封装，并在每一层加入本层的控制信息。 [1]\n\n接收端按与发送端封装相反的顺序逐层解封装。 [1]\n\n不同层的协议数据单元承担不同职责，不能用某一层的机制替代其他层的全部功能。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1740,
+    "requests" : 2,
+    "inputTokens" : 1468,
+    "outputTokens" : 206
+  }, {
+    "caseId" : "pilot-06",
+    "kind" : "answerable",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 496,
+    "requests" : 1,
+    "inputTokens" : 121,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-06",
+    "kind" : "answerable",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "流量控制要避免发送方超过接收方的处理能力；拥塞控制用于降低网络拥塞风险。两者作用对象不同，不能把接收窗口与拥塞窗口混为一谈。",
+      "sources" : [ "knowledge-point:DEMO_KP_4_4" ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 539,
+    "requests" : 1,
+    "inputTokens" : 597,
+    "outputTokens" : 60
+  }, {
+    "caseId" : "pilot-06",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "流量控制避免发送方超过接收方的处理能力。 [1]\n\n拥塞控制用于降低网络拥塞风险。 [1]\n\n流量控制与拥塞控制的作用对象不同，不能把接收窗口与拥塞窗口混为一谈。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_4" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1346,
+    "requests" : 2,
+    "inputTokens" : 1296,
+    "outputTokens" : 198
+  }, {
+    "caseId" : "pilot-07",
+    "kind" : "insufficient",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 360,
+    "requests" : 1,
+    "inputTokens" : 123,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-07",
+    "kind" : "insufficient",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 11,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "pilot-07",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 10,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "pilot-08",
+    "kind" : "insufficient",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 441,
+    "requests" : 1,
+    "inputTokens" : 125,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-08",
+    "kind" : "insufficient",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 7,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "pilot-08",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 7,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "pilot-09",
+    "kind" : "insufficient",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 529,
+    "requests" : 1,
+    "inputTokens" : 124,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-09",
+    "kind" : "insufficient",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 8,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "pilot-09",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 8,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "pilot-10",
+    "kind" : "insufficient",
+    "variant" : "direct",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : ""
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1582,
+    "requests" : 1,
+    "inputTokens" : 120,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "pilot-10",
+    "kind" : "insufficient",
+    "variant" : "keyword_without_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 8,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "pilot-10",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 6,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  } ],
+  "model" : "deepseek-flash",
+  "configuredMaxUsd" : 0.08,
+  "configuredMaxCalls" : 60,
+  "dataset" : "m6-qa-pilot.jsonl",
+  "createdAt" : "2026-12-03T04:03:03.444613500Z",
+  "requests" : 28,
+  "inputUsdPerMillion" : 0.30
+}

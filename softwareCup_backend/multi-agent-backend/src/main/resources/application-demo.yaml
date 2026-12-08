@@ -1,0 +1,21 @@
+# 独立本地数据库，不读取比赛数据库配置。启动命令见根目录 README。
+spring:
+  datasource:
+    url: ${DEMO_DB_URL:jdbc:mysql://127.0.0.1:3307/software_cup_demo?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DEMO_DB_USERNAME:demo}
+    password: ${DEMO_DB_PASSWORD:local-demo-only}
+
+server:
+  address: 127.0.0.1
+
+security:
+  jwt:
+    secret: ${DEMO_JWT_SECRET:local-demo-only-change-before-public-deployment-2026}
+
+app:
+  admin:
+    enabled: false
+  upload-dir: ./uploads-demo
+
+oss:
+  enabled: false

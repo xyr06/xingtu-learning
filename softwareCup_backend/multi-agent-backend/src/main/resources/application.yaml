@@ -1,0 +1,105 @@
+spring:
+  application:
+    name: multi-agent-backend
+  profiles:
+    default: dev
+  config:
+    # Support launching from the module, backend parent, or repository root.
+    import: ${app.env-imports:optional:file:./.env[.properties],optional:file:./multi-agent-backend/.env[.properties],optional:file:./softwareCup_backend/multi-agent-backend/.env[.properties]}
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      connection-timeout: 10000
+      validation-timeout: 3000
+      keepalive-time: 30000
+      max-lifetime: 600000
+
+app:
+  admin:
+    enabled: false
+    # 启用管理功能时必须在此列出管理员用户 ID（逗号分隔）；留空表示对所有人拒绝。
+    user-ids: ${APP_ADMIN_USER_IDS:}
+  upload-dir: ${UPLOAD_DIR:./uploads}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:43200000}
+
+oss:
+  enabled: ${OSS_ENABLED:false}
+  bucket-name: ${OSS_BUCKET_NAME:}
+  endpoint: ${OSS_ENDPOINT:}
+  public-domain: ${OSS_PUBLIC_DOMAIN:}
+  access-key-id: ${OSS_ACCESS_KEY_ID:}
+  access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+
+model:
+  qwen-long:
+    base-url: ${QWEN_LONG_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+    api-key: ${QWEN_LONG_API_KEY:}
+    model: ${QWEN_LONG_MODEL:qwen-long}
+  qwen-vl:
+    base-url: ${QWEN_VL_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+    api-key: ${QWEN_VL_API_KEY:}
+    model: ${QWEN_VL_MODEL:qwen3.8-flash}
+  deepseek:
+    base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+    api-key: ${DEEPSEEK_API_KEY:}
+    reasoner-model: ${DEEPSEEK_REASONER_MODEL:deepseek-reasoner}
+    fast-model: ${DEEPSEEK_FAST_MODEL:deepseek-chat}
+
+agent:
+  engine: ${AGENT_ENGINE:native}
+  runtime:
+    history-retention-days: ${AGENT_RUNTIME_HISTORY_RETENTION_DAYS:30}
+  # 星图私有资料库：确定性抽取与 BM25 索引，不调用外部供应商。
+  material:
+    max-bytes: ${AGENT_MATERIAL_MAX_BYTES:10485760}
+    max-materials-per-user: ${AGENT_MATERIAL_MAX_PER_USER:20}
+    max-pages: ${AGENT_MATERIAL_MAX_PAGES:60}
+    max-segments: ${AGENT_MATERIAL_MAX_SEGMENTS:400}
+    max-segment-chars: ${AGENT_MATERIAL_MAX_SEGMENT_CHARS:1000}
+    max-total-chars: ${AGENT_MATERIAL_MAX_TOTAL_CHARS:300000}
+    han-ngram: ${AGENT_MATERIAL_HAN_NGRAM:2}
+    model-keywords-enabled: ${AGENT_MATERIAL_MODEL_KEYWORDS_ENABLED:false}
+    # 启动时修复遗留的替换状态（旧版本被置为 SUPERSEDED 但新版本失败/缺失）。
+    repair-on-startup: ${AGENT_MATERIAL_REPAIR_ON_STARTUP:true}
+  native:
+    deepseek:
+      model: ${AGENT_DEEPSEEK_MODEL:deepseek-flash}
+      session-thinking: ${AGENT_DEEPSEEK_SESSION_THINKING:false}
+      session-streaming: ${AGENT_DEEPSEEK_SESSION_STREAMING:false}
+  profile-build-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  profile-resume-url: https://xingchen-api.xf-yun.com/workflow/v1/resume
+  profile-update-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  path-generate-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  daily-plan-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  router-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  learning-path-update-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  daily-plan-update-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  learning-qa-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  learning-assessment-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  course-knowledge-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+  question-mapping-url: https://xingchen-api.xf-yun.com/workflow/v1/chat/completions
+
+  api-key: ${XFYUN_AGENT_API_KEY:}
+  api-secret: ${XFYUN_AGENT_API_SECRET:}
+  flow-id: ${XFYUN_PROFILE_BUILD_FLOW_ID:}
+  update-flow-id: ${XFYUN_PROFILE_UPDATE_FLOW_ID:}
+  path-flow-id: ${XFYUN_PATH_GENERATE_FLOW_ID:}
+  daily-plan-flow-id: ${XFYUN_DAILY_PLAN_FLOW_ID:}
+  router-flow-id: ${XFYUN_ROUTER_FLOW_ID:}
+  learning-path-update-flow-id: ${XFYUN_LEARNING_PATH_UPDATE_FLOW_ID:}
+  daily-plan-update-flow-id: ${XFYUN_DAILY_PLAN_UPDATE_FLOW_ID:}
+  learning-qa-flow-id: ${XFYUN_LEARNING_QA_FLOW_ID:}
+  learning-assessment-flow-id: ${XFYUN_LEARNING_ASSESSMENT_FLOW_ID:}
+  course-knowledge-flow-id: ${XFYUN_COURSE_KNOWLEDGE_FLOW_ID:}
+  question-mapping-flow-id: ${XFYUN_QUESTION_MAPPING_FLOW_ID:}

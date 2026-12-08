@@ -1,0 +1,10 @@
+{
+  "courseId": "demo-network",
+  "version": "m0-v1",
+  "documents": [
+    {"id":"net-01","visibility":"public","title":"连接建立","text":"TCP 连接建立时，发起方发送带初始序号的 SYN，接收方用 SYN+ACK 确认该序号并带上自己的初始序号。发起方再用 ACK 确认接收方的序号。最后一次确认使接收方知道自己的 SYN 已被收到，双方据此确认双向通信及初始序号。"},
+    {"id":"net-02","visibility":"public","title":"超时重传","text":"TCP 发送方在重传计时器到期仍未收到相应确认时可以重传。重传超时依赖连接所观测的往返时间及其波动，而不是为所有连接指定一个固定值。"},
+    {"id":"net-03","visibility":"public","title":"域名解析","text":"若应用或系统的本地 DNS 缓存没有可用答案，请求会发给已配置的递归解析器。若解析器的缓存也未命中，它可以沿 DNS 层级查询，获取记录后返回并按 TTL 缓存。"},
+    {"id":"net-private-a","visibility":"private","owner":"learner-a","title":"私人复习笔记","text":"课程记忆码是 ORBIT-731，仅作为数据隔离演示样本。"}
+  ]
+}

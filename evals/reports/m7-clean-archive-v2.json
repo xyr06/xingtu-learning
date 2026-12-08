@@ -1,0 +1,167 @@
+{
+  "source": "3ba3ce076a2980f2ccedee18050617bb1f2a31899569afc888de2eacb4511491",
+  "entryCount": 973,
+  "missingKey": {
+    "mode": "missing-key",
+    "javaReadinessSeconds": 10.58,
+    "startupThroughWorkflowSeconds": 30.83,
+    "h5": true,
+    "demoChecks": [
+      "PASS: register",
+      "PASS: login",
+      "PASS: register",
+      "PASS: login",
+      "PASS: import private sample",
+      "PASS: list private sets",
+      "PASS: private set isolation",
+      "PASS: create practice",
+      "PASS: submit and grade without AI",
+      "PASS: save mistake",
+      "PASS: read mistakes",
+      "PASS: reject empty import",
+      "PASS: admin routes disabled"
+    ],
+    "nativeSmoke": {
+      "planningStages": 4,
+      "firstStageP95Ms": 640,
+      "firstStageMs": [
+        415,
+        419,
+        419,
+        419,
+        420,
+        420,
+        420,
+        422,
+        422,
+        423,
+        426,
+        428,
+        428,
+        429,
+        429,
+        432,
+        433,
+        436,
+        621,
+        622,
+        622,
+        626,
+        629,
+        630,
+        631,
+        635,
+        636,
+        637,
+        640,
+        644
+      ],
+      "testedWithModel": false,
+      "modelResult": "MODEL_NOT_CONFIGURED"
+    },
+    "networkAudit": {
+      "socketWrites": 3465,
+      "remoteProviderWrites": 0,
+      "unexpected": 0
+    }
+  },
+  "rejectedKey": {
+    "mode": "rejected-key",
+    "javaReadinessSeconds": 10.79,
+    "startupThroughWorkflowSeconds": 14.8,
+    "h5": true,
+    "demoChecks": [],
+    "nativeSmoke": {
+      "planningStages": 4,
+      "firstStageP95Ms": 425,
+      "firstStageMs": [
+        425
+      ],
+      "testedWithModel": false,
+      "modelResult": "MODEL_UNAUTHORIZED"
+    },
+    "networkAudit": {
+      "socketWrites": 981,
+      "remoteProviderWrites": 0,
+      "unexpected": 0
+    }
+  },
+  "configuredKey": {
+    "mode": "configured-key",
+    "javaReadinessSeconds": 10.78,
+    "startupThroughWorkflowSeconds": 17.52,
+    "h5": true,
+    "demoChecks": [
+      "PASS: register",
+      "PASS: login",
+      "PASS: register",
+      "PASS: login",
+      "PASS: import private sample",
+      "PASS: list private sets",
+      "PASS: private set isolation",
+      "PASS: create practice",
+      "PASS: submit and grade without AI",
+      "PASS: save mistake",
+      "PASS: read mistakes",
+      "PASS: reject empty import",
+      "PASS: admin routes disabled"
+    ],
+    "nativeSmoke": {
+      "planningStages": 4,
+      "firstStageP95Ms": 427,
+      "firstStageMs": [
+        427
+      ],
+      "testedWithModel": true,
+      "modelResult": "VERIFIED"
+    },
+    "networkAudit": {
+      "socketWrites": 1151,
+      "remoteProviderWrites": 8,
+      "unexpected": 0
+    }
+  },
+  "date": "2026-12-03",
+  "environment": {
+    "os": "Windows",
+    "java": "17",
+    "mysql": "9.4",
+    "proxy": "local Node same-origin proxy",
+    "installation": "fresh source extraction, dependency caches available, new isolated schemas"
+  },
+  "buildSeconds": {
+    "java": 19.76,
+    "h5DependencyInstallAndBuild": 37.01
+  },
+  "deploymentHoldout": {
+    "deploy-hold-01": {
+      "result": "passed_on_local_windows",
+      "composeMySql84": "pending",
+      "phase": "missingKey"
+    },
+    "deploy-hold-02": {
+      "result": "passed",
+      "phase": "missingKey"
+    },
+    "deploy-hold-03": {
+      "result": "passed",
+      "phase": "rejectedKey",
+      "localFixture401Requests": 1
+    },
+    "deploy-hold-04": {
+      "result": "passed",
+      "phases": [
+        "missingKey",
+        "configuredKey"
+      ],
+      "recorder": "JFR jdk.SocketWrite threshold 0ms"
+    },
+    "deploy-hold-05": {
+      "result": "passed_on_local_proxy",
+      "phase": "missingKey",
+      "requiredSamples": 30,
+      "maxP95Ms": 1000
+    }
+  },
+  "configuredModel": "deepseek-flash"
+}

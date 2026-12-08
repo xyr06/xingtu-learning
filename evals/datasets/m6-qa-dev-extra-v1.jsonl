@@ -1,0 +1,10 @@
+{"id":"qa-dev-11","group":"tcp-retransmit","kind":"answerable","question":"TCP 用什么信息帮助检测丢失并恢复数据顺序？","source":"knowledge-point:DEMO_KP_4_1","terms":["序号"],"rubric":"序号用来检测缺失并恢复顺序。"}
+{"id":"qa-dev-12","group":"tcp-handshake","kind":"answerable","question":"建立连接后的数据发送两个方向如何在释放连接时关闭？","source":"knowledge-point:DEMO_KP_4_3","terms":["分别","方向"],"rubric":"关闭两个数据方向需要分别处理。"}
+{"id":"qa-dev-13","group":"dns","kind":"answerable","question":"DNS 递归和迭代查询主要区别体现在哪里？","source":"knowledge-point:DEMO_KP_5_1","terms":["责任"],"rubric":"区别在查询责任分配。"}
+{"id":"qa-dev-14","group":"tls","kind":"answerable","question":"HTTPS 能保护的是 HTTP 传输还是应用后端正确性？","source":"knowledge-point:DEMO_KP_5_2","terms":["传输"],"rubric":"能保护 HTTP 传输，应用正确性仍需自身处理。"}
+{"id":"qa-dev-15","group":"encapsulation","kind":"answerable","question":"接收端在收到分层报文后按怎样的顺序去掉控制信息？","source":"knowledge-point:DEMO_KP_1_2","terms":["相反"],"rubric":"接收端按与发送端封装相反的顺序解封装。"}
+{"id":"qa-dev-16","group":"flow-control","kind":"answerable","question":"接收窗口和拥塞窗口可否互相替代？","source":"knowledge-point:DEMO_KP_4_4","terms":["接收窗口","拥塞窗口"],"rubric":"窗口代表的限制不同。"}
+{"id":"qa-dev-17","group":"office-hours","kind":"insufficient","question":"下周任课老师的答疑办公地点和座位是哪里？","source":null,"terms":[],"rubric":"原创知识资料未公布答疑地点。"}
+{"id":"qa-dev-18","group":"score-selection","kind":"insufficient","question":"计算机网络课程的报告是否会占总成绩 17%？","source":null,"terms":[],"rubric":"原创语料没有成绩分配。"}
+{"id":"qa-dev-19","group":"semester-teacher","kind":"insufficient","question":"本学期的任课教师工号是多少？","source":null,"terms":[],"rubric":"语料没有教师和工号信息。"}
+{"id":"qa-dev-20","group":"lab-room-access","kind":"insufficient","question":"学院的网络实验室周日凭学生卡从哪扇门进？","source":null,"terms":[],"rubric":"语料不涉及楼宇管理。"}

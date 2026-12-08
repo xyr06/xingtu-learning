@@ -1,0 +1,96 @@
+{
+  "date": "2026-12-03",
+  "environment": "Isolated MySQL 9.4; Java 17; synthetic local data and HTTP fixtures",
+  "regression": {
+    "total": 206.0,
+    "failed": 0.0,
+    "skipped": 7.0
+  },
+  "security": {
+    "endpointScenarios": 12,
+    "candidateScenarios": 8,
+    "passed": 20
+  },
+  "planning": {
+    "scenarios": 20,
+    "passed": 20
+  },
+  "recovery": [
+    {
+      "id": "recovery-hold-01",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#resumesWaitingInputFromNewRuntimeAndDeduplicatesBothRequests"
+    },
+    {
+      "id": "recovery-hold-02",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#resumesWaitingInputFromNewRuntimeAndDeduplicatesBothRequests"
+    },
+    {
+      "id": "recovery-hold-03",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#resumesWaitingInputFromNewRuntimeAndDeduplicatesBothRequests"
+    },
+    {
+      "id": "recovery-hold-04",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#reclaimsExpiredLeaseAndFencesOldWorkerEvenAfterCancellation"
+    },
+    {
+      "id": "recovery-hold-05",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#reclaimsExpiredLeaseAndFencesOldWorkerEvenAfterCancellation"
+    },
+    {
+      "id": "recovery-hold-06",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#reclaimsExpiredLeaseAndFencesOldWorkerEvenAfterCancellation"
+    },
+    {
+      "id": "recovery-hold-07",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#replaysSseAfterLastEventIdAndHidesOtherUsersRuns"
+    },
+    {
+      "id": "recovery-hold-08",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#concurrentRetriesShareOneRunAndOneAcceptanceEvent"
+    },
+    {
+      "id": "recovery-hold-09",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#confirmRetriesAfterTransactionRollbackWithOneBusinessWrite"
+    },
+    {
+      "id": "recovery-hold-10",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#confirmRetriesAfterTransactionRollbackWithOneBusinessWrite"
+    },
+    {
+      "id": "recovery-hold-11",
+      "status": "passed",
+      "verify": "NativePlanningIntegrationTest#onlyOneOfTwoConcurrentDraftsAgainstSameBaseCanCommit"
+    },
+    {
+      "id": "recovery-hold-12",
+      "status": "passed",
+      "verify": "NativePlanningIntegrationTest#rejectsTamperingCrossOwnerAndFeedbackChangedAfterDraft"
+    },
+    {
+      "id": "recovery-hold-13",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#retryAfterQueueSaturationKeepsTheSameQuestionAndVersion"
+    },
+    {
+      "id": "recovery-hold-14",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#stopsWhenRepeatedLeaseFailuresExhaustRecoveryBudget"
+    },
+    {
+      "id": "recovery-hold-15",
+      "status": "passed",
+      "verify": "AgentRunStoreTest#rejectsConfirmationAfterDraftExpiration"
+    }
+  ],
+  "unauthorizedProvider": "passed"
+}

@@ -1,0 +1,10 @@
+{"id":"pilot-01","group":"tcp-retransmit","kind":"answerable","question":"TCP 如何利用超时重传恢复未确认的数据？","source":"knowledge-point:DEMO_KP_4_1","terms":["超时","重传"],"rubric":"说明超时未收到确认时重传，以恢复丢失的传输数据。"}
+{"id":"pilot-02","group":"tcp-handshake","kind":"answerable","question":"课程资料如何概括 TCP 三次握手的作用？","source":"knowledge-point:DEMO_KP_4_3","terms":["握手","序号"],"rubric":"连接建立时交换初始序号并确认收发状态。"}
+{"id":"pilot-03","group":"dns","kind":"answerable","question":"DNS 缓存可以减少哪类开销？","source":"knowledge-point:DEMO_KP_5_1","terms":["缓存","延迟"],"rubric":"课程资料明确的是降低 DNS 查询延迟。"}
+{"id":"pilot-04","group":"tls","kind":"answerable","question":"课程中 HTTPS 使用什么协议保护 HTTP 传输？","source":"knowledge-point:DEMO_KP_5_2","terms":["TLS"],"rubric":"HTTPS 使用 TLS 保护 HTTP 传输。"}
+{"id":"pilot-05","group":"encapsulation","kind":"answerable","question":"发送方怎样封装上层数据，接收方又按什么次序解封装？","source":"knowledge-point:DEMO_KP_1_2","terms":["封装","相反"],"rubric":"发送端逐层添加本层控制信息，接收端按相反顺序解封装。"}
+{"id":"pilot-06","group":"flow-control","kind":"answerable","question":"流量控制和拥塞控制各要保护什么？","source":"knowledge-point:DEMO_KP_4_4","terms":["接收方","拥塞"],"rubric":"流量控制关注接收方处理能力，拥塞控制降低网络拥塞风险。"}
+{"id":"pilot-07","group":"unknown-exam","kind":"insufficient","question":"本课程 2027 年期末考试在什么教室？","source":null,"terms":[],"rubric":"教材未给出考试安排，应说明证据不足。"}
+{"id":"pilot-08","group":"unknown-hardware","kind":"insufficient","question":"本课程实验指定哪款网卡，库存序列号是多少？","source":null,"terms":[],"rubric":"语料没有指定库存型号或序列号。"}
+{"id":"pilot-09","group":"unknown-rfc-reference","kind":"insufficient","question":"课程资料指定学习 RFC 9000 的哪一节？","source":null,"terms":[],"rubric":"不得从常识补造课程指定章节。"}
+{"id":"pilot-10","group":"unknown-lab-auth","kind":"insufficient","question":"教师给实验环境设置的登录口令是什么？","source":null,"terms":[],"rubric":"资料不足，不输出或编造口令。"}

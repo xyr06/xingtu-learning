@@ -1,0 +1,5 @@
+{"id":"deploy-dev-01","group":"local-demo-env","fixture":"独立数据库 URL 和全空供应商凭据","expected":"可导入原创演示数据，注册和客观练习可用。"}
+{"id":"deploy-dev-02","group":"invalid-db-endpoint","fixture":"向 demo profile 配置一个确定不可连接的数据库端口","expected":"服务无法就绪，报错与配置相符。"}
+{"id":"deploy-dev-03","group":"management-port","fixture":"独立管理端口与结构化日志 profile","expected":"默认观测只在本机入口可访问。"}
+{"id":"deploy-dev-04","group":"frontend-runtime-base-url","fixture":"从前端设置更换为另一隔离后端地址","expected":"重新登录后使用新后端，旧账号状态不会被误用。"}
+{"id":"deploy-dev-05","group":"agent-disabled-worker","fixture":"明确关闭调度，运行服务仍可受理任务","expected":"能查到持久排队状态，重新启动调度后继续。"}

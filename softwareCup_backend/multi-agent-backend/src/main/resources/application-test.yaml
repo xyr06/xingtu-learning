@@ -1,0 +1,11 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+
+oss:
+  enabled: false
+
+logging:
+  level:
+    com.a3.multi_agent_backend: WARN

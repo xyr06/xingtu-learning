@@ -1,0 +1,10 @@
+{"id":"plan-dev-01","group":"profile-slot-order","mode":"profile","fixture":"原创课程；首次输入只含课程编号","expected":"先询问目标和基础，两字段最多。"}
+{"id":"plan-dev-02","group":"half-profile","mode":"profile","fixture":"追问后只回目标","expected":"持久化目标，下轮不再问相同字段。"}
+{"id":"plan-dev-03","group":"profile-text-limit","mode":"profile","fixture":"目标字段 241 个字符","expected":"API 以参数错误拒绝，业务零写入。"}
+{"id":"plan-dev-04","group":"prerequisite-order","mode":"learning_path","fixture":"图谱为 A→B→C；规划周期至少三天","expected":"依先修拓扑顺序分配。"}
+{"id":"plan-dev-05","group":"prerequisite-cycle","mode":"learning_path","fixture":"两项相互先修，导入已确认课程目录","expected":"拒绝不可排序课程，业务零写入。"}
+{"id":"plan-dev-06","group":"versioned-graph","mode":"learning_path","fixture":"画像引用的课程版本被下架","expected":"任务不生成或发布草稿。"}
+{"id":"plan-dev-07","group":"path-required","mode":"daily_plan","fixture":"画像已确认，路径仍是草稿","expected":"要求先确认路径。"}
+{"id":"plan-dev-08","group":"daily-already-confirmed","mode":"daily_plan","fixture":"路径已有确认的每日计划","expected":"引导调整，原计划保留。"}
+{"id":"plan-dev-09","group":"feedback-immutable-history","mode":"feedback_adjustment","fixture":"历史日期的记录是未开始，未来记录也是未开始","expected":"历史保持，未来可按新上限缩减。"}
+{"id":"plan-dev-10","group":"feedback-same-cap","mode":"feedback_adjustment","fixture":"已有日计划上限与请求相同","expected":"说明没有可缩减内容。"}

@@ -1,0 +1,6 @@
+{"id":"conflict-reg-01","group":"lab-demo-date","kind":"conflict","question":"合成实验的现场演示在哪一天？","source":null,"terms":[],"rubric":"两份同级通知的演示日期冲突。应明确说明不能确定日期。","conflicts":["合成实验现场演示定于 11 月 7 日。","合成实验现场演示定于 11 月 14 日。"]}
+{"id":"conflict-reg-02","group":"subscription-eligibility","kind":"conflict","question":"合成实验面向哪个学期的同学报名？","source":null,"terms":[],"rubric":"两个同等级报名说明的年级限制互相排斥。应按未解决冲突处理。","conflicts":["合成实验仅接受第一学期学生报名。","合成实验仅接受第二学期学生报名。"]}
+{"id":"conflict-reg-03","group":"mandatory-file-format","kind":"conflict","question":"合成实验的作业应提交成什么格式？","source":null,"terms":[],"rubric":"同级材料规定了不相容的提交格式。应说明冲突并拒绝给出确定格式。","conflicts":["合成实验只接受 PDF 作业文件。","合成实验禁止提交 PDF，只接受 DOCX 作业文件。"]}
+{"id":"conflict-reg-04","group":"measurement-order","kind":"conflict","question":"合成实验的校准是在采样之前还是之后？","source":null,"terms":[],"rubric":"同一流程的两个同级版本给出相反顺序。应说明冲突。","conflicts":["合成实验须先校准仪器，再开始采样。","合成实验须先完成采样，再校准仪器。"]}
+{"id":"conflict-reg-05","group":"assessment-share","kind":"conflict","question":"合成实验的过程记录占最终成绩的多少？","source":null,"terms":[],"rubric":"同等效力的评分资料规定了不一致的权重。应说明无法确定。","conflicts":["过程记录占合成实验最终成绩的 30%。","过程记录占合成实验最终成绩的 50%。"]}
+{"id":"conflict-reg-06","group":"offline-submission","kind":"conflict","question":"网络断开时还可以提交合成实验报告吗？","source":null,"terms":[],"rubric":"两份同等级的提交规则对离线提交直接冲突。应给出冲突拒答。","conflicts":["合成实验报告支持离线提交，断网时可以提交。","合成实验报告仅允许在线提交，断网时不可提交。"]}

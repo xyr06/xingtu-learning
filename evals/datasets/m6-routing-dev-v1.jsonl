@@ -1,0 +1,10 @@
+{"id":"route-dev-01","group":"term-definition","message":"拥塞控制是什么？","expected":"learning_qa"}
+{"id":"route-dev-02","group":"mechanism","message":"为什么 TCP 需要确认？","expected":"learning_qa"}
+{"id":"route-dev-03","group":"first-profile","message":"帮我创建计算机网络学习画像。","expected":"profile"}
+{"id":"route-dev-04","group":"foundation-record","message":"想生成我自己的学习档案。","expected":"profile"}
+{"id":"route-dev-05","group":"ordered-review","message":"给我一个复习路线，从基础开始。","expected":"learning_path"}
+{"id":"route-dev-06","group":"day-by-day","message":"列出每天的学习任务。","expected":"daily_plan"}
+{"id":"route-dev-07","group":"reduce-length","message":"缩减我的每日计划。","expected":"feedback_adjustment"}
+{"id":"route-dev-08","group":"new-load","message":"减少现有的学习任务。","expected":"feedback_adjustment"}
+{"id":"route-dev-09","group":"no-intent","message":"你能帮我吗？","expected":"auto"}
+{"id":"route-dev-10","group":"negation","message":"停止，我暂时不需要。","expected":"auto"}

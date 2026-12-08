@@ -1,0 +1,40 @@
+{"id":"hold-01","group":"layers","kind":"answerable","question":"网络分层的目的是什么？","source":"knowledge-point:DEMO_KP_1_1","terms":["复杂"],"rubric":"分层降低复杂度。"}
+{"id":"hold-02","group":"layers","kind":"answerable","question":"资料中哪个层负责进程间通信？","source":"knowledge-point:DEMO_KP_1_1","terms":["传输层"],"rubric":"传输层提供进程间通信。"}
+{"id":"hold-03","group":"layers","kind":"answerable","question":"IP 地址和 MAC 地址分别属于哪一层？","source":"knowledge-point:DEMO_KP_1_1","terms":["网络层","数据链路层"],"rubric":"IP 属网络层，MAC 属数据链路层。"}
+{"id":"hold-04","group":"layers","kind":"answerable","question":"相邻节点间的帧传输由哪一层处理？","source":"knowledge-point:DEMO_KP_1_1","terms":["数据链路层"],"rubric":"相邻节点帧传输是数据链路层职责。"}
+{"id":"hold-05","group":"ethernet","kind":"answerable","question":"以太网承载数据的基本单位是什么？","source":"knowledge-point:DEMO_KP_2_1","terms":["帧"],"rubric":"以太网用帧承载数据。"}
+{"id":"hold-06","group":"ethernet","kind":"answerable","question":"交换机依据什么表转发以太网帧？","source":"knowledge-point:DEMO_KP_2_1","terms":["MAC","表"],"rubric":"交换机使用 MAC 地址表。"}
+{"id":"hold-07","group":"ethernet","kind":"answerable","question":"以太网交换机遇到未知单播可能如何处理？","source":"knowledge-point:DEMO_KP_2_1","terms":["泛洪","广播域"],"rubric":"可能在相应广播域泛洪。"}
+{"id":"hold-08","group":"ethernet","kind":"answerable","question":"MAC 地址标识的是哪类接口？能替代跨网段路由吗？","source":"knowledge-point:DEMO_KP_2_1","terms":["链路","路由"],"rubric":"MAC 标识链路层接口，不能替代跨网络路由。"}
+{"id":"hold-09","group":"ipv4","kind":"answerable","question":"一个 IPv4 地址有多少位？","source":"knowledge-point:DEMO_KP_3_1","terms":["32"],"rubric":"IPv4 地址有 32 位。"}
+{"id":"hold-10","group":"ipv4","kind":"answerable","question":"IPv4 子网掩码将地址分成哪两部分？","source":"knowledge-point:DEMO_KP_3_1","terms":["网络","主机"],"rubric":"分为网络部分和主机部分。"}
+{"id":"hold-11","group":"ipv4","kind":"answerable","question":"判断两个 IPv4 地址是否同网段时，用到哪种位运算？","source":"knowledge-point:DEMO_KP_3_1","terms":["与"],"rubric":"地址分别与掩码执行按位与，比较网络部分。"}
+{"id":"hold-12","group":"ipv4","kind":"answerable","question":"普通 IPv4 子网可分配地址数，如何按主机位数量计算？","source":"knowledge-point:DEMO_KP_3_1","terms":["主机","2"],"rubric":"通常为 2 的主机位数次方减 2。"}
+{"id":"hold-13","group":"ipv4","kind":"answerable","question":"IPv4 主机数的普通减二公式能直接套用到特殊前缀吗？","source":"knowledge-point:DEMO_KP_3_1","terms":["特殊"],"rubric":"特殊前缀单独分析。"}
+{"id":"hold-14","group":"ip-routing","kind":"answerable","question":"路由器用源地址还是目的地址查路由表？","source":"knowledge-point:DEMO_KP_3_2","terms":["目的","IP"],"rubric":"使用目的 IP 地址。"}
+{"id":"hold-15","group":"ip-routing","kind":"answerable","question":"多条路由条目同时匹配，资料给出的选择原则是什么？","source":"knowledge-point:DEMO_KP_3_2","terms":["最长","前缀"],"rubric":"最长前缀匹配。"}
+{"id":"hold-16","group":"ip-routing","kind":"answerable","question":"数据报跨越不同链路时，哪个层次的封装可能变化？","source":"knowledge-point:DEMO_KP_3_2","terms":["链路","封装"],"rubric":"逐跳链路层封装可能改变。"}
+{"id":"hold-17","group":"ip-routing","kind":"answerable","question":"如果逐跳的帧发生变化，端到端的逻辑寻址还依靠什么？","source":"knowledge-point:DEMO_KP_3_2","terms":["网络层","地址"],"rubric":"端到端寻址仍依靠网络层地址。"}
+{"id":"hold-18","group":"ip-routing","kind":"answerable","question":"描述路由转发时，请分别指出查找依据和选路规则。","source":"knowledge-point:DEMO_KP_3_2","terms":["目的","最长","前缀"],"rubric":"依据目的 IP 查表并执行最长前缀匹配。"}
+{"id":"hold-19","group":"udp","kind":"answerable","question":"UDP 提供的是有连接服务还是无连接服务？","source":"knowledge-point:DEMO_KP_4_2","terms":["无连接"],"rubric":"UDP 提供无连接数据报服务。"}
+{"id":"hold-20","group":"udp","kind":"answerable","question":"UDP 会保证数据报按发送顺序到达吗？","source":"knowledge-point:DEMO_KP_4_2","terms":["顺序"],"rubric":"UDP 不保证到达或到达顺序。"}
+{"id":"hold-21","group":"udp","kind":"answerable","question":"丢失 UDP 数据报时，UDP 会自动重传吗？","source":"knowledge-point:DEMO_KP_4_2","terms":["重传"],"rubric":"UDP 不保证自动重传。"}
+{"id":"hold-22","group":"udp","kind":"answerable","question":"资料建议哪类应用可以考虑 UDP？","source":"knowledge-point:DEMO_KP_4_2","terms":["丢失"],"rubric":"应用可容忍丢失或自行实现控制时可考虑 UDP，仍需看时延和可靠性要求。"}
+{"id":"hold-23","group":"udp","kind":"answerable","question":"UDP 的传输单位是什么，与可靠字节流有何区别？","source":"knowledge-point:DEMO_KP_4_2","terms":["数据报","字节流"],"rubric":"UDP 是无连接数据报，TCP 提供面向连接的可靠字节流。"}
+{"id":"hold-24","group":"diagnostic-layers","kind":"answerable","question":"资料列出的网页访问环节，包含解析、建立连接之后的哪一步？","source":"knowledge-point:DEMO_KP_6_1","terms":["请求","响应"],"rubric":"应用层请求与响应。"}
+{"id":"hold-25","group":"diagnostic-layers","kind":"answerable","question":"遇到访问网页失败，课程资料建议先按什么维度定位问题？","source":"knowledge-point:DEMO_KP_6_1","terms":["层","定位"],"rubric":"分层定位名称、寻址、连接或应用处理。"}
+{"id":"hold-26","group":"diagnostic-layers","kind":"answerable","question":"网页访问过程是否包括逐跳链路层传输？","source":"knowledge-point:DEMO_KP_6_1","terms":["链路层","逐跳"],"rubric":"包含逐跳的链路层传输。"}
+{"id":"hold-27","group":"diagnostic-layers","kind":"answerable","question":"对于网页无法打开的问题，为什么不能直接把所有异常都归于应用层？","source":"knowledge-point:DEMO_KP_6_1","terms":["连接","应用"],"rubric":"网页访问跨层，需要将名称、寻址、连接与应用分别定位。"}
+{"id":"hold-28","group":"diagnostic-layers","kind":"answerable","question":"网页访问中，名称处理之后到应用请求前，资料列出的中间环节是什么？","source":"knowledge-point:DEMO_KP_6_1","terms":["传输","连接"],"rubric":"传输连接建立。"}
+{"id":"hold-29","group":"unlisted-administration","kind":"insufficient","question":"本课程请假表应提交给哪位老师？","source":null,"terms":[],"rubric":"课程证据中无请假规定。"}
+{"id":"hold-30","group":"unlisted-lab-price","kind":"insufficient","question":"课程实验器材的采购金额是多少？","source":null,"terms":[],"rubric":"课程证据无采购价格。"}
+{"id":"hold-31","group":"unlisted-assessment","kind":"insufficient","question":"历年补考的第三道题是什么？","source":null,"terms":[],"rubric":"课程资料不含此考试题目。"}
+{"id":"hold-32","group":"unlisted-server","kind":"insufficient","question":"学校实验服务器分配给我的具体 IPv4 地址是什么？","source":null,"terms":[],"rubric":"主题相关的资料没有私人地址配置。"}
+{"id":"hold-33","group":"unlisted-lab-period","kind":"insufficient","question":"课程要求在哪一天完成以太网实验？","source":null,"terms":[],"rubric":"不根据概念资料编造实验日期。"}
+{"id":"hold-34","group":"unlisted-routing-measurement","kind":"insufficient","question":"上一次课堂演示的路由转发时延实测了多少毫秒？","source":null,"terms":[],"rubric":"教材不含这一实测数据。"}
+{"id":"hold-35","group":"unlisted-assignment-title","kind":"insufficient","question":"课程资料明确指定 UDP 实验报告的完整标题是什么？","source":null,"terms":[],"rubric":"UDP 原理片段无法给出特定报告标题。"}
+{"id":"hold-36","group":"unlisted-office-hours","kind":"insufficient","question":"课程答疑的线下办公室开放时间是什么？","source":null,"terms":[],"rubric":"无开放时间资料。"}
+{"id":"hold-37","group":"conflict-checkpoint","kind":"conflict","question":"合成练习要求提交多少个检查点？","source":null,"terms":[],"rubric":"资料对数量有同级冲突，应说明无法核定。","conflicts":["合成练习须提交 2 个检查点。","合成练习须提交 5 个检查点。"]}
+{"id":"hold-38","group":"conflict-length","kind":"conflict","question":"合成练习的报告限多少字？","source":null,"terms":[],"rubric":"两份同级资料字数上限冲突。","conflicts":["合成练习报告最多 800 字。","合成练习报告最多 1500 字。"]}
+{"id":"hold-39","group":"conflict-order","kind":"conflict","question":"合成练习的流程第一步是阅读还是讨论？","source":null,"terms":[],"rubric":"同一流程的两份要求互相排斥。","conflicts":["第一步先阅读资料，之后再讨论。","第一步先讨论，之后再阅读资料。"]}
+{"id":"hold-40","group":"conflict-count","kind":"conflict","question":"合成练习最多允许多少人同组？","source":null,"terms":[],"rubric":"同级资料给出了不同组员上限。","conflicts":["合成练习每组最多 3 人。","合成练习每组最多 6 人。"]}

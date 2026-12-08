@@ -1,0 +1,5 @@
+{"id":"recovery-dev-01","group":"multi-round-retry","fixture":"画像第二轮已开始，客户端重试第一轮同一补充","expected":"返回当前状态，不复用旧追问或生成新的事件。"}
+{"id":"recovery-dev-02","group":"cancel-wait","fixture":"待补充课程时先取消，随后补课题选择","expected":"取消为终态，过时的新补充返回冲突。"}
+{"id":"recovery-dev-03","group":"queue-claim-lock","fixture":"两次调度尝试同时对唯一排队任务申请租约","expected":"最多一份有效租约，一次运行开始事件。"}
+{"id":"recovery-dev-04","group":"event-stream-timeout","fixture":"SSE 已返回阶段状态，应用切到前台时网络重连","expected":"按最后序号恢复，终态与完整查询一致。"}
+{"id":"recovery-dev-05","group":"session-cascade","fixture":"服务端已删除会话；另一个标签页刷新运行","expected":"找不到原运行、事件及检查点。"}

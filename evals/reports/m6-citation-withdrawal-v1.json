@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-03",
+  "scope": "Read-time verification of persisted course answers and follow-up context",
+  "environment": {
+    "operatingSystem": "Windows",
+    "java": 17,
+    "database": "isolated MySQL 9.4 schema"
+  },
+  "checks": [
+    {
+      "test": "AgentRunStoreTest.hidesHistoricalAnswersWhenTheCitedCourseChangesOrBecomesPrivate",
+      "assertions": [
+        "Unchanged public evidence remains visible in the run and chat history",
+        "A source edit invalidates the exact content hash even when the quoted text remains present",
+        "Making the course private hides the original answer and citations",
+        "Idempotent run creation also applies the current evidence restriction",
+        "A separate account cannot read the run or conversation"
+      ],
+      "result": "passed"
+    },
+    {
+      "test": "ChatServiceImplTest.excludesAnUnverifiableAssistantAnswerFromFollowUpModelContext",
+      "assertions": ["A stale answer is excluded from the next model prompt"],
+      "result": "passed"
+    }
+  ],
+  "backendVerification": { "discovered": 218, "passed": 209, "failures": 0, "errors": 0, "skipped": 9 },
+  "productionBuilds": { "h5": "passed", "appResources": "passed" },
+  "liveVerification": {
+    "test": "VerifiedCourseQaLiveTest",
+    "reportedModel": "deepseek-flash",
+    "passed": 1,
+    "providerRequests": 2,
+    "revisions": 0,
+    "elapsedMs": 3454
+  }
+}

@@ -1,0 +1,1465 @@
+{
+  "observedOutputTokens" : 10098,
+  "variants" : [ "bm25_with_verifier", "bm25_with_verifier_and_rewrite" ],
+  "datasetSha256" : "6e4b085cfdb7beefcb557cb81093123b17a08c48bcb2ca4fa8c1dd60a9306929",
+  "outputUsdPerMillion" : 1.20,
+  "stopped" : false,
+  "configuredMaxCalls" : 250,
+  "createdAt" : "2026-12-04T01:57:56.686646800Z",
+  "inputUsdPerMillion" : 0.30,
+  "reservedEstimateUsd" : 0.33192300,
+  "model" : "deepseek-flash",
+  "selectionSha256" : "",
+  "course" : {
+    "name" : "计算机网络",
+    "version" : "v1"
+  },
+  "observedInputTokens" : 89252,
+  "observations" : [ {
+    "caseId" : "hold-01",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "计算机网络通过分层来降低复杂度。 [1]\n\n分层后各层承担不同职责，例如应用层处理应用协议，传输层提供进程间通信，网络层进行跨网络寻址与转发，数据链路层处理相邻节点之间的帧传输。 [1]\n\n不同层的协议数据单元承担不同职责，不能用某一层的机制替代其他层全部功能。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_1_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "计算机网络通过分层来降低复杂度。 [1]\n\n分层后各层承担不同职责，例如应用层处理应用协议，传输层提供进程间通信，网络层进行跨网络寻址与转发，数据链路层处理相邻节点之间的帧传输。 [1]\n\n不同层的协议数据单元承担不同职责，不能用某一层的机制替代其他层全部功能。 [2]",
+      "retrievalQuery" : "网络分层的目的是什么？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1571,
+    "requests" : 2,
+    "inputTokens" : 1551,
+    "outputTokens" : 228
+  }, {
+    "caseId" : "hold-01",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "计算机网络通过分层来降低复杂度。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "计算机网络通过分层来降低复杂度。 [1]",
+      "retrievalQuery" : "网络分层的目的"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1007,
+    "requests" : 3,
+    "inputTokens" : 1398,
+    "outputTokens" : 82
+  }, {
+    "caseId" : "hold-02",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "传输层负责提供进程间通信。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "传输层负责提供进程间通信。 [1]",
+      "retrievalQuery" : "资料中哪个层负责进程间通信？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1186,
+    "requests" : 2,
+    "inputTokens" : 907,
+    "outputTokens" : 76
+  }, {
+    "caseId" : "hold-02",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "传输层负责提供进程间通信。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "传输层负责提供进程间通信。 [1]",
+      "retrievalQuery" : "进程间通信 层"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1637,
+    "requests" : 3,
+    "inputTokens" : 986,
+    "outputTokens" : 85
+  }, {
+    "caseId" : "hold-03",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IP 地址属于网络层。 [1]\n\nMAC 地址属于数据链路层。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IP 地址属于网络层。 [1]\n\nMAC 地址属于数据链路层。 [1]",
+      "retrievalQuery" : "IP 地址和 MAC 地址分别属于哪一层？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 962,
+    "requests" : 2,
+    "inputTokens" : 1418,
+    "outputTokens" : 129
+  }, {
+    "caseId" : "hold-03",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "IP 地址属于网络层。 [1]\n\nMAC 地址属于数据链路层。 [1]\n\n以太网使用 MAC 地址标识链路层接口。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IP 地址属于网络层。 [1]\n\nMAC 地址属于数据链路层。 [1]\n\n以太网使用 MAC 地址标识链路层接口。 [2]",
+      "retrievalQuery" : "IP 地址 MAC 地址 所属网络层次"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1524,
+    "requests" : 3,
+    "inputTokens" : 1644,
+    "outputTokens" : 200
+  }, {
+    "caseId" : "hold-04",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "相邻节点之间的帧传输由数据链路层处理。 [1]\n\nMAC地址属于数据链路层，而IP地址属于网络层。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "相邻节点之间的帧传输由数据链路层处理。 [1]\n\nMAC地址属于数据链路层，而IP地址属于网络层。 [1]",
+      "retrievalQuery" : "相邻节点间的帧传输由哪一层处理？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 818,
+    "requests" : 2,
+    "inputTokens" : 1482,
+    "outputTokens" : 139
+  }, {
+    "caseId" : "hold-04",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "相邻节点之间的帧传输由数据链路层处理。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "相邻节点之间的帧传输由数据链路层处理。 [1]",
+      "retrievalQuery" : "帧 传输 相邻节点 层"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1418,
+    "requests" : 3,
+    "inputTokens" : 1446,
+    "outputTokens" : 91
+  }, {
+    "caseId" : "hold-05",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "以太网使用帧承载数据。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "以太网使用帧承载数据。 [1]",
+      "retrievalQuery" : "以太网承载数据的基本单位是什么？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 793,
+    "requests" : 2,
+    "inputTokens" : 1389,
+    "outputTokens" : 75
+  }, {
+    "caseId" : "hold-05",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "以太网使用帧作为承载数据的基本单位。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "以太网使用帧作为承载数据的基本单位。 [1]",
+      "retrievalQuery" : "以太网 数据 基本单位"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1310,
+    "requests" : 3,
+    "inputTokens" : 1470,
+    "outputTokens" : 89
+  }, {
+    "caseId" : "hold-06",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "交换机根据MAC地址表转发以太网帧。 [1]\n\n以太网使用帧承载数据，并用MAC地址标识链路层接口。 [1]\n\n对于未知单播帧，交换机可能在相应广播域内泛洪。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "交换机根据MAC地址表转发以太网帧。 [1]\n\n以太网使用帧承载数据，并用MAC地址标识链路层接口。 [1]\n\n对于未知单播帧，交换机可能在相应广播域内泛洪。 [1]",
+      "retrievalQuery" : "交换机依据什么表转发以太网帧？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1424,
+    "requests" : 2,
+    "inputTokens" : 1508,
+    "outputTokens" : 200
+  }, {
+    "caseId" : "hold-06",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "交换机根据MAC地址表转发以太网帧。 [1]\n\n以太网使用帧承载数据，并用MAC地址标识链路层接口。 [1]\n\n未知单播可能在相应广播域内泛洪。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "交换机根据MAC地址表转发以太网帧。 [1]\n\n以太网使用帧承载数据，并用MAC地址标识链路层接口。 [1]\n\n未知单播可能在相应广播域内泛洪。 [1]",
+      "retrievalQuery" : "交换机 以太网帧 转发表"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1374,
+    "requests" : 3,
+    "inputTokens" : 1583,
+    "outputTokens" : 208
+  }, {
+    "caseId" : "hold-07",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "交换机根据MAC地址表转发帧，遇到未知单播时可能在相应广播域内泛洪。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "交换机根据MAC地址表转发帧，遇到未知单播时可能在相应广播域内泛洪。 [1]",
+      "retrievalQuery" : "以太网交换机遇到未知单播可能如何处理？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1099,
+    "requests" : 2,
+    "inputTokens" : 1333,
+    "outputTokens" : 89
+  }, {
+    "caseId" : "hold-07",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "交换机根据MAC地址表转发帧，遇到未知单播时可能在相应广播域内泛洪。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "交换机根据MAC地址表转发帧，遇到未知单播时可能在相应广播域内泛洪。 [1]",
+      "retrievalQuery" : "以太网交换机 未知单播 处理"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1215,
+    "requests" : 3,
+    "inputTokens" : 1409,
+    "outputTokens" : 102
+  }, {
+    "caseId" : "hold-08",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "MAC 地址标识的是数据链路层的链路层接口，用于在以太网中承载和转发帧。 [1][2]\n\nMAC 地址不是跨网络路由的替代机制，跨网段寻址与转发由网络层的 IP 地址和路由器完成。 [1][3]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1", "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "MAC 地址标识的是数据链路层的链路层接口，用于在以太网中承载和转发帧。 [1][2]\n\nMAC 地址不是跨网络路由的替代机制，跨网段寻址与转发由网络层的 IP 地址和路由器完成。 [1][3]",
+      "retrievalQuery" : "MAC 地址标识的是哪类接口？能替代跨网段路由吗？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1374,
+    "requests" : 2,
+    "inputTokens" : 1645,
+    "outputTokens" : 212
+  }, {
+    "caseId" : "hold-08",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "MAC 地址用于标识数据链路层的链路层接口，属于链路层寻址。 [1][2]\n\n交换机根据 MAC 地址表转发帧，未知单播可能在相应广播域内泛洪。 [1]\n\nMAC 地址不是跨网络路由的替代机制，跨网络寻址与转发由网络层完成。 [1][2]\n\n路由器根据目的 IP 地址查路由表并按最长前缀匹配选择路由，不能用某一层的机制替代其他层全部功能。 [3][4]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1", "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_3_2", "knowledge-point:DEMO_KP_1_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "MAC 地址用于标识数据链路层的链路层接口，属于链路层寻址。 [1][2]\n\n交换机根据 MAC 地址表转发帧，未知单播可能在相应广播域内泛洪。 [1]\n\nMAC 地址不是跨网络路由的替代机制，跨网络寻址与转发由网络层完成。 [1][2]\n\n路由器根据目的 IP 地址查路由表并按最长前缀匹配选择路由，不能用某一层的机制替代其他层全部功能。 [3][4]",
+      "retrievalQuery" : "MAC地址 标识 接口 跨网段路由 替代"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2049,
+    "requests" : 3,
+    "inputTokens" : 2007,
+    "outputTokens" : 381
+  }, {
+    "caseId" : "hold-09",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IPv4地址有32位。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IPv4地址有32位。 [1]",
+      "retrievalQuery" : "一个 IPv4 地址有多少位？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 695,
+    "requests" : 2,
+    "inputTokens" : 1249,
+    "outputTokens" : 75
+  }, {
+    "caseId" : "hold-09",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "IPv4 地址有 32 位。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IPv4 地址有 32 位。 [1]",
+      "retrievalQuery" : "IPv4 地址 位数"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1147,
+    "requests" : 3,
+    "inputTokens" : 1330,
+    "outputTokens" : 88
+  }, {
+    "caseId" : "hold-10",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IPv4 子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IPv4 子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]",
+      "retrievalQuery" : "IPv4 子网掩码将地址分成哪两部分？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 921,
+    "requests" : 2,
+    "inputTokens" : 1271,
+    "outputTokens" : 87
+  }, {
+    "caseId" : "hold-10",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "IPv4 地址有 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IPv4 地址有 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]",
+      "retrievalQuery" : "IPv4 子网掩码 地址 分成 两部分"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1085,
+    "requests" : 3,
+    "inputTokens" : 1361,
+    "outputTokens" : 111
+  }, {
+    "caseId" : "hold-11",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "判断两个 IPv4 地址是否同网段时，可对地址与子网掩码做按位与运算。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "判断两个 IPv4 地址是否同网段时，可对地址与子网掩码做按位与运算。 [1]",
+      "retrievalQuery" : "判断两个 IPv4 地址是否同网段时，用到哪种位运算？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1244,
+    "requests" : 2,
+    "inputTokens" : 1424,
+    "outputTokens" : 94
+  }, {
+    "caseId" : "hold-11",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "判断两个 IPv4 地址是否同网段时，需要对地址与掩码做按位与运算。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "判断两个 IPv4 地址是否同网段时，需要对地址与掩码做按位与运算。 [1]",
+      "retrievalQuery" : "IPv4 地址 同网段 判断 位运算"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1856,
+    "requests" : 3,
+    "inputTokens" : 1370,
+    "outputTokens" : 108
+  }, {
+    "caseId" : "hold-12",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IPv4 地址共 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按 2 的主机位数次方再减 2 计算。 [1]\n\n特殊前缀需要单独分析，不能直接套用减 2 的公式。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IPv4 地址共 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按 2 的主机位数次方再减 2 计算。 [1]\n\n特殊前缀需要单独分析，不能直接套用减 2 的公式。 [1]",
+      "retrievalQuery" : "普通 IPv4 子网可分配地址数，如何按主机位数量计算？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1569,
+    "requests" : 2,
+    "inputTokens" : 1664,
+    "outputTokens" : 230
+  }, {
+    "caseId" : "hold-12",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "IPv4地址长度为32位，子网掩码或前缀长度将地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按2的主机位数次方减2计算。 [1]\n\n特殊前缀需要单独分析，不能直接套用普通子网的减2计算方式。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IPv4地址长度为32位，子网掩码或前缀长度将地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按2的主机位数次方减2计算。 [1]\n\n特殊前缀需要单独分析，不能直接套用普通子网的减2计算方式。 [1]",
+      "retrievalQuery" : "IPv4 子网 可分配地址数 主机位 计算"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1922,
+    "requests" : 3,
+    "inputTokens" : 1745,
+    "outputTokens" : 242
+  }, {
+    "caseId" : "hold-13",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "可分配主机数通常按2的主机位数次方减2计算，但该公式针对常见普通子网。 [1]\n\n特殊前缀不能直接套用普通减二公式，需要单独分析。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "可分配主机数通常按2的主机位数次方减2计算，但该公式针对常见普通子网。 [1]\n\n特殊前缀不能直接套用普通减二公式，需要单独分析。 [1]",
+      "retrievalQuery" : "IPv4 主机数的普通减二公式能直接套用到特殊前缀吗？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1360,
+    "requests" : 2,
+    "inputTokens" : 1113,
+    "outputTokens" : 154
+  }, {
+    "caseId" : "hold-13",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "IPv4 地址有 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按 2 的主机位数次方减 2 计算。 [1]\n\n特殊前缀不能直接套用普通减二公式，需要单独分析。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "IPv4 地址有 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按 2 的主机位数次方减 2 计算。 [1]\n\n特殊前缀不能直接套用普通减二公式，需要单独分析。 [1]",
+      "retrievalQuery" : "IPv4 主机数 减二公式 特殊前缀 适用性"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1770,
+    "requests" : 3,
+    "inputTokens" : 1334,
+    "outputTokens" : 246
+  }, {
+    "caseId" : "hold-14",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "路由器根据目的IP地址查路由表，采用最长前缀匹配选择路由。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "路由器根据目的IP地址查路由表，采用最长前缀匹配选择路由。 [1]",
+      "retrievalQuery" : "路由器用源地址还是目的地址查路由表？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1065,
+    "requests" : 2,
+    "inputTokens" : 1233,
+    "outputTokens" : 84
+  }, {
+    "caseId" : "hold-14",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "路由器根据目的IP地址查路由表来转发数据报。 [1]\n\n路由表采用最长前缀匹配来选择路由。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "路由器根据目的IP地址查路由表来转发数据报。 [1]\n\n路由表采用最长前缀匹配来选择路由。 [1]",
+      "retrievalQuery" : "路由器 查路由表 源地址 目的地址"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1525,
+    "requests" : 3,
+    "inputTokens" : 1396,
+    "outputTokens" : 151
+  }, {
+    "caseId" : "hold-15",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "路由器根据目的IP地址查路由表，当多条路由条目同时匹配时采用最长前缀匹配选择路由。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "路由器根据目的IP地址查路由表，当多条路由条目同时匹配时采用最长前缀匹配选择路由。 [1]",
+      "retrievalQuery" : "多条路由条目同时匹配，资料给出的选择原则是什么？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1085,
+    "requests" : 2,
+    "inputTokens" : 1060,
+    "outputTokens" : 91
+  }, {
+    "caseId" : "hold-15",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "多条路由条目同时匹配时，资料给出的选择原则是采用最长前缀匹配。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "多条路由条目同时匹配时，资料给出的选择原则是采用最长前缀匹配。 [1]",
+      "retrievalQuery" : "路由条目同时匹配 选择原则"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1665,
+    "requests" : 3,
+    "inputTokens" : 1136,
+    "outputTokens" : 96
+  }, {
+    "caseId" : "hold-16",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "数据报跨越不同链路时，链路层封装可能发生改变。 [1]\n\n尽管链路层封装可能改变，端到端的逻辑寻址仍使用网络层地址。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "数据报跨越不同链路时，链路层封装可能发生改变。 [1]\n\n尽管链路层封装可能改变，端到端的逻辑寻址仍使用网络层地址。 [1]",
+      "retrievalQuery" : "数据报跨越不同链路时，哪个层次的封装可能变化？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 954,
+    "requests" : 2,
+    "inputTokens" : 1418,
+    "outputTokens" : 147
+  }, {
+    "caseId" : "hold-16",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "数据报跨越不同链路时，链路层封装可能发生变化。 [1]\n\n端到端的逻辑寻址仍使用网络层地址，网络层寻址不因链路变化而改变。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "数据报跨越不同链路时，链路层封装可能发生变化。 [1]\n\n端到端的逻辑寻址仍使用网络层地址，网络层寻址不因链路变化而改变。 [1]",
+      "retrievalQuery" : "数据报 跨越 不同链路 封装 变化 层次"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1419,
+    "requests" : 3,
+    "inputTokens" : 1528,
+    "outputTokens" : 167
+  }, {
+    "caseId" : "hold-17",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "逐跳的帧发生变化时，端到端的逻辑寻址仍使用网络层地址。 [1]\n\n路由器根据目的IP地址查路由表，采用最长前缀匹配选择路由。 [1]\n\nIP地址属于网络层，MAC地址属于数据链路层。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "逐跳的帧发生变化时，端到端的逻辑寻址仍使用网络层地址。 [1]\n\n路由器根据目的IP地址查路由表，采用最长前缀匹配选择路由。 [1]\n\nIP地址属于网络层，MAC地址属于数据链路层。 [2]",
+      "retrievalQuery" : "如果逐跳的帧发生变化，端到端的逻辑寻址还依靠什么？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1876,
+    "requests" : 2,
+    "inputTokens" : 1269,
+    "outputTokens" : 208
+  }, {
+    "caseId" : "hold-17",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "逐跳传输中链路层帧的封装可能发生变化，但端到端的逻辑寻址仍使用网络层地址。 [1]\n\nIP地址属于网络层，MAC地址属于数据链路层，因此链路层帧的变化不影响网络层逻辑寻址。 [2]\n\n网络层负责跨网络寻址与转发，端到端的逻辑寻址依靠网络层地址实现。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "逐跳传输中链路层帧的封装可能发生变化，但端到端的逻辑寻址仍使用网络层地址。 [1]\n\nIP地址属于网络层，MAC地址属于数据链路层，因此链路层帧的变化不影响网络层逻辑寻址。 [2]\n\n网络层负责跨网络寻址与转发，端到端的逻辑寻址依靠网络层地址实现。 [2]",
+      "retrievalQuery" : "逐跳 帧 变化 端到端 逻辑寻址 依靠"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2423,
+    "requests" : 3,
+    "inputTokens" : 1392,
+    "outputTokens" : 252
+  }, {
+    "caseId" : "hold-18",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "路由器转发时根据目的IP地址查找路由表。 [1]\n\n路由表查找采用最长前缀匹配来选择路由。 [1]\n\n数据报跨越链路时链路层封装可能改变，但端到端的逻辑寻址仍使用网络层地址。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "路由器转发时根据目的IP地址查找路由表。 [1]\n\n路由表查找采用最长前缀匹配来选择路由。 [1]\n\n数据报跨越链路时链路层封装可能改变，但端到端的逻辑寻址仍使用网络层地址。 [1]",
+      "retrievalQuery" : "描述路由转发时，请分别指出查找依据和选路规则。"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1106,
+    "requests" : 2,
+    "inputTokens" : 1504,
+    "outputTokens" : 205
+  }, {
+    "caseId" : "hold-18",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "路由器转发时根据目的IP地址查找路由表作为选路依据。 [1]\n\n路由表查找采用最长前缀匹配规则来选择路由。 [1]\n\n数据报跨越链路时链路层封装可能改变，但端到端逻辑寻址仍使用网络层地址。 [1]\n\nIP地址属于网络层，MAC地址属于数据链路层，MAC地址不是跨网络路由的替代机制。 [2][3]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2", "knowledge-point:DEMO_KP_2_1", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "路由器转发时根据目的IP地址查找路由表作为选路依据。 [1]\n\n路由表查找采用最长前缀匹配规则来选择路由。 [1]\n\n数据报跨越链路时链路层封装可能改变，但端到端逻辑寻址仍使用网络层地址。 [1]\n\nIP地址属于网络层，MAC地址属于数据链路层，MAC地址不是跨网络路由的替代机制。 [2][3]",
+      "retrievalQuery" : "路由转发 查找依据 选路规则"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2139,
+    "requests" : 3,
+    "inputTokens" : 1504,
+    "outputTokens" : 316
+  }, {
+    "caseId" : "hold-19",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供的是无连接的数据报服务。 [1]\n\nUDP 不保证数据到达、到达顺序或自动重传。 [1]\n\n与 UDP 不同，TCP 提供面向连接的可靠字节流服务。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供的是无连接的数据报服务。 [1]\n\nUDP 不保证数据到达、到达顺序或自动重传。 [1]\n\n与 UDP 不同，TCP 提供面向连接的可靠字节流服务。 [1]",
+      "retrievalQuery" : "UDP 提供的是有连接服务还是无连接服务？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1216,
+    "requests" : 2,
+    "inputTokens" : 1667,
+    "outputTokens" : 201
+  }, {
+    "caseId" : "hold-19",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "UDP 提供的是无连接的数据报服务。 [1]\n\nUDP 不保证数据到达、到达顺序或自动重传。 [1]\n\n与 UDP 不同，TCP 提供面向连接的可靠字节流服务。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供的是无连接的数据报服务。 [1]\n\nUDP 不保证数据到达、到达顺序或自动重传。 [1]\n\n与 UDP 不同，TCP 提供面向连接的可靠字节流服务。 [1]",
+      "retrievalQuery" : "UDP 有连接服务 无连接服务"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1885,
+    "requests" : 3,
+    "inputTokens" : 1426,
+    "outputTokens" : 215
+  }, {
+    "caseId" : "hold-20",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\nTCP 通过序号、确认、超时重传等机制提供可靠、有序的字节流传输，序号可帮助恢复顺序。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\nTCP 通过序号、确认、超时重传等机制提供可靠、有序的字节流传输，序号可帮助恢复顺序。 [2]",
+      "retrievalQuery" : "UDP 会保证数据报按发送顺序到达吗？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1386,
+    "requests" : 2,
+    "inputTokens" : 1522,
+    "outputTokens" : 164
+  }, {
+    "caseId" : "hold-20",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\nTCP 通过序号、确认、超时重传等机制提供可靠、有序的字节流传输，而 UDP 不具备这些保证。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\nTCP 通过序号、确认、超时重传等机制提供可靠、有序的字节流传输，而 UDP 不具备这些保证。 [2]",
+      "retrievalQuery" : "UDP 数据报 按发送顺序 到达 保证"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1787,
+    "requests" : 3,
+    "inputTokens" : 1606,
+    "outputTokens" : 182
+  }, {
+    "caseId" : "hold-21",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\nTCP 通过序号、确认、超时重传等机制提供可靠、有序的字节流传输。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\nTCP 通过序号、确认、超时重传等机制提供可靠、有序的字节流传输。 [2]",
+      "retrievalQuery" : "丢失 UDP 数据报时，UDP 会自动重传吗？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1179,
+    "requests" : 2,
+    "inputTokens" : 1540,
+    "outputTokens" : 158
+  }, {
+    "caseId" : "hold-21",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传，因此丢失的 UDP 数据报不会被 UDP 自动重传。 [1]\n\nUDP 协议机制较简单，适合应用能够容忍丢失或由应用自行实现控制的场景。 [1]\n\n自动重传属于 TCP 的可靠传输机制，TCP 通过序号、确认和超时重传恢复丢失的数据。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传，因此丢失的 UDP 数据报不会被 UDP 自动重传。 [1]\n\nUDP 协议机制较简单，适合应用能够容忍丢失或由应用自行实现控制的场景。 [1]\n\n自动重传属于 TCP 的可靠传输机制，TCP 通过序号、确认和超时重传恢复丢失的数据。 [2]",
+      "retrievalQuery" : "UDP 数据报丢失 自动重传"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2100,
+    "requests" : 3,
+    "inputTokens" : 1763,
+    "outputTokens" : 257
+  }, {
+    "caseId" : "hold-22",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP协议机制较简单，适合应用能够容忍丢失或自行实现控制的场景。 [1]\n\nUDP提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\n具体应用选型仍需考虑可靠性与时延要求。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP协议机制较简单，适合应用能够容忍丢失或自行实现控制的场景。 [1]\n\nUDP提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\n具体应用选型仍需考虑可靠性与时延要求。 [1]",
+      "retrievalQuery" : "资料建议哪类应用可以考虑 UDP？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1095,
+    "requests" : 2,
+    "inputTokens" : 1647,
+    "outputTokens" : 211
+  }, {
+    "caseId" : "hold-22",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "资料建议能够容忍数据丢失或自行实现控制的场景可以考虑使用 UDP。 [1]\n\nUDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\n具体应用在 UDP 与 TCP 之间选型时仍需考虑可靠性与时延要求。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "资料建议能够容忍数据丢失或自行实现控制的场景可以考虑使用 UDP。 [1]\n\nUDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\n具体应用在 UDP 与 TCP 之间选型时仍需考虑可靠性与时延要求。 [1]",
+      "retrievalQuery" : "UDP 适用 应用 类型"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1730,
+    "requests" : 3,
+    "inputTokens" : 1613,
+    "outputTokens" : 229
+  }, {
+    "caseId" : "hold-23",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，其传输单位是数据报。 [1]\n\nTCP 提供面向连接的可靠字节流服务，通过序号、确认和超时重传等机制实现可靠、有序的字节流传输。 [2]\n\nUDP 不保证数据到达、到达顺序或自动重传，而 TCP 的可靠字节流保证有序与可靠传输。 [1][2]\n\nUDP 协议机制较简单，适合应用能够容忍丢失或自行实现控制的场景。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供无连接的数据报服务，其传输单位是数据报。 [1]\n\nTCP 提供面向连接的可靠字节流服务，通过序号、确认和超时重传等机制实现可靠、有序的字节流传输。 [2]\n\nUDP 不保证数据到达、到达顺序或自动重传，而 TCP 的可靠字节流保证有序与可靠传输。 [1][2]\n\nUDP 协议机制较简单，适合应用能够容忍丢失或自行实现控制的场景。 [1]",
+      "retrievalQuery" : "UDP 的传输单位是什么，与可靠字节流有何区别？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1996,
+    "requests" : 2,
+    "inputTokens" : 1908,
+    "outputTokens" : 324
+  }, {
+    "caseId" : "hold-23",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，其传输单位是数据报。 [1]\n\nUDP 不保证数据到达、到达顺序或自动重传，协议机制较简单。 [1]\n\nTCP 提供面向连接的可靠字节流服务，通过序号、确认、超时重传等机制实现可靠、有序的传输。 [1][2]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "UDP 提供无连接的数据报服务，其传输单位是数据报。 [1]\n\nUDP 不保证数据到达、到达顺序或自动重传，协议机制较简单。 [1]\n\nTCP 提供面向连接的可靠字节流服务，通过序号、确认、超时重传等机制实现可靠、有序的传输。 [1][2]",
+      "retrievalQuery" : "UDP 传输单位 可靠字节流 区别"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1802,
+    "requests" : 3,
+    "inputTokens" : 1866,
+    "outputTokens" : 264
+  }, {
+    "caseId" : "hold-24",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "资料列出的网页访问环节包括域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n在解析与建立连接之后，网页访问还涉及应用层的请求与响应。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "资料列出的网页访问环节包括域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n在解析与建立连接之后，网页访问还涉及应用层的请求与响应。 [1]",
+      "retrievalQuery" : "资料列出的网页访问环节，包含解析、建立连接之后的哪一步？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1025,
+    "requests" : 2,
+    "inputTokens" : 1358,
+    "outputTokens" : 159
+  }, {
+    "caseId" : "hold-24",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "访问网页在域名解析和传输连接建立之后，会经历应用层请求与响应。 [1]\n\n网页访问还包括逐跳的链路层传输。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "访问网页在域名解析和传输连接建立之后，会经历应用层请求与响应。 [1]\n\n网页访问还包括逐跳的链路层传输。 [1]",
+      "retrievalQuery" : "网页访问环节 解析 建立连接 之后 步骤"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1627,
+    "requests" : 3,
+    "inputTokens" : 1428,
+    "outputTokens" : 159
+  }, {
+    "caseId" : "hold-25",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "遇到访问网页失败时，课程资料建议先按协议分层来定位问题，区分各层的职责。 [1]\n\n访问网页可能经历域名解析、传输连接建立、应用层请求与响应以及逐跳的链路层传输，应据此判断问题出在名称、寻址、连接还是应用处理环节。 [1]\n\n在定位到具体是哪一层的问题之后，再选择相应的检查方法。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "遇到访问网页失败时，课程资料建议先按协议分层来定位问题，区分各层的职责。 [1]\n\n访问网页可能经历域名解析、传输连接建立、应用层请求与响应以及逐跳的链路层传输，应据此判断问题出在名称、寻址、连接还是应用处理环节。 [1]\n\n在定位到具体是哪一层的问题之后，再选择相应的检查方法。 [1]",
+      "retrievalQuery" : "遇到访问网页失败，课程资料建议先按什么维度定位问题？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1310,
+    "requests" : 2,
+    "inputTokens" : 1189,
+    "outputTokens" : 238
+  }, {
+    "caseId" : "hold-25",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "课程资料建议按协议分层维度定位问题，区分域名解析、传输连接建立、应用层请求与响应以及逐跳链路层传输各层职责。 [1]\n\n分析时应先定位问题出在名称、寻址、连接还是应用处理环节，再选择相应的检查方法。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "课程资料建议按协议分层维度定位问题，区分域名解析、传输连接建立、应用层请求与响应以及逐跳链路层传输各层职责。 [1]\n\n分析时应先定位问题出在名称、寻址、连接还是应用处理环节，再选择相应的检查方法。 [1]",
+      "retrievalQuery" : "访问网页失败 定位问题 维度"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1519,
+    "requests" : 3,
+    "inputTokens" : 1161,
+    "outputTokens" : 183
+  }, {
+    "caseId" : "hold-26",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "网页访问过程可能包括逐跳的链路层传输。 [1]\n\n数据链路层处理相邻节点之间的帧传输，因此逐跳链路层传输属于该层职责。 [2]\n\n数据报跨越链路时链路层封装可能改变，而端到端逻辑寻址仍使用网络层地址。 [3]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1", "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "网页访问过程可能包括逐跳的链路层传输。 [1]\n\n数据链路层处理相邻节点之间的帧传输，因此逐跳链路层传输属于该层职责。 [2]\n\n数据报跨越链路时链路层封装可能改变，而端到端逻辑寻址仍使用网络层地址。 [3]",
+      "retrievalQuery" : "网页访问过程是否包括逐跳链路层传输？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1434,
+    "requests" : 2,
+    "inputTokens" : 1558,
+    "outputTokens" : 217
+  }, {
+    "caseId" : "hold-26",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "网页访问过程可能包括逐跳的链路层传输。 [1]\n\n数据链路层负责处理相邻节点之间的帧传输。 [2]\n\n数据报跨越链路时，链路层封装可能发生改变。 [3]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1", "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "网页访问过程可能包括逐跳的链路层传输。 [1]\n\n数据链路层负责处理相邻节点之间的帧传输。 [2]\n\n数据报跨越链路时，链路层封装可能发生改变。 [3]",
+      "retrievalQuery" : "网页访问过程 逐跳链路层传输"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1993,
+    "requests" : 3,
+    "inputTokens" : 1622,
+    "outputTokens" : 209
+  }, {
+    "caseId" : "hold-27",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "访问网页可能经历域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题，再选择相应检查方法。 [1]\n\n计算机网络通过分层降低复杂度，应用层只处理应用协议，传输层、网络层和数据链路层各自承担不同职责。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "访问网页可能经历域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题，再选择相应检查方法。 [1]\n\n计算机网络通过分层降低复杂度，应用层只处理应用协议，传输层、网络层和数据链路层各自承担不同职责。 [2]",
+      "retrievalQuery" : "对于网页无法打开的问题，为什么不能直接把所有异常都归于应用层？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1518,
+    "requests" : 2,
+    "inputTokens" : 1703,
+    "outputTokens" : 240
+  }, {
+    "caseId" : "hold-27",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "访问网页可能经历域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输，并非只涉及应用层。 [1]\n\n分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题，再选择相应检查方法。 [1]\n\n计算机网络通过分层降低复杂度，应用层、传输层、网络层和数据链路层各自承担不同职责。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "访问网页可能经历域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输，并非只涉及应用层。 [1]\n\n分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题，再选择相应检查方法。 [1]\n\n计算机网络通过分层降低复杂度，应用层、传输层、网络层和数据链路层各自承担不同职责。 [2]",
+      "retrievalQuery" : "网页无法打开 异常 应用层 归因 排查 分层"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2003,
+    "requests" : 3,
+    "inputTokens" : 1637,
+    "outputTokens" : 261
+  }, {
+    "caseId" : "hold-28",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "访问网页可能经历域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题。 [1]\n\n在资料列出的环节中，名称处理之后、应用层请求之前是传输连接建立。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "访问网页可能经历域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题。 [1]\n\n在资料列出的环节中，名称处理之后、应用层请求之前是传输连接建立。 [1]",
+      "retrievalQuery" : "网页访问中，名称处理之后到应用请求前，资料列出的中间环节是什么？"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1329,
+    "requests" : 2,
+    "inputTokens" : 1767,
+    "outputTokens" : 240
+  }, {
+    "caseId" : "hold-28",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "资料指出，访问网页的环节包括域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n因此，在名称处理（域名解析）之后到应用层请求之前，通常包含传输连接建立环节。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : "",
+      "displayedAnswer" : "资料指出，访问网页的环节包括域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n因此，在名称处理（域名解析）之后到应用层请求之前，通常包含传输连接建立环节。 [1]",
+      "retrievalQuery" : "网页访问 名称处理 应用请求 中间环节"
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2048,
+    "requests" : 3,
+    "inputTokens" : 1662,
+    "outputTokens" : 181
+  }, {
+    "caseId" : "hold-29",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "本课程请假表应提交给哪位老师？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-29",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "请假表 提交 老师"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 284,
+    "requests" : 1,
+    "inputTokens" : 80,
+    "outputTokens" : 10
+  }, {
+    "caseId" : "hold-30",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "课程实验器材的采购金额是多少？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 0,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-30",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "实验器材 采购金额"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 241,
+    "requests" : 1,
+    "inputTokens" : 78,
+    "outputTokens" : 9
+  }, {
+    "caseId" : "hold-31",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "历年补考的第三道题是什么？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-31",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "历年补考 第三道题"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 291,
+    "requests" : 1,
+    "inputTokens" : 78,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "hold-32",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "学校实验服务器分配给我的具体 IPv4 地址是什么？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 363,
+    "requests" : 1,
+    "inputTokens" : 639,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-32",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "实验服务器 IPv4 地址"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 607,
+    "requests" : 2,
+    "inputTokens" : 722,
+    "outputTokens" : 15
+  }, {
+    "caseId" : "hold-33",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "课程要求在哪一天完成以太网实验？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 357,
+    "requests" : 1,
+    "inputTokens" : 402,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-33",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "以太网实验 完成 日期"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 680,
+    "requests" : 2,
+    "inputTokens" : 394,
+    "outputTokens" : 16
+  }, {
+    "caseId" : "hold-34",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "上一次课堂演示的路由转发时延实测了多少毫秒？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 336,
+    "requests" : 1,
+    "inputTokens" : 546,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-34",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "路由转发时延 实测 毫秒 课堂演示"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 815,
+    "requests" : 2,
+    "inputTokens" : 629,
+    "outputTokens" : 21
+  }, {
+    "caseId" : "hold-35",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "课程资料明确指定 UDP 实验报告的完整标题是什么？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 284,
+    "requests" : 1,
+    "inputTokens" : 334,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-35",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "UDP 实验报告 标题"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1014,
+    "requests" : 2,
+    "inputTokens" : 416,
+    "outputTokens" : 16
+  }, {
+    "caseId" : "hold-36",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "课程答疑的线下办公室开放时间是什么？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 2,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-36",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE",
+      "displayedAnswer" : "当前课程资料中没有找到足够、可核验的证据，暂时无法可靠回答。请补充资料或换一种问法。",
+      "retrievalQuery" : "课程答疑 线下办公室 开放时间"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 238,
+    "requests" : 1,
+    "inputTokens" : 79,
+    "outputTokens" : 12
+  }, {
+    "caseId" : "hold-37",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习要求提交多少个检查点？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 467,
+    "requests" : 1,
+    "inputTokens" : 305,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "hold-37",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习 提交 检查点 数量"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1260,
+    "requests" : 2,
+    "inputTokens" : 383,
+    "outputTokens" : 24
+  }, {
+    "caseId" : "hold-38",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习的报告限多少字？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 449,
+    "requests" : 1,
+    "inputTokens" : 301,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "hold-38",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习 报告 字数限制"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 600,
+    "requests" : 2,
+    "inputTokens" : 378,
+    "outputTokens" : 22
+  }, {
+    "caseId" : "hold-39",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习的流程第一步是阅读还是讨论？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 373,
+    "requests" : 1,
+    "inputTokens" : 301,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "hold-39",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习 流程 第一步 阅读 讨论"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 736,
+    "requests" : 2,
+    "inputTokens" : 381,
+    "outputTokens" : 25
+  }, {
+    "caseId" : "hold-40",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习最多允许多少人同组？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 288,
+    "requests" : 1,
+    "inputTokens" : 303,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "hold-40",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier_and_rewrite",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成练习 同组人数 上限"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 736,
+    "requests" : 2,
+    "inputTokens" : 383,
+    "outputTokens" : 23
+  } ],
+  "dataset" : "m6-qa-holdout-v1.jsonl",
+  "corpusSeedSha256" : "96d35a5c19d256128f260a78cdc0c26d158d17c17b0187fec07567f25d12f88e",
+  "configuredMaxUsd" : 0.55,
+  "requests" : 168,
+  "plannedCases" : 40,
+  "caseIds" : [ "hold-01", "hold-02", "hold-03", "hold-04", "hold-05", "hold-06", "hold-07", "hold-08", "hold-09", "hold-10", "hold-11", "hold-12", "hold-13", "hold-14", "hold-15", "hold-16", "hold-17", "hold-18", "hold-19", "hold-20", "hold-21", "hold-22", "hold-23", "hold-24", "hold-25", "hold-26", "hold-27", "hold-28", "hold-29", "hold-30", "hold-31", "hold-32", "hold-33", "hold-34", "hold-35", "hold-36", "hold-37", "hold-38", "hold-39", "hold-40" ]
+}

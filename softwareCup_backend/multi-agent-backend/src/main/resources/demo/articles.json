@@ -1,0 +1,39 @@
+{
+  "dataVersion": "d8-2026.12",
+  "description": "项目内公开演示文章的固定目录。articleId 一经写入保持不变，供星图「拓展阅读」按固定 ID 打开与校验；正文为 C7 交接的同名 Markdown（项目原创）。introducedIn 用于撤回持久性：本版本新增的条目即使库内缺失也会补写；早于本版本且库内缺失的条目视为已被撤回。D8 起「目录是否曾经写过」不再只靠剩余文章判定：还会识别同批演示数据的历史信号（演示题集 / TCP-UDP 演示文章 / 演示视频），并可用 demo_seed_ledger 的 catalog-presence、restore-article:<id> 做人工确认。",
+  "articles": [
+    {
+      "articleId": "DEMO_C7_TCP_HANDSHAKE",
+      "articleNo": "DEMO-C7-001",
+      "file": "articles/TCP连接管理-阅读.md",
+      "topic": "TCP连接管理",
+      "courseName": "计算机网络",
+      "courseVersion": "v1",
+      "type": "计算机网络",
+      "source": "项目原创 · C7",
+      "introducedIn": "d6-2026.12"
+    },
+    {
+      "articleId": "DEMO_C7_DNS_LOOKUP",
+      "articleNo": "DEMO-C7-002",
+      "file": "articles/DNS域名解析-阅读.md",
+      "topic": "DNS域名解析",
+      "courseName": "计算机网络",
+      "courseVersion": "v1",
+      "type": "计算机网络",
+      "source": "项目原创 · C7",
+      "introducedIn": "d6-2026.12"
+    },
+    {
+      "articleId": "DEMO_C7_DS_BINARY",
+      "articleNo": "DEMO-C7-003",
+      "file": "articles/二分查找-阅读.md",
+      "topic": "二分查找",
+      "courseName": "数据结构",
+      "courseVersion": "v1",
+      "type": "数据结构",
+      "source": "项目原创 · C7",
+      "introducedIn": "d6-2026.12"
+    }
+  ]
+}

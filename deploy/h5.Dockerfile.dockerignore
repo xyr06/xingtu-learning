@@ -1,0 +1,45 @@
+# Build context for deploy/h5.Dockerfile.
+# Start from an empty context and add back the uni-app frontend and the nginx config.
+# Parent directories are explicitly re-included so the builder always descends into them.
+**
+!softwareCup_front
+!softwareCup_front/softwareCup_front
+!softwareCup_front/softwareCup_front/App.vue
+!softwareCup_front/softwareCup_front/index.html
+!softwareCup_front/softwareCup_front/main.js
+!softwareCup_front/softwareCup_front/manifest.json
+!softwareCup_front/softwareCup_front/pages.json
+!softwareCup_front/softwareCup_front/package.json
+!softwareCup_front/softwareCup_front/package-lock.json
+!softwareCup_front/softwareCup_front/uni.promisify.adaptor.js
+!softwareCup_front/softwareCup_front/uni.scss
+!softwareCup_front/softwareCup_front/vite.config.js
+!softwareCup_front/softwareCup_front/api
+!softwareCup_front/softwareCup_front/api/**
+!softwareCup_front/softwareCup_front/components
+!softwareCup_front/softwareCup_front/components/**
+!softwareCup_front/softwareCup_front/config
+!softwareCup_front/softwareCup_front/config/**
+!softwareCup_front/softwareCup_front/pages
+!softwareCup_front/softwareCup_front/pages/**
+!softwareCup_front/softwareCup_front/scripts
+!softwareCup_front/softwareCup_front/scripts/**
+!softwareCup_front/softwareCup_front/static
+!softwareCup_front/softwareCup_front/static/**
+!softwareCup_front/softwareCup_front/store
+!softwareCup_front/softwareCup_front/store/**
+!softwareCup_front/softwareCup_front/uni_modules
+!softwareCup_front/softwareCup_front/uni_modules/**
+!softwareCup_front/softwareCup_front/utils
+!softwareCup_front/softwareCup_front/utils/**
+!deploy
+!deploy/nginx-agent.conf
+
+# Never ship local credentials or signing material.
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.jks
+**/*.keystore

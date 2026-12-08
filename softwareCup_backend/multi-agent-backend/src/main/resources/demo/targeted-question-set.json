@@ -1,0 +1,70 @@
+{
+  "title": "计算机网络 · TCP 与 DNS 专项示例",
+  "summary": "复用项目 D4 联调中的原创题目。覆盖 TCP 连接管理和 DNS 域名解析。",
+  "questions": [
+    {
+      "id": "TCP_02",
+      "type": "single",
+      "stem": "TCP 三次握手的第二步是？",
+      "options": [
+        "A. SYN",
+        "B. SYN+ACK",
+        "C. ACK",
+        "D. FIN"
+      ],
+      "answer": "B",
+      "analysis": "服务端回复 SYN+ACK，同步自己的序列号并确认客户端的 SYN。",
+      "knowledgePoints": [
+        "TCP连接管理"
+      ]
+    },
+    {
+      "id": "TCP_03",
+      "type": "single",
+      "stem": "TCP 三次握手第三步是？",
+      "options": [
+        "A. SYN",
+        "B. SYN+ACK",
+        "C. ACK",
+        "D. FIN"
+      ],
+      "answer": "C",
+      "analysis": "第三次握手由客户端回复 ACK。",
+      "knowledgePoints": [
+        "TCP连接管理"
+      ]
+    },
+    {
+      "id": "DNS_01",
+      "type": "single",
+      "stem": "DNS 递归查询中，本地域名服务器的主要作用是什么？",
+      "options": [
+        "A. 直接返回权威数据",
+        "B. 代为逐级查询",
+        "C. 缓存永久记录",
+        "D. 解析 IP 到 MAC"
+      ],
+      "answer": "B",
+      "analysis": "本地域名服务器可为客户端继续查询，并返回解析结果。",
+      "knowledgePoints": [
+        "DNS域名解析"
+      ]
+    },
+    {
+      "id": "DNS_02",
+      "type": "multiple",
+      "stem": "DNS 解析可能用到下列哪些记录类型？",
+      "options": [
+        "A. A 记录",
+        "B. CNAME 记录",
+        "C. ARP 记录",
+        "D. FTP 记录"
+      ],
+      "answer": "AB",
+      "analysis": "A 和 CNAME 都是 DNS 记录类型。",
+      "knowledgePoints": [
+        "DNS域名解析"
+      ]
+    }
+  ]
+}

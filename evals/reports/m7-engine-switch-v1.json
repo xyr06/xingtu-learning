@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-03",
+  "environment": "Windows, Java 17, isolated MySQL 9.4, Edge H5 at 390 x 844",
+  "processSwitch": {
+    "runner": "evals/runners/verify-agent-engine-switch.mjs",
+    "bootOrder": ["native", "legacy", "native"],
+    "legacyProvider": "local HTTP fixture",
+    "nativeWorkflowFixtureRequests": 0,
+    "legacyWorkflowFixtureRequests": 4,
+    "nativeRunContinuedInLegacy": true,
+    "repeatConfirmationReturnedSameReceipt": true,
+    "legacyEventAcceptedInLegacy": true,
+    "legacyEventRejectedInNative": true
+  },
+  "browser": {
+    "nativeWorkspace": "passed",
+    "photoActionInNativeStarChat": "passed",
+    "legacyComposer": "passed",
+    "existingNativeFollowUpInLegacy": "passed"
+  },
+  "backendVerification": { "discovered": 220, "passed": 211, "failures": 0, "errors": 0, "skipped": 9 },
+  "productionBuilds": { "h5": "passed", "appResources": "passed" },
+  "nativeCompatibilityLive": {
+    "test": "VerifiedCourseQaLiveTest",
+    "entryPoint": "POST /chat/send with an explicit public course",
+    "model": "deepseek-flash",
+    "providerRequests": 2,
+    "elapsedMs": 1718,
+    "passed": true
+  }
+}

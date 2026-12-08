@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-03",
+  "frontendRegression": {
+    "command": "node --test evals/runners/verify-chat-handoff.mjs",
+    "passed": 4,
+    "failed": 0,
+    "ciConfigured": true
+  },
+  "builds": {
+    "h5": "passed",
+    "appResources": "passed"
+  },
+  "browser": {
+    "browser": "Microsoft Edge",
+    "viewport": "iPhone 15 emulation",
+    "backend": "Loopback fixture with two synthetic login sessions and an original test image",
+    "legacyStorageKeysRemoved": 3,
+    "photoUploadsPerAccount": [1, 1],
+    "previousAccountCropBlockedAfterLoginChanged": true,
+    "previousAccountAnswerClearedOnReturnToChat": true,
+    "newAccountUploadCarriedPreviousSessionId": false,
+    "profileDetailOpenedNativeLearningPathWithExpectedTask": true
+  },
+  "scope": "Browser and App resource builds. The Android device and real model services were outside this verification."
+}

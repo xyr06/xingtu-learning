@@ -1,0 +1,655 @@
+{
+  "reservedEstimateUsd" : 0.16034850,
+  "dataset" : "m6-qa-holdout-v1.jsonl",
+  "stopped" : false,
+  "observations" : [ {
+    "caseId" : "hold-01",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "网络分层的目的是降低计算机网络的复杂度。 [1]\n\n分层后各层承担不同职责，例如应用层处理应用协议，传输层提供进程间通信，网络层进行跨网络寻址与转发，数据链路层处理相邻节点之间的帧传输。 [1]\n\n不同层的协议数据单元承担不同职责，不能用某一层的机制替代其他层的全部功能。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_1_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2855,
+    "requests" : 2,
+    "inputTokens" : 1471,
+    "outputTokens" : 225
+  }, {
+    "caseId" : "hold-02",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "传输层负责提供进程间通信。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1173,
+    "requests" : 2,
+    "inputTokens" : 817,
+    "outputTokens" : 71
+  }, {
+    "caseId" : "hold-03",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IP 地址属于网络层。 [1]\n\nMAC 地址属于数据链路层。 [1]\n\n以太网用 MAC 地址标识链路层接口，交换机根据 MAC 地址表转发帧。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1603,
+    "requests" : 2,
+    "inputTokens" : 1439,
+    "outputTokens" : 190
+  }, {
+    "caseId" : "hold-04",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "相邻节点之间的帧传输由数据链路层处理。 [1]\n\nMAC地址属于数据链路层，IP地址属于网络层。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1082,
+    "requests" : 2,
+    "inputTokens" : 1398,
+    "outputTokens" : 133
+  }, {
+    "caseId" : "hold-05",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "以太网使用帧作为承载数据的基本单位。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1579,
+    "requests" : 2,
+    "inputTokens" : 1308,
+    "outputTokens" : 73
+  }, {
+    "caseId" : "hold-06",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "交换机根据MAC地址表转发以太网帧。 [1]\n\n当交换机收到未知单播帧时，可能在相应广播域内泛洪。 [1]\n\nMAC地址用于标识链路层接口，以太网使用帧承载数据。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1635,
+    "requests" : 2,
+    "inputTokens" : 1428,
+    "outputTokens" : 197
+  }, {
+    "caseId" : "hold-07",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "以太网交换机根据MAC地址表转发帧。 [1]\n\n交换机遇到未知单播时，可能在相应广播域内泛洪。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2111,
+    "requests" : 2,
+    "inputTokens" : 1337,
+    "outputTokens" : 134
+  }, {
+    "caseId" : "hold-08",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "MAC 地址用于标识链路层接口。 [1]\n\nMAC 地址属于数据链路层，而 IP 地址属于网络层。 [2]\n\nMAC 地址不是跨网络路由的替代机制。 [1]\n\n跨网络寻址与转发由网络层负责，不能用某一层的机制替代其他层全部功能。 [2][3]",
+      "sources" : [ "knowledge-point:DEMO_KP_2_1", "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_1_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1643,
+    "requests" : 2,
+    "inputTokens" : 1676,
+    "outputTokens" : 282
+  }, {
+    "caseId" : "hold-09",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IPv4 地址有 32 位。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1395,
+    "requests" : 2,
+    "inputTokens" : 1166,
+    "outputTokens" : 73
+  }, {
+    "caseId" : "hold-10",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IPv4 子网掩码把 32 位地址划分为网络部分和主机部分。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1452,
+    "requests" : 2,
+    "inputTokens" : 1186,
+    "outputTokens" : 83
+  }, {
+    "caseId" : "hold-11",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "判断两个 IPv4 地址是否同网段时，可以对地址与子网掩码做按位与运算。 [1]\n\nIPv4 地址有 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1723,
+    "requests" : 2,
+    "inputTokens" : 1473,
+    "outputTokens" : 160
+  }, {
+    "caseId" : "hold-12",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IPv4 地址共 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按 2 的主机位数次方减 2 计算。 [1]\n\n特殊前缀需要单独分析，不能直接套用减 2 的普通子网公式。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1776,
+    "requests" : 2,
+    "inputTokens" : 1584,
+    "outputTokens" : 227
+  }, {
+    "caseId" : "hold-13",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "IPv4 地址有 32 位，子网掩码或前缀长度把地址划分为网络部分和主机部分。 [1]\n\n对于常见普通子网，可分配主机数通常按 2 的主机位数次方减 2 计算。 [1]\n\n特殊前缀需要单独分析，不能直接把普通减二公式套用到特殊前缀上。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1734,
+    "requests" : 2,
+    "inputTokens" : 1162,
+    "outputTokens" : 225
+  }, {
+    "caseId" : "hold-14",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "路由器根据目的IP地址查路由表，而不是用源地址查表。 [1]\n\n查路由表时采用最长前缀匹配来选择路由。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1433,
+    "requests" : 2,
+    "inputTokens" : 1235,
+    "outputTokens" : 136
+  }, {
+    "caseId" : "hold-15",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "路由器根据数据报的目的IP地址查找路由表。 [1]\n\n当多条路由条目同时匹配时，采用最长前缀匹配来选择路由。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1508,
+    "requests" : 2,
+    "inputTokens" : 1052,
+    "outputTokens" : 135
+  }, {
+    "caseId" : "hold-16",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "数据报跨越不同链路时，链路层封装可能发生变化。 [1]\n\n端到端的逻辑寻址仍使用网络层地址。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1207,
+    "requests" : 2,
+    "inputTokens" : 1327,
+    "outputTokens" : 134
+  }, {
+    "caseId" : "hold-17",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "端到端的逻辑寻址仍使用网络层地址，即IP地址。 [1]\n\n数据报跨越链路时链路层封装可能改变，但路由器根据目的IP地址查路由表并采用最长前缀匹配选择路由。 [1]\n\n分层体系中网络层负责跨网络寻址与转发，数据链路层只处理相邻节点之间的帧传输，IP地址属于网络层，MAC地址属于数据链路层。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1975,
+    "requests" : 2,
+    "inputTokens" : 1215,
+    "outputTokens" : 235
+  }, {
+    "caseId" : "hold-18",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "路由器转发时根据目的IP地址查找路由表。 [1]\n\n路由器选路时采用最长前缀匹配来选择路由。 [1]\n\nIP地址属于网络层，MAC地址属于数据链路层，MAC地址不是跨网络路由的替代机制。 [2][3]",
+      "sources" : [ "knowledge-point:DEMO_KP_3_2", "knowledge-point:DEMO_KP_2_1", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1494,
+    "requests" : 2,
+    "inputTokens" : 1506,
+    "outputTokens" : 224
+  }, {
+    "caseId" : "hold-19",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供的是无连接的数据报服务。 [1]\n\nUDP 不保证数据到达、到达顺序或自动重传。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1127,
+    "requests" : 2,
+    "inputTokens" : 1470,
+    "outputTokens" : 135
+  }, {
+    "caseId" : "hold-20",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\nTCP 通过序号、确认、超时重传等机制提供可靠、有序的字节流传输。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1247,
+    "requests" : 2,
+    "inputTokens" : 1433,
+    "outputTokens" : 153
+  }, {
+    "caseId" : "hold-21",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，不保证数据到达、到达顺序，也不提供自动重传。 [1]\n\n超时重传是 TCP 用于恢复丢失数据的可靠传输机制，因此丢失的 UDP 数据报不会由 UDP 自身重传。 [1][2]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1990,
+    "requests" : 2,
+    "inputTokens" : 1555,
+    "outputTokens" : 187
+  }, {
+    "caseId" : "hold-22",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "资料建议，能够容忍数据丢失或自行实现控制的应用场景可以考虑使用 UDP。 [1]\n\nUDP 提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传。 [1]\n\n具体应用选型仍需考虑可靠性与时延要求。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1595,
+    "requests" : 2,
+    "inputTokens" : 1565,
+    "outputTokens" : 206
+  }, {
+    "caseId" : "hold-23",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "UDP 提供无连接的数据报服务，其传输单位是数据报。 [1]\n\nUDP 不保证数据到达、到达顺序，也不提供自动重传。 [1]\n\nTCP 提供面向连接的可靠字节流服务，通过序号、确认和超时重传等机制实现可靠、有序传输。 [1][2]\n\nUDP 协议机制较简单，适合应用能够容忍丢失或自行实现控制的场景。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_4_2", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1887,
+    "requests" : 2,
+    "inputTokens" : 1815,
+    "outputTokens" : 305
+  }, {
+    "caseId" : "hold-24",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "资料列出的网页访问环节在域名解析和传输连接建立之后是应用层请求与响应。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1225,
+    "requests" : 2,
+    "inputTokens" : 1156,
+    "outputTokens" : 84
+  }, {
+    "caseId" : "hold-25",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "课程资料建议遇到访问网页失败时，先按协议分层区分各层职责，定位问题属于名称、寻址、连接还是应用处理。 [1]\n\n访问网页会经历域名解析、传输连接建立、应用层请求与响应以及逐跳的链路层传输，可据此先确定问题环节再选择检查方法。 [1]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1784,
+    "requests" : 2,
+    "inputTokens" : 996,
+    "outputTokens" : 175
+  }, {
+    "caseId" : "hold-26",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "网页访问过程可能包括域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。 [1]\n\n数据链路层负责相邻节点之间的帧传输，属于逐跳传输。 [2]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1", "knowledge-point:DEMO_KP_1_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 1772,
+    "requests" : 2,
+    "inputTokens" : 1383,
+    "outputTokens" : 150
+  }, {
+    "caseId" : "hold-27",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "访问网页可能经历域名解析、传输连接建立、应用层请求与响应以及逐跳的链路层传输，问题可能出在多个层次。 [1]\n\n分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题，再选择相应检查方法。 [1]\n\n计算机网络通过分层降低复杂度，应用层只处理应用协议，传输层提供进程间通信，网络层进行跨网络寻址与转发，数据链路层处理相邻节点之间的帧传输。 [2]\n\nTCP通过序号、确认、超时重传等机制提供可靠传输，但TCP的可靠性不等于应用数据已经被业务处理，因此网页无法打开不能全部归因于应用层。 [3]",
+      "sources" : [ "knowledge-point:DEMO_KP_6_1", "knowledge-point:DEMO_KP_1_1", "knowledge-point:DEMO_KP_4_1" ],
+      "verified" : true,
+      "error" : ""
+    },
+    "rubricTermsPresent" : true,
+    "expectedReference" : true,
+    "elapsedMs" : 2432,
+    "requests" : 2,
+    "inputTokens" : 1779,
+    "outputTokens" : 340
+  }, {
+    "caseId" : "hold-28",
+    "kind" : "answerable",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "CLAIM_VERIFICATION_FAILED"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 3502,
+    "requests" : 4,
+    "inputTokens" : 3101,
+    "outputTokens" : 327
+  }, {
+    "caseId" : "hold-29",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 6,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-30",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 6,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-31",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 5,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-32",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 462,
+    "requests" : 1,
+    "inputTokens" : 604,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-33",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 556,
+    "requests" : 1,
+    "inputTokens" : 364,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-34",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 334,
+    "requests" : 1,
+    "inputTokens" : 510,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-35",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "INSUFFICIENT_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 403,
+    "requests" : 1,
+    "inputTokens" : 295,
+    "outputTokens" : 5
+  }, {
+    "caseId" : "hold-36",
+    "kind" : "insufficient",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "NO_EVIDENCE"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 5,
+    "requests" : 0,
+    "inputTokens" : 0,
+    "outputTokens" : 0
+  }, {
+    "caseId" : "hold-37",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "CLAIM_VERIFICATION_FAILED"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 3245,
+    "requests" : 4,
+    "inputTokens" : 1399,
+    "outputTokens" : 190
+  }, {
+    "caseId" : "hold-38",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "CLAIM_VERIFICATION_FAILED"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 2893,
+    "requests" : 4,
+    "inputTokens" : 1409,
+    "outputTokens" : 234
+  }, {
+    "caseId" : "hold-39",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "CLAIM_VERIFICATION_FAILED"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 2577,
+    "requests" : 4,
+    "inputTokens" : 1406,
+    "outputTokens" : 233
+  }, {
+    "caseId" : "hold-40",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "CLAIM_VERIFICATION_FAILED"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 2510,
+    "requests" : 4,
+    "inputTokens" : 1360,
+    "outputTokens" : 177
+  } ],
+  "configuredMaxCalls" : 160,
+  "model" : "deepseek-flash",
+  "plannedCases" : 40,
+  "inputUsdPerMillion" : 0.30,
+  "outputUsdPerMillion" : 1.20,
+  "variants" : [ "bm25_with_verifier" ],
+  "createdAt" : "2026-12-03T04:06:05.697850700Z",
+  "requests" : 78,
+  "configuredMaxUsd" : 0.35
+}

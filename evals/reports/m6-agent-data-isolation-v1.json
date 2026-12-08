@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "java": "17",
+    "mysql": "8.4.13",
+    "browser": "Microsoft Edge",
+    "data": "Synthetic accounts, chats and document text in isolated databases"
+  },
+  "backendRegression": {
+    "total": 238,
+    "passed": 229,
+    "skipped": 9,
+    "failed": 0
+  },
+  "cases": [
+    {
+      "test": "AgentRunStoreTest#ownerDeletionClosesLiveStreamAndFencesLateWritesAndCreationRetries",
+      "checks": ["anonymous and cross-account deletion rejected", "row and dependent data deleted", "active SSE closed", "late steps, drafts and results blocked", "same request ID and collation-equivalent variant rejected within the retry window", "expired retry marker removed"]
+    },
+    {
+      "test": "AgentRunStoreTest#deletingConfirmedRunKeepsTheBusinessWriteAndRejectsOldConfirmation",
+      "checks": ["committed business record preserved", "old confirmation rejected"]
+    },
+    {
+      "test": "PersonalDocumentImportControllerTest#docxUploadPreviewConfirmIsPrivateAndIdempotent",
+      "checks": ["owner can read import and personal set", "anonymous and cross-account file access rejected", "synthetic private term absent from every public course search", "owner can delete source and confirmed personal set"],
+      "provider": "Local test substitute"
+    },
+    {
+      "test": "AgentRunStoreTest#sessionLinkedQaCombinesScopedOlderTopicsWithRecentCorrections",
+      "checks": ["older topic included with version and source scope", "recent correction placed after older excerpts", "cross-account content, withdrawn citations and post-admission messages excluded", "self-contained question sent unchanged", "summary unavailable after session deletion"]
+    }
+  ],
+  "browserDeletion": {
+    "usesRealBackend": true,
+    "cancellationPreservedRun": true,
+    "detailBusinessCode": 404,
+    "timelineBusinessCode": 404,
+    "replayedCreateBusinessCode": 410,
+    "recentTasksAfterRefresh": 0
+  },
+  "liveArchiveFollowUp": {
+    "model": "deepseek-flash",
+    "qaStatus": "SUCCEEDED",
+    "verified": true,
+    "citations": ["knowledge-point:DEMO_KP_4_1"],
+    "stages": ["RETRIEVING", "GENERATING", "VERIFYING"],
+    "modelCalls": 2,
+    "archiveTopicOutsideRecentWindow": true
+  },
+  "relatedReports": [
+    "m6-response-cache-privacy-v1.json",
+    "m6-citation-withdrawal-v1.json",
+    "m6-photo-privacy-v1.json",
+    "m6-run-history-retention-v1.json"
+  ]
+}

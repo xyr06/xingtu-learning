@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-03",
+  "environment": "Windows, Java 17, isolated MySQL 9.4, Edge H5 at 390 x 844",
+  "integration": [
+    "New uploads retain the exact image for the authenticated owner and deny anonymous and other-account reads",
+    "Session deletion removes the private image row and returns 404 for the revoked endpoint",
+    "Deleting while the vision provider is paused prevents a late image and artifact from being written",
+    "Historical local references are protected and the old public route stays unavailable after cleanup",
+    "Unrelated public image access remains available",
+    "Historical OSS cleanup waits for the configured host and retries a fixture failure",
+    "Non-image bytes are rejected before provider calls or storage"
+  ],
+  "browser": {
+    "historyThumbnail": "passed",
+    "fullPreview": "passed",
+    "requestAuthenticated": true,
+    "responseCacheControl": "no-store",
+    "revokedAfterSessionDeletion": true,
+    "visionProvider": "local HTTP fixture",
+    "visionFixtureRequests": 1
+  },
+  "backendVerification": { "discovered": 227, "passed": 218, "failures": 0, "errors": 0, "skipped": 9 },
+  "productionBuilds": { "h5": "passed", "appResources": "passed" }
+}

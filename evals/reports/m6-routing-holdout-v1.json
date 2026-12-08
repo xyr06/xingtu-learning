@@ -1,0 +1,136 @@
+{
+  "macroF1" : 1.0,
+  "observations" : {
+    "route-hold-01" : {
+      "predicted" : "learning_qa",
+      "expected" : "learning_qa"
+    },
+    "route-hold-02" : {
+      "predicted" : "learning_qa",
+      "expected" : "learning_qa"
+    },
+    "route-hold-03" : {
+      "predicted" : "learning_qa",
+      "expected" : "learning_qa"
+    },
+    "route-hold-04" : {
+      "predicted" : "profile",
+      "expected" : "profile"
+    },
+    "route-hold-05" : {
+      "predicted" : "profile",
+      "expected" : "profile"
+    },
+    "route-hold-06" : {
+      "predicted" : "profile",
+      "expected" : "profile"
+    },
+    "route-hold-07" : {
+      "predicted" : "learning_path",
+      "expected" : "learning_path"
+    },
+    "route-hold-08" : {
+      "predicted" : "learning_path",
+      "expected" : "learning_path"
+    },
+    "route-hold-09" : {
+      "predicted" : "learning_path",
+      "expected" : "learning_path"
+    },
+    "route-hold-10" : {
+      "predicted" : "daily_plan",
+      "expected" : "daily_plan"
+    },
+    "route-hold-11" : {
+      "predicted" : "daily_plan",
+      "expected" : "daily_plan"
+    },
+    "route-hold-12" : {
+      "predicted" : "daily_plan",
+      "expected" : "daily_plan"
+    },
+    "route-hold-13" : {
+      "predicted" : "feedback_adjustment",
+      "expected" : "feedback_adjustment"
+    },
+    "route-hold-14" : {
+      "predicted" : "feedback_adjustment",
+      "expected" : "feedback_adjustment"
+    },
+    "route-hold-15" : {
+      "predicted" : "feedback_adjustment",
+      "expected" : "feedback_adjustment"
+    },
+    "route-hold-16" : {
+      "predicted" : "auto",
+      "expected" : "auto"
+    },
+    "route-hold-17" : {
+      "predicted" : "auto",
+      "expected" : "auto"
+    },
+    "route-hold-18" : {
+      "predicted" : "auto",
+      "expected" : "auto"
+    },
+    "route-hold-19" : {
+      "predicted" : "auto",
+      "expected" : "auto"
+    },
+    "route-hold-20" : {
+      "predicted" : "auto",
+      "expected" : "auto"
+    }
+  },
+  "matrix" : {
+    "auto" : {
+      "auto" : 5,
+      "learning_qa" : 0,
+      "profile" : 0,
+      "learning_path" : 0,
+      "daily_plan" : 0,
+      "feedback_adjustment" : 0
+    },
+    "learning_qa" : {
+      "auto" : 0,
+      "learning_qa" : 3,
+      "profile" : 0,
+      "learning_path" : 0,
+      "daily_plan" : 0,
+      "feedback_adjustment" : 0
+    },
+    "profile" : {
+      "auto" : 0,
+      "learning_qa" : 0,
+      "profile" : 3,
+      "learning_path" : 0,
+      "daily_plan" : 0,
+      "feedback_adjustment" : 0
+    },
+    "learning_path" : {
+      "auto" : 0,
+      "learning_qa" : 0,
+      "profile" : 0,
+      "learning_path" : 3,
+      "daily_plan" : 0,
+      "feedback_adjustment" : 0
+    },
+    "daily_plan" : {
+      "auto" : 0,
+      "learning_qa" : 0,
+      "profile" : 0,
+      "learning_path" : 0,
+      "daily_plan" : 3,
+      "feedback_adjustment" : 0
+    },
+    "feedback_adjustment" : {
+      "auto" : 0,
+      "learning_qa" : 0,
+      "profile" : 0,
+      "learning_path" : 0,
+      "daily_plan" : 0,
+      "feedback_adjustment" : 3
+    }
+  },
+  "dataset" : "m6-routing-holdout-v1.jsonl"
+}

@@ -1,0 +1,15 @@
+{"id":"recovery-hold-01","test":"AgentRunStoreTest#resumesWaitingInputFromNewRuntimeAndDeduplicatesBothRequests","fixture":"课程未指定，运行已保存追问；换一实例。","expected":"读取原追问 ID 和版本，补充后能处理。"}
+{"id":"recovery-hold-02","test":"AgentRunStoreTest#resumesWaitingInputFromNewRuntimeAndDeduplicatesBothRequests","fixture":"用户重复发送已经接受的课程输入，分别在排队和完成之后。","expected":"返回原运行状态，输入事件仅一条。"}
+{"id":"recovery-hold-03","test":"AgentRunStoreTest#resumesWaitingInputFromNewRuntimeAndDeduplicatesBothRequests","fixture":"重复创建键被用于原输入和不同输入。","expected":"原输入返回同一运行，冲突输入被拒绝。"}
+{"id":"recovery-hold-04","test":"AgentRunStoreTest#reclaimsExpiredLeaseAndFencesOldWorkerEvenAfterCancellation","fixture":"worker 持有的租约已过期。","expected":"新 worker 取得不同租约；恢复尝试计数为 2。"}
+{"id":"recovery-hold-05","test":"AgentRunStoreTest#reclaimsExpiredLeaseAndFencesOldWorkerEvenAfterCancellation","fixture":"旧 worker 在新 worker 接管后试图发布结果。","expected":"运行仍处于 RUNNING，旧结果不进入业务状态。"}
+{"id":"recovery-hold-06","test":"AgentRunStoreTest#reclaimsExpiredLeaseAndFencesOldWorkerEvenAfterCancellation","fixture":"用户取消接管中的运行，worker 随后试图提交结果。","expected":"保持 CANCELLED，结果为空，事件只出现一次取消。"}
+{"id":"recovery-hold-07","test":"AgentRunStoreTest#replaysSseAfterLastEventIdAndHidesOtherUsersRuns","fixture":"客户端已收到第 1 个事件后断线。","expected":"重连仅返回第 2 个起的未读事件。"}
+{"id":"recovery-hold-08","test":"AgentRunStoreTest#concurrentRetriesShareOneRunAndOneAcceptanceEvent","fixture":"两次创建请求并发使用同一幂等键。","expected":"共享一个运行、一条受理事件。"}
+{"id":"recovery-hold-09","test":"AgentRunStoreTest#confirmRetriesAfterTransactionRollbackWithOneBusinessWrite","fixture":"业务写入并成功确认后，客户端重发相同确认请求。","expected":"返回同一原回执，写入函数不再执行。"}
+{"id":"recovery-hold-10","test":"AgentRunStoreTest#confirmRetriesAfterTransactionRollbackWithOneBusinessWrite","fixture":"确认内已尝试写业务，在提交前注入异常。","expected":"业务写入回滚，草稿仍可确认，重试仅产生一个成功事件。"}
+{"id":"recovery-hold-11","test":"NativePlanningIntegrationTest#onlyOneOfTwoConcurrentDraftsAgainstSameBaseCanCommit","fixture":"两个路径草稿使用同一基础版本并发确认。","expected":"一次成功、一次 409，只有一条已确认路径。"}
+{"id":"recovery-hold-12","test":"NativePlanningIntegrationTest#rejectsTamperingCrossOwnerAndFeedbackChangedAfterDraft","fixture":"反馈调整草稿生成后新增完成记录。","expected":"拒绝旧草稿，原计划不被覆盖。"}
+{"id":"recovery-hold-13","test":"AgentRunStoreTest#retryAfterQueueSaturationKeepsTheSameQuestionAndVersion","fixture":"已有待追问运行，突然出现队列饱和。","expected":"排队失败不消耗补充，队列释放后可原样重试。"}
+{"id":"recovery-hold-14","test":"AgentRunStoreTest#stopsWhenRepeatedLeaseFailuresExhaustRecoveryBudget","fixture":"worker 多次在持有租约时失联。","expected":"达到最大尝试后失败，不再颁发新租约。"}
+{"id":"recovery-hold-15","test":"AgentRunStoreTest#rejectsConfirmationAfterDraftExpiration","fixture":"用户点击已过期的草稿确认。","expected":"运行 EXPIRED，不触发业务写入。"}

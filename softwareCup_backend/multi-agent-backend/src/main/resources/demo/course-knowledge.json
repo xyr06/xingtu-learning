@@ -1,0 +1,247 @@
+{
+  "description": "项目内编写的基础演示知识，供公开源码从空库启动使用。",
+  "chapters": [
+    {
+      "chapterNo": 1,
+      "chapterTitle": "网络体系结构",
+      "knowledgePoints": [
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_1_1",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "分层体系",
+          "id": "DEMO_KP_1_1",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "计算机网络通过分层降低复杂度。应用层处理应用协议，传输层提供进程间通信，网络层进行跨网络寻址与转发，数据链路层处理相邻节点之间的帧传输。IP地址属于网络层，MAC地址属于数据链路层。",
+          "difficulty": "基础"
+        },
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_1_2",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "封装与解封装",
+          "id": "DEMO_KP_1_2",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "发送端将上层数据逐层封装并加入本层控制信息，接收端按相反顺序解封装。不同层的协议数据单元承担不同职责，不能用某一层的机制替代其他层全部功能。",
+          "difficulty": "基础"
+        }
+      ]
+    },
+    {
+      "chapterNo": 2,
+      "chapterTitle": "链路层基础",
+      "knowledgePoints": [
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_2_1",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "以太网与MAC地址",
+          "id": "DEMO_KP_2_1",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "以太网使用帧承载数据，并用MAC地址标识链路层接口。交换机根据MAC地址表转发帧；未知单播可能在相应广播域内泛洪。MAC地址不是跨网络路由的替代机制。",
+          "difficulty": "基础"
+        }
+      ]
+    },
+    {
+      "chapterNo": 3,
+      "chapterTitle": "网络层",
+      "knowledgePoints": [
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_3_1",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "IPv4与子网划分",
+          "id": "DEMO_KP_3_1",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "IPv4地址有32位。子网掩码或前缀长度把地址划分为网络部分和主机部分；判断同网段可对地址与掩码做按位与。对于常见普通子网，可分配主机数通常按2的主机位数次方减2计算，但特殊前缀要单独分析。",
+          "difficulty": "基础"
+        },
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_3_2",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "IP路由转发",
+          "id": "DEMO_KP_3_2",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "路由器根据目的IP地址查路由表，采用最长前缀匹配选择路由。数据报跨越链路时链路层封装可能改变，端到端的逻辑寻址仍使用网络层地址。",
+          "difficulty": "基础"
+        }
+      ]
+    },
+    {
+      "chapterNo": 4,
+      "chapterTitle": "传输层",
+      "knowledgePoints": [
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_4_1",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "TCP可靠传输",
+          "id": "DEMO_KP_4_1",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "TCP通过序号、确认、超时重传等机制提供可靠、有序的字节流传输。序号帮助检测缺失和恢复顺序，确认用于告知接收进度，重传用于恢复丢失数据。TCP的可靠性不意味着网络永远不丢包，也不等于应用数据已经被业务处理。",
+          "difficulty": "基础"
+        },
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_4_2",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "UDP与TCP比较",
+          "id": "DEMO_KP_4_2",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "UDP提供无连接的数据报服务，不保证数据到达、到达顺序或自动重传；TCP提供面向连接的可靠字节流服务。UDP协议机制较简单，适合应用能够容忍丢失或自行实现控制的场景；具体应用选型仍需考虑可靠性与时延要求。",
+          "difficulty": "基础"
+        },
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_4_3",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "TCP连接管理",
+          "id": "DEMO_KP_4_3",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "TCP使用三次握手建立连接，双方交换初始序号并确认收发状态。连接释放需要分别关闭两个方向的数据传输。建立连接与后续可靠传输相关，但不能只靠握手解决所有丢包问题。",
+          "difficulty": "基础"
+        },
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_4_4",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "流量控制与拥塞控制",
+          "id": "DEMO_KP_4_4",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "流量控制避免发送方超过接收方的处理能力；拥塞控制用于降低网络拥塞风险。两者作用对象不同，不能把接收窗口与拥塞窗口混为一谈。",
+          "difficulty": "基础"
+        }
+      ]
+    },
+    {
+      "chapterNo": 5,
+      "chapterTitle": "应用层",
+      "knowledgePoints": [
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_5_1",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "DNS域名解析",
+          "id": "DEMO_KP_5_1",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "DNS用于将域名解析为相关资源记录。递归查询与迭代查询的责任分配不同，缓存可以降低查询延迟。DNS解析不是HTTP页面内容传输本身。",
+          "difficulty": "基础"
+        },
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_5_2",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "HTTP基础",
+          "id": "DEMO_KP_5_2",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "HTTP以请求和响应交换资源表示。状态码描述请求处理结果，常见方法包括GET和POST。HTTPS在HTTP通信中使用TLS保护传输，HTTP本身与TCP属于不同协议层次。",
+          "difficulty": "基础"
+        }
+      ]
+    },
+    {
+      "chapterNo": 6,
+      "chapterTitle": "综合复习",
+      "knowledgePoints": [
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_KP_6_1",
+          "commonMistakes": [
+            "混淆协议层次和功能边界"
+          ],
+          "name": "协议分层综合应用",
+          "id": "DEMO_KP_6_1",
+          "resourceTypes": [
+            "文章",
+            "练习",
+            "视频"
+          ],
+          "summary": "访问网页可能经历域名解析、传输连接建立、应用层请求与响应，以及逐跳的链路层传输。分析网络问题应区分各层职责，先定位名称、寻址、连接或应用处理的具体问题，再选择相应检查方法。",
+          "difficulty": "基础"
+        }
+      ]
+    }
+  ],
+  "courseVersion": "v1",
+  "courseName": "计算机网络"
+}

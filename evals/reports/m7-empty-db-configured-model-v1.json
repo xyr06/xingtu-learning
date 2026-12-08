@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-03",
+  "deployment": "fresh MySQL 9.4 schema on Windows, production Java 17 JAR, H5 assets served through a same-origin loopback proxy",
+  "provider": "DeepSeek official HTTPS endpoint using the existing project configuration",
+  "model": "deepseek-flash",
+  "checks": [
+    "register and sign in",
+    "create a private question set and confirm cross-user isolation",
+    "run objective grading and save a mistake without a model",
+    "confirm profile, path, daily plan and a feedback adjustment including rescheduling and extension",
+    "get an independently verified answer with citations and observe VERIFIED in the capabilities endpoint"
+  ],
+  "firstStageSamplesMs": [243],
+  "networkAudit": {
+    "recorder": "JFR jdk.SocketWrite threshold 0ms",
+    "totalSocketWrites": 1184,
+    "writesToResolvedOfficialDeepSeekHttpsAddresses": 8,
+    "unexpectedNetworkDestinations": 0
+  },
+  "result": "passed"
+}

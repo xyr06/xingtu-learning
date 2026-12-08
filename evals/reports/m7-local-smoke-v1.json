@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-03",
+  "executionEnvironment": {
+    "os": "Windows",
+    "java": "17.0.16",
+    "mysql": "9.4",
+    "proxy": "local same-origin Node HTTP proxy",
+    "browser": "Edge at 390 by 844 viewport"
+  },
+  "cleanDatabaseP95Ms": [652, 654],
+  "finalBackendStageMs": [251, 426, 428, 429, 432, 432, 433, 433, 434, 435, 435, 436, 436, 436, 437, 437, 437, 438, 440, 442, 444, 444, 625, 634, 644, 646, 647, 649, 649, 654],
+  "finalBackendP95Ms": 649,
+  "networkAudit": {
+    "event": "jdk.SocketWrite",
+    "thresholdMs": 0,
+    "observedEvents": 3356,
+    "nonLoopbackNetworkDestinations": 0
+  },
+  "verified": [
+    "registration and login",
+    "private question set and record isolation",
+    "objective grading and mistakes without a model",
+    "native profile, path, daily plan and adjustment",
+    "cross-owner confirmation rejected and owner retry idempotent",
+    "MODEL_NOT_CONFIGURED with no citations",
+    "same-origin H5 production build and current-run restoration after reload",
+    "interactive mode selection in the refreshed browser",
+    "uni-app mobile resource production build"
+  ],
+  "pending": ["MySQL 8.4, Nginx and Docker Compose clean-install test", "Android installation and device permissions"]
+}

@@ -1,0 +1,11 @@
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+oss:
+  enabled: ${OSS_ENABLED:false}
+
+logging:
+  level:
+    com.a3.multi_agent_backend: DEBUG

@@ -1,0 +1,270 @@
+{
+  "easycom": {
+    "custom": {
+      "^u-(.*)": "@/uni_modules/uview-plus/components/u-$1/u-$1.vue",
+	  "^up-(.*)": "@/uni_modules/uview-plus/components/u-$1/u-$1.vue"
+    }
+  },
+  "pages": [
+    {
+      "path": "pages/home/home",
+      "style": {
+        "navigationBarTitleText": "首页",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/home/daily-record",
+      "style": {
+        "navigationBarTitleText": "学习记录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/home/study-notes",
+      "style": {
+        "navigationBarTitleText": "学习笔记"
+      }
+    },
+    {
+      "path": "pages/home/note-editor",
+      "style": {
+        "navigationBarTitleText": "新增学习笔记"
+      }
+    },
+    {
+      "path": "pages/home/mistake-book",
+      "style": {
+        "navigationBarTitleText": "错题整理"
+      }
+    },
+    {
+      "path": "pages/home/mistake-editor",
+      "style": {
+        "navigationBarTitleText": "新增错题"
+      }
+    },
+    {
+      "path": "pages/home/article-detail",
+      "style": {
+        "navigationBarTitleText": "文章阅读",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "登录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/login/register",
+      "style": {
+        "navigationBarTitleText": "注册",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/starchat/starchat",
+      "style": {
+        "navigationBarTitleText": "星图",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/starchat/photo-qa-camera",
+      "style": {
+        "navigationBarTitleText": "拍照答疑",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/library/library",
+      "style": {
+        "navigationBarTitleText": "知识库",
+        "navigationStyle": "custom"
+      }
+    },
+      {
+        "path": "pages/library/question-set-detail",
+        "style": {
+          "navigationBarTitleText": "题集预览",
+          "navigationStyle": "custom"
+        }
+      },
+      {
+        "path": "pages/library/video-detail",
+        "style": {
+          "navigationBarTitleText": "学习视频",
+          "navigationStyle": "custom"
+        }
+      },
+      {
+      "path": "pages/library/favorites",
+      "style": {
+        "navigationBarTitleText": "我的收藏",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/library/personal-resources",
+      "style": {
+        "navigationBarTitleText": "我的个性化资源",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/library/drafts",
+      "style": {
+        "navigationBarTitleText": "草稿箱",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/library/practice-list",
+      "style": {
+        "navigationBarTitleText": "检测",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/library/practice",
+      "style": {
+        "navigationBarTitleText": "在线练习",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/library/practice-result",
+      "style": {
+        "navigationBarTitleText": "练习结果",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationBarTitleText": "我的",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/personal-info",
+      "style": {
+        "navigationBarTitleText": "个人资料",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/profile-history",
+      "style": {
+        "navigationBarTitleText": "历史阶段任务",
+        "navigationStyle": "custom"
+      }
+    },
+      {
+        "path": "pages/profile/profile-detail",
+        "style": {
+          "navigationBarTitleText": "阶段任务",
+          "navigationStyle": "custom"
+        }
+      },
+      {
+        "path": "pages/profile/profile-versions",
+        "style": {
+          "navigationBarTitleText": "画像历史",
+          "navigationStyle": "custom"
+        }
+      },
+    {
+      "path": "pages/profile/developer",
+      "style": {
+        "navigationBarTitleText": "开发者",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/developer-materials",
+      "style": {
+        "navigationBarTitleText": "星图资料库",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/developer-material-detail",
+      "style": {
+        "navigationBarTitleText": "资料详情",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/developer-model",
+      "style": {
+        "navigationBarTitleText": "Agent 模型",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/settings",
+      "style": {
+        "navigationBarTitleText": "设置",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/about",
+      "style": {
+        "navigationBarTitleText": "关于星图系统",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/profile/user-agreement",
+      "style": {
+        "navigationBarTitleText": "用户协议",
+        "navigationStyle": "custom"
+      }
+    },
+    { "path": "pages/library/import-set", "style": { "navigationBarTitleText": "导入个人题集" } }
+  ],
+  "tabBar": {
+    "color": "#888888",
+    "selectedColor": "#1a1a1a",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/home",
+        "text": "首页",
+		"iconPath": "/static/home.png",
+		"selectedIconPath": "/static/home-active.png"
+      },
+      {
+        "pagePath": "pages/starchat/starchat",
+        "text": "星图",
+		"iconPath": "/static/starchat.png",
+		"selectedIconPath": "/static/starchat-active.png"
+      },
+      {
+        "pagePath": "pages/library/library",
+        "text": "知识库",
+		"iconPath": "/static/library.png",
+		"selectedIconPath": "/static/book-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+		"iconPath": "/static/profile.png",
+		"selectedIconPath": "/static/profile-active.png"
+      }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "A3",
+    "navigationBarBackgroundColor": "#fafafa",
+    "backgroundColor": "#fafafa"
+  },
+  "uniIdRouter": {}
+}

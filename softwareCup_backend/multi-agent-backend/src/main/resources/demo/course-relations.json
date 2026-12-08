@@ -1,0 +1,30 @@
+{
+  "dataVersion": "d6-2026.12",
+  "description": "项目内公开演示课程的先修关系。写入 knowledge_prerequisite 时使用 course_name + course_version + prerequisite_name + knowledge_point_name 四元组（唯一键），可重复执行。来源为 C7 交接的 materials/计算机网络-课程关系.json 与 materials/数据结构-课程样例.json。",
+  "relations": [
+    {
+      "courseName": "计算机网络",
+      "courseVersion": "v1",
+      "prerequisiteName": "TCP连接管理",
+      "knowledgePointName": "TCP可靠传输",
+      "relationType": "prerequisite",
+      "rationale": "先核对握手时双方交换初始序号，再理解已建立连接中的确认、序号与超时重传。"
+    },
+    {
+      "courseName": "计算机网络",
+      "courseVersion": "v1",
+      "prerequisiteName": "DNS域名解析",
+      "knowledgePointName": "HTTP基础",
+      "relationType": "prerequisite",
+      "rationale": "针对使用域名访问网页的课程场景，先区分域名查询与应用取得目标地址后的 HTTP 请求。HTTP 没有必须先做 DNS 查询的协议要求。"
+    },
+    {
+      "courseName": "数据结构",
+      "courseVersion": "v1",
+      "prerequisiteName": "有序序列",
+      "knowledgePointName": "二分查找",
+      "relationType": "prerequisite",
+      "rationale": "二分查找依赖非降序序列：先理解有序性与随机访问，再学习区间收缩。"
+    }
+  ]
+}

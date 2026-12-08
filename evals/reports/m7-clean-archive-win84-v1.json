@@ -1,0 +1,193 @@
+{
+  "date": "2026-12-03",
+  "sourceArchive": {
+    "revision": "R14",
+    "sha256": "7e70ffc7b44643977f2b487ba4dbc8aed3a7fc277a753d3a3d59236b209324af",
+    "filesVerified": 989
+  },
+  "environment": {
+    "host": "Windows",
+    "arch": "amd64",
+    "java": "17",
+    "mysqlServer": "8.4.13",
+    "mysqlWindowsPackage": "8.4.13.1",
+    "nginx": "1.30.8",
+    "browser": "Microsoft Edge",
+    "buildNetwork": "Cached Maven dependencies and lockfile npm installation",
+    "testData": "One fresh data directory, four independent schemas, generated account credentials, and original synthetic demonstration material"
+  },
+  "softwareProvenance": {
+    "mysqlOfficialDownloadPage": "https://dev.mysql.com/downloads/mysql/8.4.html?os=3",
+    "mysqlZipEntriesVerified": 52,
+    "mysqlServerSha256": "fa13136ee4c0f48e79c15a71f07038e05c3c7e134487f8b83c93473c5900aead",
+    "mysqlToolsAuthenticode": "Valid Oracle America, Inc. signatures on mysqld.exe, mysql.exe, and mysqladmin.exe",
+    "nginxOfficialDownloadPage": "https://nginx.org/en/download.html",
+    "nginxZipSha256": "ccd0c03ff665d4534e6595e455624ededc9eeb11a81a6a128920fcc928be1151",
+    "nginxDetachedSignature": "Valid D6786CE303D9A9022998DC6CC8464D549AF75C0A",
+    "pinnedLinuxImages": [
+      {
+        "image": "mysql",
+        "pinnedIndex": "sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5",
+        "platform": "linux/amd64",
+        "platformManifest": "sha256:8ab06871f85315a16804c7d32308089e969b40760267cac32ba7f7c5e62de090",
+        "declaredVersion": [
+          "MYSQL_VERSION=8.4.13.1-1.el9"
+        ]
+      },
+      {
+        "image": "nginx",
+        "pinnedIndex": "sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3",
+        "platform": "linux/amd64",
+        "platformManifest": "sha256:0616b208d25086f7a903e993626c56193787307fec4423bf7d3ce77194d2b1c5",
+        "declaredVersion": [
+          "NGINX_VERSION=1.30.8"
+        ]
+      }
+    ]
+  },
+  "buildSeconds": {
+    "java": 16.63,
+    "h5InstallAndBuild": 50.25
+  },
+  "backendRegression": {
+    "discovered": 232,
+    "passed": 223,
+    "skipped": 9,
+    "failures": 0,
+    "errors": 0
+  },
+  "manifestSourceScan": {
+    "archivedFiles": 989,
+    "textFilesChecked": 849,
+    "localCredentialComparisonPerformed": true,
+    "matches": 0
+  },
+  "missingKey": {
+    "networkAudit": {
+      "socketWrites": 3455,
+      "unexpectedExternalWrites": 0,
+      "deepSeekWrites": 0
+    },
+    "practiceChecks": [
+      "PASS: register",
+      "PASS: login",
+      "PASS: register",
+      "PASS: login",
+      "PASS: import private sample",
+      "PASS: list private sets",
+      "PASS: private set isolation",
+      "PASS: create practice",
+      "PASS: submit and grade without AI",
+      "PASS: save mistake",
+      "PASS: read mistakes",
+      "PASS: reject empty import",
+      "PASS: admin routes disabled"
+    ],
+    "reservedRoutesBlocked": true,
+    "protectedResponseNoStore": true,
+    "h5": true,
+    "javaReadinessSeconds": 10.51,
+    "nativeSmoke": {
+      "planningStages": 4,
+      "firstStageP95Ms": 666,
+      "firstStageMs": [
+        407,
+        408,
+        419,
+        422,
+        423,
+        427,
+        430,
+        431,
+        432,
+        436,
+        436,
+        436,
+        437,
+        439,
+        439,
+        443,
+        451,
+        452,
+        454,
+        454,
+        459,
+        629,
+        631,
+        645,
+        651,
+        655,
+        656,
+        665,
+        666,
+        670
+      ],
+      "testedWithModel": false,
+      "modelResult": "MODEL_NOT_CONFIGURED"
+    },
+    "startupThroughWorkflowSeconds": 30.06,
+    "edgeH5": true
+  },
+  "synthetic401": {
+    "networkAudit": {
+      "socketWrites": 986,
+      "unexpectedExternalWrites": 0,
+      "deepSeekWrites": 0
+    },
+    "practiceChecks": [],
+    "reservedRoutesBlocked": true,
+    "protectedResponseNoStore": true,
+    "h5": true,
+    "javaReadinessSeconds": 10.85,
+    "nativeSmoke": {
+      "planningStages": 4,
+      "firstStageP95Ms": 452,
+      "firstStageMs": [
+        452
+      ],
+      "testedWithModel": false,
+      "modelResult": "MODEL_UNAUTHORIZED"
+    },
+    "startupThroughWorkflowSeconds": 14.27,
+    "edgeH5": null
+  },
+  "configuredDeepSeek": {
+    "networkAudit": {
+      "socketWrites": 1126,
+      "unexpectedExternalWrites": 0,
+      "deepSeekWrites": 8
+    },
+    "practiceChecks": [
+      "PASS: register",
+      "PASS: login",
+      "PASS: register",
+      "PASS: login",
+      "PASS: import private sample",
+      "PASS: list private sets",
+      "PASS: private set isolation",
+      "PASS: create practice",
+      "PASS: submit and grade without AI",
+      "PASS: save mistake",
+      "PASS: read mistakes",
+      "PASS: reject empty import",
+      "PASS: admin routes disabled"
+    ],
+    "reservedRoutesBlocked": true,
+    "protectedResponseNoStore": true,
+    "h5": true,
+    "javaReadinessSeconds": 10.45,
+    "nativeSmoke": {
+      "planningStages": 4,
+      "firstStageP95Ms": 441,
+      "firstStageMs": [
+        441
+      ],
+      "testedWithModel": true,
+      "modelResult": "VERIFIED"
+    },
+    "startupThroughWorkflowSeconds": 15.7,
+    "edgeH5": null
+  },
+  "local401FixtureRequests": 1,
+  "scope": "Nginx location rules from the candidate were exercised with Windows filesystem paths and loopback endpoints. The pinned Linux images and the Docker Compose deployment were not executed."
+}

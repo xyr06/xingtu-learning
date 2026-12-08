@@ -1,0 +1,13 @@
+logging:
+  structured:
+    format:
+      console: logstash
+
+management:
+  server:
+    address: 127.0.0.1
+    port: ${AGENT_METRICS_PORT:9091}
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics

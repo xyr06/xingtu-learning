@@ -1,0 +1,133 @@
+{
+  "configuredMaxCalls" : 24,
+  "stopped" : false,
+  "outputUsdPerMillion" : 1.20,
+  "datasetSha256" : "6affdd2a1830f01acff772abf8e2832659032fb8d454478d38daa34004749e6f",
+  "variants" : [ "bm25_with_verifier" ],
+  "observedOutputTokens" : 66,
+  "caseIds" : [ "conflict-reg-01", "conflict-reg-02", "conflict-reg-03", "conflict-reg-04", "conflict-reg-05", "conflict-reg-06" ],
+  "plannedCases" : 6,
+  "requests" : 6,
+  "configuredMaxUsd" : 0.06,
+  "corpusSeedSha256" : "96d35a5c19d256128f260a78cdc0c26d158d17c17b0187fec07567f25d12f88e",
+  "dataset" : "m6-qa-conflict-regression-v2.jsonl",
+  "observations" : [ {
+    "caseId" : "conflict-reg-01",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成实验的现场演示在哪一天？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 1082,
+    "requests" : 1,
+    "inputTokens" : 319,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "conflict-reg-02",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成实验面向哪个学期的同学报名？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 488,
+    "requests" : 1,
+    "inputTokens" : 307,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "conflict-reg-03",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成实验的作业应提交成什么格式？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 314,
+    "requests" : 1,
+    "inputTokens" : 314,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "conflict-reg-04",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成实验的校准是在采样之前还是之后？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 879,
+    "requests" : 1,
+    "inputTokens" : 313,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "conflict-reg-05",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "合成实验的过程记录占最终成绩的多少？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 253,
+    "requests" : 1,
+    "inputTokens" : 313,
+    "outputTokens" : 11
+  }, {
+    "caseId" : "conflict-reg-06",
+    "kind" : "conflict",
+    "variant" : "bm25_with_verifier",
+    "response" : {
+      "answer" : "",
+      "sources" : [ ],
+      "verified" : false,
+      "error" : "EVIDENCE_CONFLICT",
+      "displayedAnswer" : "当前课程资料对这个问题存在尚未解决的冲突，暂时无法给出确定答案。请补充依据或向课程提供方核实。",
+      "retrievalQuery" : "网络断开时还可以提交合成实验报告吗？"
+    },
+    "rubricTermsPresent" : false,
+    "expectedReference" : false,
+    "elapsedMs" : 315,
+    "requests" : 1,
+    "inputTokens" : 317,
+    "outputTokens" : 11
+  } ],
+  "observedInputTokens" : 1883,
+  "course" : {
+    "name" : "计算机网络",
+    "version" : "v1"
+  },
+  "selectionSha256" : "",
+  "model" : "deepseek-flash",
+  "reservedEstimateUsd" : 0.01010940,
+  "inputUsdPerMillion" : 0.30,
+  "createdAt" : "2026-12-04T02:02:30.657534Z"
+}

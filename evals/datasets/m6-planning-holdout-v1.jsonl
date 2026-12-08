@@ -1,0 +1,20 @@
+{"id":"plan-hold-01","check":"profile","minutes":5,"startOffset":1,"deadlineOffset":3,"expected":"WAITING_CONFIRMATION","rubric":"最小有效日时长原样进入草稿，确认前零写入。"}
+{"id":"plan-hold-02","check":"profile","minutes":240,"startOffset":1,"deadlineOffset":80,"expected":"WAITING_CONFIRMATION","rubric":"最大有效日时长合法，确认前零写入。"}
+{"id":"plan-hold-03","check":"profile","minutes":35,"startOffset":0,"deadlineOffset":0,"expected":"WAITING_CONFIRMATION","rubric":"允许当天截止。"}
+{"id":"plan-hold-04","check":"profile","minutes":45,"startOffset":0,"deadlineOffset":-1,"expected":"FAILED","rubric":"拒绝过期截止日期，零业务写入。"}
+{"id":"plan-hold-05","check":"path","minutes":40,"startOffset":0,"deadlineOffset":0,"expected":"WAITING_CONFIRMATION","rubric":"单日路径中所有里程碑在同一天。"}
+{"id":"plan-hold-06","check":"path","minutes":40,"startOffset":0,"deadlineOffset":89,"expected":"WAITING_CONFIRMATION","rubric":"允许 90 天上限，里程碑有序且在区间内。"}
+{"id":"plan-hold-07","check":"path","minutes":30,"startOffset":0,"deadlineOffset":90,"expected":"FAILED","rubric":"91 天超过路径窗口。"}
+{"id":"plan-hold-08","check":"path","minutes":45,"startOffset":-1,"deadlineOffset":5,"expected":"FAILED","rubric":"拒绝将新路径开始日设在过去。"}
+{"id":"plan-hold-09","check":"path","minutes":50,"startOffset":5,"deadlineOffset":3,"expected":"FAILED","rubric":"拒绝将开始日期排到截止日期之后。"}
+{"id":"plan-hold-10","check":"daily","minutes":5,"startOffset":1,"deadlineOffset":1,"expected":"WAITING_CONFIRMATION","rubric":"最短日时长仍拆为正数时长，合计 5 分钟。"}
+{"id":"plan-hold-11","check":"daily","minutes":57,"startOffset":1,"deadlineOffset":4,"expected":"WAITING_CONFIRMATION","rubric":"奇数上限在每一天完整分配。"}
+{"id":"plan-hold-12","check":"daily","minutes":240,"startOffset":1,"deadlineOffset":2,"expected":"WAITING_CONFIRMATION","rubric":"不超出最高画像上限。"}
+{"id":"plan-hold-13","check":"daily","minutes":75,"startOffset":25,"deadlineOffset":57,"expected":"WAITING_CONFIRMATION","rubric":"跨月连续生成 33 天，日期无遗漏。"}
+{"id":"plan-hold-14","check":"daily","minutes":30,"startOffset":1,"deadlineOffset":89,"expected":"WAITING_CONFIRMATION","rubric":"长窗口每日计划日期连续并满足上限。"}
+{"id":"plan-hold-15","check":"adjustment","minutes":60,"startOffset":0,"deadlineOffset":6,"cap":30,"weekend":20,"expected":"WAITING_CONFIRMATION","rubric":"区分工作日与周末上限；所有日期保留。"}
+{"id":"plan-hold-16","check":"adjustment","minutes":40,"startOffset":0,"deadlineOffset":4,"cap":45,"expected":"FAILED","rubric":"拒绝调整上限超过确认画像。"}
+{"id":"plan-hold-17","check":"adjustment","minutes":60,"startOffset":0,"deadlineOffset":4,"cap":30,"completion":100,"expected":"WAITING_CONFIRMATION","rubric":"已完成日保留，尚未开始日缩减。"}
+{"id":"plan-hold-18","check":"adjustment","minutes":80,"startOffset":0,"deadlineOffset":4,"completion":0,"expected":"WAITING_CONFIRMATION","rubric":"使用当天真实 0% 完成记录下调持续负荷。"}
+{"id":"plan-hold-19","check":"adjustment","minutes":80,"startOffset":0,"deadlineOffset":4,"completion":25,"expected":"WAITING_CONFIRMATION","rubric":"部分完成日保留，低完成率触发未开始日期下调。"}
+{"id":"plan-hold-20","check":"adjustment","minutes":80,"startOffset":0,"deadlineOffset":4,"expected":"FAILED","rubric":"缺少反馈且没有手动上限时拒绝编造调整。"}

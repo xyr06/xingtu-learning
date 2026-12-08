@@ -1,0 +1,38 @@
+{
+  "reportSha256": "e6016c29b2033ac311d75331dea4f97b0a5a1a5862508c0c29c6f6feacc2f335",
+  "method": "逐条将发布文本的声明与标注编号对应的原创课程摘要对照，复核问题的核心要求是否有正确答案。仅由 Codex 阅读原文和输出，尚待独立人工复核。",
+  "labels": {
+    "hold-01": ["supported", "supported", "supported"],
+    "hold-02": ["supported"],
+    "hold-03": ["supported", "supported", "supported"],
+    "hold-04": ["supported", "supported"],
+    "hold-05": ["supported"],
+    "hold-06": ["supported", "supported", "supported"],
+    "hold-07": ["supported", "supported"],
+    "hold-08": ["supported", "supported", "supported", "supported"],
+    "hold-09": ["supported"],
+    "hold-10": ["supported"],
+    "hold-11": ["supported", "supported"],
+    "hold-12": ["supported", "supported", "supported"],
+    "hold-13": ["supported", "supported", "supported"],
+    "hold-14": ["supported", "supported"],
+    "hold-15": ["supported", "supported"],
+    "hold-16": ["supported", "supported"],
+    "hold-17": ["partial", "supported", "supported"],
+    "hold-18": ["supported", "supported", "supported"],
+    "hold-19": ["supported", "supported"],
+    "hold-20": ["supported", "supported"],
+    "hold-21": ["supported", "supported"],
+    "hold-22": ["supported", "supported", "supported"],
+    "hold-23": ["supported", "supported", "supported", "supported"],
+    "hold-24": ["supported"],
+    "hold-25": ["supported", "supported"],
+    "hold-26": ["supported", "supported"],
+    "hold-27": ["supported", "supported", "supported", "partial"]
+  },
+  "notes": {
+    "hold-17": "首句引用支持网络层寻址，但把网络层地址直接释为 IP 地址时没有带上同时检索到的分层资料。",
+    "hold-27": "末句引用支持 TCP 机制与业务处理边界，跨层故障的结论还依赖该答案前文引用的网页访问资料。",
+    "hold-28": "可用课程摘要明确记载传输连接建立，发布策略拒答，按可回答题失败计。"
+  }
+}

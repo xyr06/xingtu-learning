@@ -1,0 +1,96 @@
+{
+  "description": "项目内编写的「数据结构」演示课程知识图谱，供公开源码从空库启动使用。课程 ID 为 demo-ds-v1，规范知识点名包含「二分查找」，用于与星图（C7）联调定向组卷。",
+  "courseId": "demo-ds-v1",
+  "courseVersion": "v1",
+  "courseName": "数据结构",
+  "chapters": [
+    {
+      "chapterNo": 1,
+      "chapterTitle": "算法分析与线性结构",
+      "knowledgePoints": [
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_DS_KP_1_1",
+          "id": "DEMO_DS_KP_1_1",
+          "name": "时间复杂度分析",
+          "summary": "同一问题可以有多种算法，用基本操作次数的增长趋势衡量代价。常见量级从小到大为 O(1)、O(log n)、O(n)、O(n log n)、O(n^2)。分析时关注随输入规模增长的主导项，忽略常数因子。",
+          "difficulty": "基础",
+          "commonMistakes": ["把常数因子当作复杂度差异", "忽略循环嵌套导致的实际阶数"],
+          "resourceTypes": ["文章", "练习"]
+        },
+        {
+          "prerequisites": [],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_DS_KP_1_2",
+          "id": "DEMO_DS_KP_1_2",
+          "name": "数组与顺序存储",
+          "summary": "顺序存储把元素连续放置，支持按下标在 O(1) 时间内随机访问；插入与删除通常需要移动元素，代价为 O(n)。二分查找依赖顺序存储带来的随机访问能力。",
+          "difficulty": "基础",
+          "commonMistakes": ["误认为链表也能 O(1) 随机访问", "忽略插入删除的移动代价"],
+          "resourceTypes": ["文章", "练习"]
+        }
+      ]
+    },
+    {
+      "chapterNo": 2,
+      "chapterTitle": "查找算法",
+      "knowledgePoints": [
+        {
+          "prerequisites": ["DEMO_DS_KP_1_2"],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_DS_ORDERED_SEQUENCE",
+          "id": "DEMO_DS_ORDERED_SEQUENCE",
+          "name": "有序序列",
+          "summary": "非降序序列的相邻元素满足前一个元素小于或等于后一个元素。随机访问的有序数组可以按下标取得中间元素，比较结果为缩小查找范围提供依据。",
+          "difficulty": "基础",
+          "commonMistakes": ["把非降序误解为所有元素必须不同"],
+          "resourceTypes": ["文章", "练习"]
+        },
+        {
+          "prerequisites": ["DEMO_DS_KP_1_1", "DEMO_DS_KP_1_2", "DEMO_DS_ORDERED_SEQUENCE"],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_DS_KP_2_1",
+          "id": "DEMO_DS_KP_2_1",
+          "name": "二分查找",
+          "summary": "在支持随机访问的非降序序列上工作：每次比较中间元素，把候选区间缩小到左半或右半，因此单次查找为 O(log n)。实现时需保证区间在每次迭代中真实缩小，并明确闭区间或半开区间的边界约定。",
+          "difficulty": "中等",
+          "commonMistakes": [
+            "在未排序数据上使用二分查找",
+            "区间更新没有缩小导致死循环",
+            "闭区间与半开区间边界混用导致漏查"
+          ],
+          "resourceTypes": ["文章", "练习", "视频"]
+        },
+        {
+          "prerequisites": ["DEMO_DS_KP_1_2"],
+          "importance": "一般",
+          "knowledgePointId": "DEMO_DS_KP_2_2",
+          "id": "DEMO_DS_KP_2_2",
+          "name": "线性查找",
+          "summary": "线性查找逐个比较元素，不要求数据有序，时间复杂度为 O(n)。数据量小或数据无序时使用线性查找更简单；数据有序且需要频繁查找时应优先考虑二分查找。",
+          "difficulty": "基础",
+          "commonMistakes": ["在有序大数据上仍使用线性查找"],
+          "resourceTypes": ["文章", "练习"]
+        }
+      ]
+    },
+    {
+      "chapterNo": 3,
+      "chapterTitle": "树与综合应用",
+      "knowledgePoints": [
+        {
+          "prerequisites": ["DEMO_DS_KP_2_1"],
+          "importance": "重要",
+          "knowledgePointId": "DEMO_DS_KP_3_1",
+          "id": "DEMO_DS_KP_3_1",
+          "name": "二叉搜索树查找",
+          "summary": "二叉搜索树利用左小右大的有序性把查找范围缩小到一棵子树，平均复杂度为 O(log n)，但退化成链表时为 O(n)。平衡二叉搜索树的查找上界可稳定保持在 O(log n)。",
+          "difficulty": "中等",
+          "commonMistakes": ["忽略退化情况下的复杂度", "混淆二叉搜索树与普通二叉树"],
+          "resourceTypes": ["文章", "练习"]
+        }
+      ]
+    }
+  ]
+}

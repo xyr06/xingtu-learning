@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-03",
+  "provider": "DeepSeek official Chat Completions",
+  "model": "deepseek-flash",
+  "live": [
+    { "scenarios": ["ordinary multi-turn context", "structured JSON"], "requests": 3, "status": "passed" },
+    { "scenarios": ["thinking enabled", "streaming tool arguments", "two tools in the initial model decision", "continue after one tool fails"], "requests": 2, "executedTools": 2, "status": "passed" },
+    { "scenarios": ["M1 authorized public course retrieval"], "requests": 2, "executedTools": 2, "elapsedMs": 5545, "status": "passed" },
+    { "scenarios": ["M2 independently verified answer with citations"], "requests": 2, "revisions": 0, "elapsedMs": 1920, "status": "passed" }
+  ],
+  "loopbackProtocolFixtures": ["HTTP 401", "HTTP 429", "timeout", "request cancellation before a response", "cancellation after a partial SSE response", "truncated event stream", "oversized response", "split UTF-8 fragments", "fragmented arguments with interleaved tool indexes", "reasoning held in the owning session"],
+  "backendRegression": { "discovered": 216, "passed": 207, "skipped": 9, "failed": 0 },
+  "privacy": "Only test status, model ID and counts are recorded. Provider reasoning is kept in memory for the owning tool session."
+}

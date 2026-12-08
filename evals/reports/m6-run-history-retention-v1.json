@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "database": "Isolated MySQL 9.4",
+    "server": "Java 17 and local HTTP",
+    "browser": "Microsoft Edge with synthetic API responses"
+  },
+  "policy": {
+    "defaultTerminalHistoryRetentionDays": 30,
+    "maxRunsPerSweep": 100,
+    "ownerResultAndConfirmationReceiptsPreserved": true
+  },
+  "backendRegression": {
+    "discovered": 232,
+    "passed": 223,
+    "skipped": 9,
+    "failures": 0,
+    "concurrentSweepsClearedTheSameRunOnce": true,
+    "legacyInputRetryAndDraftConfirmationPreserved": true,
+    "citationsStillCheckedAfterHistoryCleanup": true
+  },
+  "upgradeSmoke": {
+    "databaseCreatedByPreviousCandidate": "R12",
+    "candidateStarts": 2,
+    "disabledRetentionPreservedOlderHistory": true,
+    "scheduledSweepClearedOlderTerminalRun": true,
+    "recentTerminalAndActiveRunsPreserved": true,
+    "oldSseStatus": 204,
+    "oldCheckpointRowsWithRawMessage": 0,
+    "oldEventRows": 0,
+    "minimalCheckpointRows": 1
+  },
+  "frontend": {
+    "h5Build": "passed",
+    "appResourceBuild": "passed",
+    "expiredEventsRemovedAndConfirmationStillDisplayed": true
+  },
+  "engineSwitchBootOrder": ["native", "legacy", "native"],
+  "scope": "Synthetic data and isolated MySQL only. Container MySQL 8.4, Android hardware, and historical backups were outside this run."
+}

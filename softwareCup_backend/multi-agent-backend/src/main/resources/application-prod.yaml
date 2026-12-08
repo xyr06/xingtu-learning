@@ -1,0 +1,18 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+server:
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+oss:
+  enabled: ${OSS_ENABLED:true}
+
+logging:
+  level:
+    root: INFO
+    com.a3.multi_agent_backend: INFO
