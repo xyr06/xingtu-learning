@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -286,8 +287,8 @@ public class NativeStudyPlanner {
             fields.put("errorPreference", profileList(rs.getString("error_preference")));
             fields.put("resourcePreference", profileList(rs.getString("resource_preference")));
             fields.put("availableTime", rs.getString("available_time"));
-            var updated = rs.getTimestamp("update_time");
-            fields.put("baseProfileUpdatedAt", updated == null ? "" : updated.toLocalDateTime().toString());
+            var updated = rs.getObject("update_time", LocalDateTime.class);
+            fields.put("baseProfileUpdatedAt", updated == null ? "" : updated.toString());
             return fields;
         }, taskId, owner).stream().findFirst().orElseThrow(NativeStudyPlanner::notFound);
         var settings = profileSettings(profile.get("profileId").toString());
