@@ -18,13 +18,14 @@ if (paths.length === 0) {
 }
 
 const blockedPaths = /(?:^|\/)(?:\.env(?=$|\.(?!example$)).*|private-backup|\.codex_tmp|node_modules|uploads(?:-demo|-local)?|deliverables)(?:\/|$)|\.(?:key|pem|p12|pfx|jks|keystore|apk)$/i;
+const internalNotes = new RegExp("^(?:AGENTS\\.md$|agent[^/]+/|evals/reports/|scripts/d10-budget-relay\\.mjs$|docs/(?:project-|team-|[^/]*handoff|practice-api-changes-for-workbuddy|practice-consistency-verification|frontend-acceptance|demo-script|showcase-evidence|release-conclusion|release-draft|unified-configuration-verification|updates-))", 'i');
 const textFiles = /\.(?:env\.example|yml|yaml|sh|ps1|toml|properties|json|xml|java|js|mjs|vue|md)$/i;
 const privateMaterial = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|\bsk-[a-z0-9]{24,}\b/i;
 const cloudAccessKey = /\bLTAI[A-Za-z0-9]{10,}\b/;
 
 const errors = [];
 for (const path of paths) {
-  if (blockedPaths.test(path)) {
+  if (blockedPaths.test(path) || internalNotes.test(path)) {
     errors.push(`${path} is outside the release source boundary`);
   } else if (textFiles.test(path) && lstatSync(path).isFile()) {
     const content = readFileSync(path, 'utf8');

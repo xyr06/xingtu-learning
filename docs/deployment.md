@@ -1,49 +1,101 @@
-# 独立部署
+# 部署
 
-部署者使用自己的数据库、API Key 和可选 OSS。公开分发只提供源码及配置模板，不包含作者的私有配置、云资源或业务数据。脚本、IDE 和 Maven 的配置入口统一为 `配置类/.env.agent.local`，默认 profile 为 `local`；具体启动步骤见 [README](../README.md)。
+## 不接入 OSS
 
-## 直接运行
+准备 Java 17/21、Maven 3.9+、Node.js 22.12+ 和 MySQL 8.0+。创建数据库和应用账号，复制 `配置类/.env.example` 为 `配置类/.env.agent.local`，填写数据库及模型配置，设置：
 
-准备 Java 17/21、Maven、Node.js 和本地 MySQL；复制 `配置类/.env.example` 为 `配置类/.env.agent.local`，填写数据库、JWT、两组模型及可选 OSS。运行根目录 `start-local.ps1` 会引导生成首次需要的内部密钥并启动前后端。
+```dotenv
+OSS_ENABLED=false
+UPLOAD_DIR=./uploads-local
+```
 
-IDE 运行 `MultiAgentBackendApplication`，或在后端模块执行 `mvn spring-boot:run`，使用同一配置，无需设置额外 profile。前端可在其模块执行 `npm run dev:h5`，端口从同一私有文件读取。
-
-## Docker Compose
-
-需要 Docker Engine 与 Compose 插件。从项目根目录执行：
+Windows 一键启动：
 
 ```powershell
-Copy-Item ./配置类/.env.example ./配置类/.env.agent.local
-# 填写 DB_USER、DB_PASSWORD、DB_ROOT_PASSWORD、JWT_SECRET 和所需服务。
-# Docker 的 DB_USER 使用普通账号，不要填写 root。
+powershell -NoProfile -ExecutionPolicy Bypass -File ./start-local.ps1
+```
+
+默认 H5 地址为 `http://127.0.0.1:19292`，后端地址为 `http://127.0.0.1:19280`。数据库表在启动时初始化。
+
+### IDE、Maven 与热更新
+
+先运行一次一键启动以生成内部密钥，或在配置中填写有效的 `JWT_SECRET` 和 `AGENT_CREDENTIAL_MASTER_KEY`。IDE 运行 `MultiAgentBackendApplication`。
+
+Maven 启动后端：
+
+```powershell
+cd softwareCup_backend/multi-agent-backend
+./mvnw.cmd spring-boot:run
+```
+
+Linux/macOS 使用 `./mvnw spring-boot:run`，或使用已安装的 `mvn spring-boot:run`。
+
+另一个终端启动前端：
+
+```shell
+cd softwareCup_front/softwareCup_front
+npm ci
+npm run dev:h5
+```
+
+所有入口默认读取 `配置类/.env.agent.local`。前端通过 `/api` 代理后端；避免多个实例占用相同端口。
+
+### Docker Compose
+
+安装 Docker Engine 与 Compose 插件。复制配置模板，填写 `DB_USER`、`DB_PASSWORD`、`DB_ROOT_PASSWORD`、`JWT_SECRET`、`AGENT_CREDENTIAL_MASTER_KEY` 和模型配置。数据库用户使用普通账号。
+
+`JWT_SECRET` 使用足够长的随机字符串；`AGENT_CREDENTIAL_MASTER_KEY` 使用 32 字节随机数的 Base64。Windows 可运行一键启动生成这两项；Linux 可分别使用 `openssl rand -hex 32` 和 `openssl rand -base64 32` 生成。
+
+从项目根目录执行：
+
+```shell
 docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml up -d --build --wait
 docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml ps
 ```
 
-后台只读挂载同一私有文件。容器内部仅把数据库主机改为 `db`、端口改为 `3306`，后端内部监听 `8080`；这些是容器网络地址转换，不是另一套私有配置。H5 默认由 `127.0.0.1:19292` 提供，`/api` 反向代理到后端。文件保存在持久卷，OSS 使用部署者自行填写的配置。
+H5 默认监听 `127.0.0.1:19292`，通过 `/api` 访问后端；数据库和上传目录使用持久卷。需要外网访问时，在前方配置域名和 HTTPS 反向代理。
 
-只启动 MySQL 容器时：
+停止服务，保留数据卷：
 
-```powershell
-docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.yaml up -d --wait
-```
-
-直接运行后端时，`DB_HOST=127.0.0.1`、`DB_PORT` 填宿主机映射端口；不要同时在同一端口启动已有 MySQL 与数据库容器。
-
-停止服务：
-
-```powershell
+```shell
 docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml down
 ```
 
-正常停止不要附加删除卷的参数，避免丢失数据库和上传资料。对外部署前配置域名、HTTPS、数据库访问限制和持久备份；私有 Key 不进入前端、Git 或镜像。
+## 接入 OSS
 
-## 文件与数据
+应用启动方式与上述步骤相同，仅需启用并填写 OSS 配置。
 
-本地相对上传路径统一基于项目根目录解析。启用 OSS 不会自动迁移本地文件，也不会重写数据库已有链接。应同时备份数据库、上传目录和私有配置；公开的源码包不包含这些内容。
+### 云端准备
 
-## 测试与旧配置
+创建 Bucket，确认地域及 Endpoint；创建 RAM 凭据并授予所需 Bucket 的对象上传、读取和删除权限。需要页面直接读取的图片对象应具备相应读取权限或可访问的资源域名。权限配置见 [阿里云 OSS 访问控制](https://www.alibabacloud.com/help/en/oss/user-guide/permissions-and-access-control-overview)。
 
-`demo`、`test` 等 profile 仅用于已有自动化测试的隔离；日常本地运行和独立部署均按上述同一入口配置。旧 `.env` 的迁移备份位于 `配置类/private-backup/`，不再自动读取，也不得分发。
+### 配置
 
-本机无 Docker 时，只能验证 YAML、构建路径和私有文件排除规则；不能将这些检查记作容器部署实测。
+在 `配置类/.env.agent.local` 中填写：
+
+```dotenv
+OSS_ENABLED=true
+OSS_BUCKET_NAME=your-bucket-name
+OSS_ENDPOINT=oss-cn-hangzhou.aliyuncs.com
+OSS_PUBLIC_DOMAIN=
+OSS_ACCESS_KEY_ID=
+OSS_ACCESS_KEY_SECRET=
+```
+
+- `OSS_ENDPOINT`：Bucket 地域对应的服务主机名，不含协议、桶名前缀或路径。
+- `OSS_PUBLIC_DOMAIN`：可选资源访问主机名，不含协议或路径。留空时返回 Bucket 默认域名的 URL。
+- AccessKey ID 和 Secret：供后端请求使用，不填写到前端配置中。
+
+当前上传实现使用 `https://<bucket>.<endpoint>`，`OSS_PUBLIC_DOMAIN` 仅控制返回的资源链接。如果账户策略要求通过自定义域名上传，需先适配上传入口，单独填写访问域名不能改变上传请求。地域及账户的域名要求见 [阿里云上传说明](https://www.alibabacloud.com/help/en/oss/user-guide/simple-upload)。
+
+### 启动与验证
+
+保存配置后重启服务；Docker 使用 `docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml up -d --force-recreate`。
+
+上传一张图片或头像，确认 Bucket 中产生对应对象，页面能够加载返回的链接，并验证删除操作。连接失败时核对 Endpoint、凭据和 Bucket 权限。
+
+启用 OSS 不会自动迁移已有文件。私有原文资料仍在后端本地持久化并通过账号鉴权访问，上传目录不能因启用 OSS 而删除。
+
+## 数据持久化
+
+直接运行时，`UPLOAD_DIR` 的相对路径以项目根目录解析。容器运行时使用上传持久卷。备份应包含数据库、上传目录和运行配置；已有加密数据需要保留对应的内部加密密钥。

@@ -1,6 +1,6 @@
-# 第三方通知（D12 候选与公开源码）
+# 第三方通知
 
-本项目源码（`softwareCup_backend`、`softwareCup_front`、`scripts`、`docs`、`evals`、`deploy` 等）
+本项目源码（`softwareCup_backend`、`softwareCup_front`、`scripts`、`docs`、`evals`、`配置类/deploy` 等）
 由星图项目团队编写，按根目录 `LICENSE`（MIT）分发。
 
 随源码分发的第三方组件与素材通知如下；组件内部的 `LICENSE` 文件一律保留原样，不要删除。
@@ -53,11 +53,8 @@ SOFTWARE.
   `static/brand/xingtu-mark.svg`：项目原创 SVG，无第三方版权。
 - 标签栏 PNG（`static/home*.png`、`static/library.png`、`static/starchat*.png`、`static/profile*.png`）：
   由上述原创 SVG 栅格化而来。
-- `static/app-icons/*.png`：团队用 AI 工具生成（2026-07-20）。其公开分发权利未确认，
-  公开源码快照里替换为自绘几何图标（见 `公开源码快照` 的 `static/app-icons/`，由发布脚本生成，
-  与项目团队声明同为可分发素材）。
+- `static/app-icons/*.png`：公开源码使用项目自绘图形。
 
 ## 5. 未纳入公开范围的素材
 
-历史比赛管理端（`web/`）、`demo_assets/`、个人材料、未确认分享依据的第三方图标包与商标图，
-均不进入候选包与公开源码快照。
+运行数据、上传资料、测试输出及未纳入应用的素材不随源码分发。

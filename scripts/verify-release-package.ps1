@@ -91,6 +91,7 @@ $blockedPaths = @(
     'node_modules/', '/target/', 'dist/', 'unpackage', 'uploads/', '.codex_tmp', 'deliverables/',
     'demo_assets', '/web/', '/.git/', 'private-backup/', 'uploads-local/'
 )
+$internalNotePattern = '^(?:AGENTS\.md$|agent[^/]+/|evals/reports/|scripts/d10-budget-relay\.mjs$|docs/(?:project-|team-|[^/]*handoff|practice-api-changes-for-workbuddy|practice-consistency-verification|frontend-acceptance|demo-script|showcase-evidence|release-conclusion|release-draft|unified-configuration-verification|updates-))'
 $blockedExtensions = @('.key', '.pem', '.p12', '.pfx', '.jks', '.keystore', '.apk', '.log')
 $secretPatterns = @(
     @{ Name = 'provider key'; Regex = 'sk-[A-Za-z0-9]{24,}' },
@@ -185,6 +186,7 @@ try {
     # 5) Forbidden paths and private-key material are excluded.
     foreach ($e in $entries) {
         $name = $e.FullName
+        if ($name -match $internalNotePattern) { $failures.Add("Internal working note present in package: '$name'.") }
         foreach ($token in $blockedPaths) {
             if ($name -like "*$token*") { $failures.Add("Blocked path present in package: '$name' ($token)."); break }
         }

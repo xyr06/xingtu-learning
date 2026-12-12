@@ -17,4 +17,4 @@
 
 用 `node evals/runners/validate-datasets.mjs` 检查六类场景数量、重复 ID、已标注分组及复验清单。通过格式检查后，场景的通过状态以独立运行记录为准。
 
-当前样本均来自原创课程片段或合成身份、事件及业务数据。评测的原始记录和复跑方式见 [M6 评测与加固](../../agent开发/m6/evaluation-and-hardening.md)。
+当前样本均来自原创课程片段或合成身份、事件及业务数据。评测方法见 [测试与评测](../../docs/evaluation-methodology.md)。

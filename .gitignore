@@ -46,3 +46,21 @@ logs/
 # Local agent memory and runtime ledger
 .workbuddy/
 .d10-local.pids.json
+
+# Local collaboration records and generated evaluation results
+/AGENTS.md
+/agent开发/
+/evals/reports/
+/docs/project-*.md
+/docs/team-*.md
+/docs/*handoff*.md
+/docs/practice-api-changes-for-workbuddy.md
+/docs/practice-consistency-verification.md
+/docs/frontend-acceptance.md
+/docs/demo-script.md
+/docs/showcase-evidence.md
+/docs/release-conclusion.md
+/docs/release-draft.md
+/docs/unified-configuration-verification.md
+/docs/updates-*.md
+/scripts/d10-budget-relay.mjs
