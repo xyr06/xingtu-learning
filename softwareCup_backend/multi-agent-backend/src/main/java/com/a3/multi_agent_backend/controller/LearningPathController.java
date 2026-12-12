@@ -41,8 +41,9 @@ public class LearningPathController {
     }
 
     @GetMapping("/today")
-    public BaseResponse<Map<String, Object>> getTodayPlan() {
-        return ResultUtils.success(learningPathService.getTodayPlan(), "查询成功");
+    public BaseResponse<Map<String, Object>> getTodayPlan(
+            @RequestParam(required = false) String profileId) {
+        return ResultUtils.success(learningPathService.getTodayPlan(profileId), "查询成功");
     }
 
     @PostMapping("/daily-feedback")

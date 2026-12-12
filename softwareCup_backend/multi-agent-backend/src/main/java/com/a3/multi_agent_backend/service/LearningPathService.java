@@ -31,7 +31,7 @@ public interface LearningPathService {
 
     Map<String, Object> getCurrentPath(String profileId);
 
-    Map<String, Object> getTodayPlan();
+    Map<String, Object> getTodayPlan(String profileId);
 
     Map<String, Object> submitDailyFeedback(DailyPlanFeedbackDTO feedbackDTO);
 

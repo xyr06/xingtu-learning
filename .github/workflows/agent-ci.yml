@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: '22'
       - name: Build backend and run tests (mvn verify)
-        run: mvn -B -ntp -Dspring.profiles.active=demo '-Dapp.env-imports=optional:file:./.env.ci-disabled[.properties]' verify
+        run: mvn -B -ntp -Dspring.profiles.active=demo -Dagent.conversation.model-enabled=false '-Dapp.env-imports=optional:file:./.env.ci-disabled[.properties]' verify
       - name: Engine switch across three JVM starts
         run: node ../../evals/runners/verify-agent-engine-switch.mjs target/multi-agent-backend-0.0.1-SNAPSHOT.jar
 
@@ -61,8 +61,14 @@ jobs:
           node-version: '22'
       - name: Evaluation dataset structure
         run: node evals/runners/validate-datasets.mjs
-      - name: Chat handoff and request cache regressions
-        run: node --test evals/runners/verify-chat-handoff.mjs evals/runners/verify-request-cache.mjs
+      - name: Frontend handoff, address and cache regressions
+        run: node --test evals/runners/verify-chat-handoff.mjs evals/runners/verify-backend-address.mjs evals/runners/verify-request-cache.mjs
+      - name: Install H5 dependencies
+        working-directory: softwareCup_front/softwareCup_front
+        run: npm ci --no-audit --no-fund
+      - name: Build H5
+        working-directory: softwareCup_front/softwareCup_front
+        run: npm run build:h5
       - name: Source boundary (fails if git is unavailable or the range is empty)
         run: node scripts/check-release-sources.mjs
       - name: Build source candidate package

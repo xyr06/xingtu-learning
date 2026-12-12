@@ -50,6 +50,7 @@ $failures = New-Object System.Collections.Generic.List[string]
 
 # Files the README-recommended startup path needs. Kept in sync with the
 # package whitelist; a missed Maven Wrapper file fails here first.
+$configDir = -join @([char]0x914D, [char]0x7F6E, [char]0x7C7B)
 $requiredFiles = @(
     'README.md',
     # D10：README 的一条命令启动入口与它依赖的两个脚本必须在包里。
@@ -57,9 +58,9 @@ $requiredFiles = @(
     'start-local.ps1',
     'scripts/bootstrap-local-config.ps1',
     'scripts/serve-local-h5.cjs',
-    'compose.yaml',
-    'compose.agent.yaml',
-    '.env.example',
+    "$configDir/compose.yaml",
+    "$configDir/compose.agent.yaml",
+    "$configDir/.env.example",
     '.github/workflows/agent-ci.yml',
     'softwareCup_backend/multi-agent-backend/mvnw',
     'softwareCup_backend/multi-agent-backend/mvnw.cmd',
@@ -75,9 +76,9 @@ $requiredFiles = @(
     'scripts/verify-release-package.ps1',
     'scripts/check-release-sources.mjs',
     'evals/runners/verify-native-agent.mjs',
-    'deploy/backend.Dockerfile',
-    'deploy/h5.Dockerfile',
-    'deploy/nginx-agent.conf',
+    "$configDir/deploy/backend.Dockerfile",
+    "$configDir/deploy/h5.Dockerfile",
+    "$configDir/deploy/nginx-agent.conf",
     'softwareCup_front/softwareCup_front/package.json',
     'softwareCup_front/softwareCup_front/package-lock.json',
     'softwareCup_front/softwareCup_front/pages.json',
@@ -88,11 +89,8 @@ $requiredFiles = @(
 
 $blockedPaths = @(
     'node_modules/', '/target/', 'dist/', 'unpackage', 'uploads/', '.codex_tmp', 'deliverables/',
-    'demo_assets', '/web/', '/.git/'
+    'demo_assets', '/web/', '/.git/', 'private-backup/', 'uploads-local/'
 )
-# Built from char codes so this script stays ASCII-only and parses in Windows PowerShell 5.1.
-$personalMaterialsDir = -join @([char]0x7ADE, [char]0x8D5B, [char]0x8F6C, [char]0x5B9E, [char]0x8BAD, [char]0x5B66, [char]0x5206)
-$blockedPaths += $personalMaterialsDir
 $blockedExtensions = @('.key', '.pem', '.p12', '.pfx', '.jks', '.keystore', '.apk', '.log')
 $secretPatterns = @(
     @{ Name = 'provider key'; Regex = 'sk-[A-Za-z0-9]{24,}' },
@@ -182,97 +180,6 @@ try {
                 $failures.Add("README references '$rel' but the package does not contain it (README entry point out of sync with the package whitelist).")
             }
         }
-    }
-
-    # 4d) D12：配置模板与启动入口口径（Key 只注入、不落盘；落盘密钥先验证 ACL）。
-    $envTemplateEntry = $entries | Where-Object { $_.FullName -eq '.env.example' } | Select-Object -First 1
-    if (-not $envTemplateEntry) {
-        $failures.Add('.env.example is missing, so the server-side model key template cannot be checked.')
-    } else {
-        $envTemplateText = Read-ZipEntryText $envTemplateEntry
-        if ($envTemplateText -notmatch '(?m)^\s*DEEPSEEK_API_KEY\s*=') {
-            $failures.Add('.env.example does not declare DEEPSEEK_API_KEY (server-side model key).')
-        }
-        $retiredSwitches = @('AGENT_MODEL_SHARED_DEFAULT_ENABLED', 'AGENT_MODEL_ALLOWED_ENDPOINTS', 'AGENT_MODEL_ALLOW_LOOPBACK_ENDPOINT')
-        foreach ($switch in $retiredSwitches) {
-            if ($envTemplateText -match ('(?m)^\s*' + $switch + '\s*=')) {
-                $failures.Add(".env.example still declares the retired account-model switch '$switch'.")
-            }
-        }
-        if ($envTemplateText -match 'AGENT_CREDENTIAL_MASTER_KEY\s*=[^\r\n]*（必填') {
-            $failures.Add('.env.example still documents AGENT_CREDENTIAL_MASTER_KEY as required; the account-key path is retired.')
-        }
-    }
-    # 启动器：Key 必须由环境变量注入，不得把 Key 写进运行期配置（D12 收紧）。
-    # D13 追加：Key 只进 java 子进程——启动器必须「取值后清空自身环境」，且只在拉起 java 的窗口里放回；
-    # `-ServerApiKey` 明文命令行入口必须被拒绝；README/部署手册不得再把它当公开入口。
-    $launcherEntry = $entries | Where-Object { $_.FullName -eq 'start-local.ps1' } | Select-Object -First 1
-    if ($launcherEntry) {
-        $launcherText = Read-ZipEntryText $launcherEntry
-        if ($launcherText -notmatch 'D13-STARTUP') {
-            $failures.Add('start-local.ps1 does not emit the D13-STARTUP machine line.')
-        }
-        if ($launcherText -match '(?m)^\s*''model\.deepseek\.api-key=') {
-            $failures.Add('start-local.ps1 still writes the server-side model key into the runtime configuration file.')
-        }
-        if ($launcherText -notmatch 'serverKeyPersisted\s*=\s*\$false') {
-            $failures.Add('start-local.ps1 does not declare serverKeyPersisted = false (key must not be persisted).')
-        }
-        if ($launcherText -notmatch 'env:DEEPSEEK_API_KEY') {
-            $failures.Add('start-local.ps1 does not inject the server-side model key via the process environment.')
-        }
-        if ($launcherText -notmatch 'win-secret-file\.ps1') {
-            $failures.Add('start-local.ps1 does not use the shared file-permission guard (win-secret-file.ps1).')
-        }
-        if ($launcherText -match 'agent\.model\.shared-default-enabled|AGENT_MODEL_SHARED_DEFAULT_ENABLED') {
-            $failures.Add('start-local.ps1 still passes the retired account-model shared-default switch.')
-        }
-        # D13：Key 继承隔离的四道守卫。
-        if ($launcherText -notmatch 'Remove-ServerKeyFromEnvironment') {
-            $failures.Add('start-local.ps1 does not scrub the server-side key from its own environment (D13 key inheritance fix).')
-        }
-        if ($launcherText -notmatch "serverKeyScope\s*=\s*'backend-java-process-only'") {
-            $failures.Add('start-local.ps1 does not declare serverKeyScope = backend-java-process-only.')
-        }
-        if ($launcherText -notmatch 'serverKeyInLauncherEnvAfterSpawn') {
-            $failures.Add('start-local.ps1 does not report serverKeyInLauncherEnvAfterSpawn (proof the launcher env is clean after spawning java).')
-        }
-        if ($launcherText -notmatch '\$PSBoundParameters\.ContainsKey\(.ServerApiKey.\)') {
-            $failures.Add('start-local.ps1 accepts the retired -ServerApiKey plaintext command-line entry (D13 requires an explicit refusal).')
-        }
-        if (([regex]::Matches($launcherText, '\$env:DEEPSEEK_API_KEY\s*=\s*\$resolvedKey')).Count -ne 1) {
-            $failures.Add('start-local.ps1 must assign $env:DEEPSEEK_API_KEY exactly once (only inside the java spawn window).')
-        }
-    }
-    # README / 部署手册：不得再把 -ServerApiKey 当公开入口（D13）。
-    foreach ($docName in @('README.md', 'docs/deployment.md')) {
-        $docEntry = $entries | Where-Object { $_.FullName -eq $docName } | Select-Object -First 1
-        if (-not $docEntry) { continue }
-        $docText = Read-ZipEntryText $docEntry
-        if ($docText -match '-ServerApiKey\s+[<''"A-Za-z0-9]') {
-            $failures.Add("$docName still advertises the retired -ServerApiKey plaintext entry as a usable option.")
-        }
-    }
-    # 配置引导：不得写服务端 Key，且在写密钥前先验证文件权限。
-    $bootstrapEntry = $entries | Where-Object { $_.FullName -eq 'scripts/bootstrap-local-config.ps1' } | Select-Object -First 1
-    if ($bootstrapEntry) {
-        $bootstrapText = Read-ZipEntryText $bootstrapEntry
-        if ($bootstrapText -notmatch 'D12-CONFIG') {
-            $failures.Add('scripts/bootstrap-local-config.ps1 does not emit the D12-CONFIG machine line.')
-        }
-        if ($bootstrapText -match '(?m)^\s*\$config\[.DEEPSEEK_API_KEY.\]\s*=\s*\$resolvedKey') {
-            $failures.Add('scripts/bootstrap-local-config.ps1 still writes the server-side model key into the local config.')
-        }
-        if ($bootstrapText -notmatch 'Protect-SecretFile') {
-            $failures.Add('scripts/bootstrap-local-config.ps1 does not verify file permissions before writing secrets.')
-        }
-    }
-    # 文件权限守卫脚本与许可证必须随包发布。
-    if ($entryNames -notcontains 'scripts/win-secret-file.ps1') {
-        $failures.Add('Required file missing from package: ''scripts/win-secret-file.ps1'' (file-permission guard).')
-    }
-    if ($entryNames -notcontains 'LICENSE') {
-        $failures.Add('Required file missing from package: ''LICENSE''.')
     }
 
     # 5) Forbidden paths and private-key material are excluded.

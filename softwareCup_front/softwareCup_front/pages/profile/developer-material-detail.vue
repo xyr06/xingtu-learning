@@ -23,7 +23,7 @@
 				<button v-else class="button secondary" @click="openReplacement">查看新版本处理状态</button>
 			</section>
 			<section v-if="material.status === 'PROCESSING'" class="panel status-card processing"><view class="status-title"><up-icon name="reload" size="21" color="#4f7df3"></up-icon><text>正在处理资料</text></view><text>系统正在抽取文本并建立索引。就绪前，这份资料不会被星图引用。</text><button class="button secondary" :loading="loading" @click="loadDetail">刷新处理状态</button></section>
-			<section v-else-if="material.status === 'FAILED'" class="panel status-card failed"><view class="status-title"><up-icon name="warning" size="21" color="var(--a3-danger)"></up-icon><text>处理未完成</text></view><text>{{ material.failureMessage || '文件处理失败，请重试或更换文本型文件。' }}</text><text class="failure-code">失败类别：{{ material.failureCode || 'UNKNOWN' }}</text><button v-if="material.retryable !== false" class="button danger-outline" :loading="retrying" @click="retryMaterial">重新处理</button></section>
+			<section v-else-if="material.status === 'FAILED'" class="panel status-card failed"><view class="status-title"><up-icon name="warning" size="21" color="var(--a3-danger)"></up-icon><text>处理未完成</text></view><text>{{ material.failureMessage || '文件处理失败，请根据提示重试或更换支持视觉的资料解析模型。' }}</text><text class="failure-code">失败类别：{{ material.failureCode || 'UNKNOWN' }}</text><button v-if="material.retryable !== false" class="button danger-outline" :loading="retrying" @click="retryMaterial">重新处理</button></section>
 			<template v-else-if="material.status === 'READY'">
 				<section class="panel content-card"><view class="section-heading"><up-icon name="file-text" size="21" color="#387f71"></up-icon><text>处理概览</text></view><text class="body-text">{{ material.summary || '已完成文本抽取。' }}</text></section>
 				<section class="panel content-card">

@@ -68,7 +68,7 @@ Android：`adb` 不在 PATH，本机未找到 HBuilderX，没有连接设备。�
 | 5173 没有转发 `/api` 时登录：显示提示条和「设置服务地址」入口，可进去改回 | 通过 |
 | 换地址后：`token`、`userId`、`starchatRecovery` 等账号范围存储被清除；与账号无关的偏好（如 `libraryPreferredScope`）保留 | 通过 |
 
-同源部署端到端（`dist/build/h5-api` 构建产物 + 模拟 `deploy/nginx-agent.conf` 规则的本地服务 127.0.0.1:8095，把 `/api/*` 去前缀转发到 8080）：
+同源部署端到端（`dist/build/h5-api` 构建产物 + 模拟 `配置类/deploy/nginx-agent.conf` 规则的本地服务 127.0.0.1:8095，把 `/api/*` 去前缀转发到 8080）：
 
 | 检查 | 结果 |
 |---|---|
@@ -244,7 +244,7 @@ App 端禁用相对地址：只有单元测试覆盖，没有 App 运行环境�
 
 | # | 事项 |
 |---|---|
-| R1 | 同源部署：构建时设 `VITE_API_BASE_URL=/api`，nginx 规则与 `deploy/nginx-agent.conf` 一致（已用模拟服务验证通过，真实 nginx 未验证） |
+| R1 | 同源部署：构建时设 `VITE_API_BASE_URL=/api`，nginx 规则与 `配置类/deploy/nginx-agent.conf` 一致（已用模拟服务验证通过，真实 nginx 未验证） |
 | R2 | manifest 未配置允许明文流量；权限偏多（见 §5.4）。打包前在 HBuilderX 界面核对后再改，本轮未动 |
 | R3 | APK 未生成、未真机验收，文档不要写成已通过。仓库里的旧 APK 是 2026-07-20 的 |
 | R4 | 构建产物对应的是 21:34 之前的 `starchat.vue`，正式打包前重跑三项构建 |

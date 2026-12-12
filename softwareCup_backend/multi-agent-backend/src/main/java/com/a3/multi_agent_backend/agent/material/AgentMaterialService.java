@@ -73,6 +73,7 @@ public class AgentMaterialService {
     private final long maxBytes;
     private final int maxMaterials;
     private final Set<String> active = ConcurrentHashMap.newKeySet();
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private MaterialParsingAgent parsingAgent;
 
     public AgentMaterialService(JdbcTemplate jdbc, PlatformTransactionManager transactions,
                                 AgentMaterialExtractor extractor, AgentMaterialIndex searchIndex, AgentMaterialKeywords keywords,
@@ -93,12 +94,14 @@ public class AgentMaterialService {
 
     public Map<String, Object> capabilities() {
         Map<String, Object> capabilities = new LinkedHashMap<>();
-        capabilities.put("extensions", List.of("pdf", "docx", "txt", "md"));
+        capabilities.put("extensions", List.of("pdf", "docx", "txt", "md", "png", "jpg", "jpeg", "webp"));
         capabilities.put("maxBytes", maxBytes);
         capabilities.put("maxMaterialsPerUser", maxMaterials);
         capabilities.put("statuses", List.of(STATUS_PROCESSING, STATUS_READY, STATUS_FAILED, STATUS_SUPERSEDED));
-        capabilities.put("ocrSupported", false);
-        capabilities.put("deterministicExtraction", true);
+        capabilities.put("ocrSupported", parsingAgent!=null && parsingAgent.supportsVision());
+        if (parsingAgent!=null) capabilities.put("agent",parsingAgent.capability());
+        capabilities.put("deterministicExtraction", parsingAgent==null || !parsingAgent.supportsVision());
+        capabilities.put("extractionStrategy", "LOCAL_TEXT_FIRST_WITH_OPTIONAL_VISION");
         capabilities.put("retrievalIndexRevision", searchIndex.revision());
         return capabilities;
     }

@@ -106,7 +106,7 @@ public class AgentRunStore {
                             AND (? = FALSE OR status IN ('QUEUED','RUNNING') OR client_request_id LIKE 'chat:aside:%')
                         FOR UPDATE
                         """, String.class, user, request.sessionId(), request.mode() == Mode.LEARNING_QA
-                        && request.clientRequestId().startsWith("chat:aside:"));
+                        && request.courseId() != null && request.clientRequestId().startsWith("chat:aside:"));
                 if (!active.isEmpty()) {
                     Row replay = byClientRequestForUpdate(user, request.clientRequestId());
                     if (replay != null) {
@@ -413,6 +413,15 @@ public class AgentRunStore {
     private static Planning mergedPlanning(State state, Planning changes) {
         var previous = state.planning();
         var merged = previous.merge(changes);
+        // Repair legacy checkpoints that mistakenly consumed the subject as goal/foundation.
+        if (state.mode() == Mode.PROFILE && state.courseId() == null && previous.courseName() == null
+                && changes != null && changes.courseName() != null) {
+            merged = new Planning(Objects.equals(merged.goal(), changes.courseName()) ? null : merged.goal(),
+                    Objects.equals(merged.foundation(), changes.courseName()) ? null : merged.foundation(),
+                    merged.deadline(), merged.dailyMinutes(), merged.startDate(), merged.weekendMinutes(),
+                    merged.weakPoints(), merged.preferences(), merged.reviewMove(), merged.learningHistory(),
+                    merged.availableSlots(), changes.courseName(), merged.discovery());
+        }
         if (state.mode() == Mode.PROFILE && previous.weekendMinutes() == null
                 && previous.dailyMinutes() != null && merged.weekendMinutes() == null
                 && !Objects.equals(previous.dailyMinutes(), merged.dailyMinutes())) {
@@ -821,7 +830,7 @@ public class AgentRunStore {
 
         List<String> missing() {
             if (paused) return List.of("continue");
-            return allMissing().stream().limit(2).toList();
+            return allMissing().stream().limit(mode == Mode.PROFILE ? 1 : 2).toList();
         }
 
         List<String> allMissing() {
@@ -833,8 +842,8 @@ public class AgentRunStore {
                 return List.of("targetTaskId");
             }
             if (chatField != null) fields.add(chatField);
-            if (courseId == null && (mode == Mode.PROFILE || mode == Mode.LEARNING_QA
-                    && message.strip().matches("(?:答疑|课程答疑|课程资料答疑|学习问答)[。！!？?]*"))) {
+            if (courseId == null && (mode == Mode.PROFILE && (planning.courseName() == null || planning.courseName().isBlank())
+                    || mode == Mode.LEARNING_QA && message.strip().matches("(?:答疑|课程答疑|课程资料答疑|学习问答)[。！!？?]*"))) {
                 fields.add("courseId");
             }
             if (mode == Mode.PROFILE_UPDATE && planning.goal() == null && planning.foundation() == null
@@ -859,6 +868,8 @@ public class AgentRunStore {
                 if (planning.dailyMinutes() == null) {
                     fields.add("dailyMinutes");
                 }
+                if (fields.isEmpty() && planning.discovery() != null && planning.discovery().next() != null)
+                    fields.add("profileDetail");
             }
             return fields;
         }

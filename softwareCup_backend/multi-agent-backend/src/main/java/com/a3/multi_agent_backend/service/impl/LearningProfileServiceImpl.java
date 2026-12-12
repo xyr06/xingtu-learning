@@ -131,10 +131,13 @@ public class LearningProfileServiceImpl
         }
         String userId = getCurrentUserId();
         archiveExpiredTasks(userId);
+        LearningProfile selected=this.getOne(new LambdaQueryWrapper<LearningProfile>()
+                .eq(LearningProfile::getUserId,userId).eq(LearningProfile::getIsCurrent,1).last("LIMIT 1"));
         StageTask latestTask = stageTaskMapper.selectOne(
                 new LambdaQueryWrapper<StageTask>()
                         .eq(StageTask::getUserId, userId)
                         .eq(StageTask::getStatus, "active")
+                        .eq(selected!=null,StageTask::getProfileId,selected==null?null:selected.getProfileId())
                         .orderByDesc(StageTask::getUpdateTime)
                         .last("LIMIT 1")
         );
@@ -248,17 +251,6 @@ public class LearningProfileServiceImpl
         }
 
         archiveExpiredTasks(userId);
-        long activeCount = stageTaskMapper.selectCount(
-                new LambdaQueryWrapper<StageTask>()
-                        .eq(StageTask::getUserId, userId)
-                        .eq(StageTask::getStatus, "active")
-        );
-        if (activeCount >= 1) {
-            throw new BusinessException(
-                    ErrorCode.OPERATION_ERROR.getCode(),
-                    "当前已有进行中的阶段任务，请先完成或删除后再创建"
-            );
-        }
 
         this.lambdaUpdate()
                 .eq(LearningProfile::getUserId, userId)
@@ -316,6 +308,7 @@ public class LearningProfileServiceImpl
                 buildTaskCompletionSummaries(tasks, userId);
 
         List<Map<String, Object>> historyProfiles = new ArrayList<>();
+        List<Map<String, Object>> activeProfiles = new ArrayList<>();
         Map<String, Object> currentProfile = null;
 
         for (LearningProfile profile : profiles) {
@@ -329,14 +322,17 @@ public class LearningProfileServiceImpl
             profileCard.put("completedTaskCount", completion.completedTaskCount());
             profileCard.put("totalTaskCount", completion.totalTaskCount());
             profileCard.put("taskCompletionRate", completion.completionRate());
-            if (task != null && "active".equals(task.getStatus()) && currentProfile == null) {
-                currentProfile = profileCard;
+            if (task != null && "active".equals(task.getStatus())) {
+                activeProfiles.add(profileCard);
+                if(Integer.valueOf(1).equals(profile.getIsCurrent())) currentProfile = profileCard;
             } else {
                 historyProfiles.add(profileCard);
             }
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
+        if(currentProfile==null && !activeProfiles.isEmpty()) currentProfile=activeProfiles.get(0);
+        data.put("activeProfiles",activeProfiles);
         data.put("currentProfile", currentProfile);
         data.put("historyProfiles", historyProfiles);
         data.put("total", profiles.size());

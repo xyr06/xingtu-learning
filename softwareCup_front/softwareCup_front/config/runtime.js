@@ -12,7 +12,7 @@ relativeAddressAllowed = true;
 // #endif
 
 export const RELATIVE_ADDRESS_ALLOWED = relativeAddressAllowed;
-const FALLBACK_BASE_URL = 'http://127.0.0.1:8080';
+const FALLBACK_BASE_URL = relativeAddressAllowed ? '/api' : 'http://127.0.0.1:19280';
 
 const buildDefaultBaseUrl = () => {
 	const configured = String(import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');

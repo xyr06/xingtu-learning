@@ -14,6 +14,7 @@ import java.util.List;
 public class AgentCapabilitiesController {
     private final AgentEngineSelection engine;
     private final AgentModelConfigService configs;
+    @org.springframework.beans.factory.annotation.Autowired private com.a3.multi_agent_backend.agent.AgentModelClients clients;
 
     public AgentCapabilitiesController(AgentEngineSelection engine, AgentModelConfigService configs) {
         this.engine = engine;
@@ -26,9 +27,12 @@ public class AgentCapabilitiesController {
                 AgentRun.Mode.LEARNING_PATH, AgentRun.Mode.DAILY_PLAN, AgentRun.Mode.FEEDBACK_ADJUSTMENT, AgentRun.Mode.CHAT)
                 : List.<AgentRun.Mode>of();
         var model = configs.availability();
-        return ResultUtils.success(new Capabilities(modes, model.status(), model.usable(), model.error(), engine.name()));
+        return ResultUtils.success(new Capabilities(modes, model.status(), model.usable(), model.error(), engine.name(),
+                clients.capability(com.a3.multi_agent_backend.agent.AgentModelClients.Role.STAR),
+                clients.capability(com.a3.multi_agent_backend.agent.AgentModelClients.Role.MATERIAL)));
     }
 
     public record Capabilities(List<AgentRun.Mode> modes, ModelGateway.Status modelStatus, boolean modelUsable,
-                               String modelError, String engine) {}
+                               String modelError, String engine, java.util.Map<String,Object> starAgent,
+                               java.util.Map<String,Object> materialAgent) {}
 }

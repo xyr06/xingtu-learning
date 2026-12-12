@@ -16,6 +16,11 @@ import java.util.Map;
 @RestController
 @RequestMapping("/tasks")
 public class StageTaskController {
+    @org.springframework.web.bind.annotation.PostMapping("/{taskId}/select")
+    public BaseResponse<Boolean> selectTask(@PathVariable String taskId) {
+        stageTaskService.selectTask(taskId);
+        return ResultUtils.success(true,"已切换当前学习任务");
+    }
 
     private final StageTaskService stageTaskService;
 

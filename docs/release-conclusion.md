@@ -27,7 +27,7 @@
 
 4. **候选包（本轮生成并核对）**
    - `deliverables/software-cup-agent-candidate-r21.zip`：源文件数量与逐文件 SHA-256 以包内 `CANDIDATE-MANIFEST.json` 为准（不在此手写），包内清单与打包时刻源码一致。
-   - 排除项实测为 0：真实 `.env*`（仅 `.env.example`）、私钥、`node_modules`、`target`、`dist`、上传目录、`web` 历史管理端、`demo_assets`、个人学分材料。
+   - 排除项实测为 0：真实 `.env*`（仅 `.env.example`）、私钥、`node_modules`、`target`、`dist`、上传目录、`web` 历史管理端、`demo_assets`、个人材料。
    - 发布边界内凭据特征扫描 0 命中。旧包 r18、r19 等保留。
 
 ## 交接状态与候选包快照
@@ -48,8 +48,8 @@
 
 ## 容器链路准备（本阶段）
 
-- 已核对 `compose.agent.yaml`：db 健康后才起后端（依赖 `service_healthy`），后端 `/ready` 健康后才起 H5；同源 `/api` 由 Nginx 反代（`proxy_buffering off` 保障 SSE）；持久卷 `agent-db`、`agent-uploads`；`smoke-clean-install.ps1` 使用随机 `agent-smoke-*` 项目、随机凭据与临时卷，`down --volumes` 只清理本次资源。
-- 已修正 `deploy/backend.Dockerfile.dockerignore` 与 `deploy/h5.Dockerfile.dockerignore`：补全父目录白名单，确保 `pom.xml`、`src/main`、前端目录与 `deploy/nginx-agent.conf` 不被 `**` 误排除。
+- 已核对 `配置类/compose.agent.yaml`：db 健康后才起后端（依赖 `service_healthy`），后端 `/ready` 健康后才起 H5；同源 `/api` 由 Nginx 反代（`proxy_buffering off` 保障 SSE）；持久卷 `agent-db`、`agent-uploads`；`smoke-clean-install.ps1` 使用随机 `agent-smoke-*` 项目、随机凭据与临时卷，`down --volumes` 只清理本次资源。
+- 已修正 `配置类/deploy/backend.Dockerfile.dockerignore` 与 `配置类/deploy/h5.Dockerfile.dockerignore`：补全父目录白名单，确保 `pom.xml`、`src/main`、前端目录与 `配置类/deploy/nginx-agent.conf` 不被 `**` 误排除。
 - **未执行**：本机无 Docker Engine。上述仅为配置修复，不等于容器验收通过。
 
 ## 未执行 / 环境限制（不写成通过）

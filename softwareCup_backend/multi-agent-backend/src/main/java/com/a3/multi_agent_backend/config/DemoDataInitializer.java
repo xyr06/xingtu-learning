@@ -23,7 +23,7 @@ import java.util.*;
  * {@link QuestionPlatformService#seedDemoQuestions(String, String, List)}，按题集内内容哈希去重。</p>
  */
 @Component
-@Profile("demo")
+@Profile({"local", "dev", "demo"})
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class DemoDataInitializer implements ApplicationRunner {
     /** 演示数据版本，交付与联调时用于确认星图侧看到的是同一批内置数据。 */

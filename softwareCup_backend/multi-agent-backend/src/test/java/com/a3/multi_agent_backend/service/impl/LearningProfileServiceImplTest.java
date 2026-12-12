@@ -96,7 +96,6 @@ class LearningProfileServiceImplTest {
 
     @Test
     void importingInitialDraftCreatesFirstConfirmedVersion() {
-        when(stageTaskMapper.selectCount(any())).thenReturn(0L);
         when(learningProfileVersionMapper.selectList(any())).thenReturn(List.of());
 
         service.importProfileDraft(profilePayload("数据结构", "掌握树与图"), "build", null);
@@ -110,18 +109,12 @@ class LearningProfileServiceImplTest {
     }
 
     @Test
-    void rejectsCreatingASecondActiveStageTask() {
-        when(stageTaskMapper.selectCount(any())).thenReturn(1L);
-
-        assertThrows(
-                BusinessException.class,
-                () -> service.importProfileDraft(
-                        profilePayload("计算机网络", "掌握网络协议"),
-                        "build",
-                        null
-                )
-        );
-        verify(stageTaskMapper, never()).insert(any(StageTask.class));
+    void createsIndependentTasksForMultipleCourses() {
+        when(learningProfileVersionMapper.selectList(any())).thenReturn(List.of());
+        service.importProfileDraft(profilePayload("数据结构","掌握树与图"),"build",null);
+        service.importProfileDraft(profilePayload("计算机网络","掌握网络协议"),"build",null);
+        verify(stageTaskMapper,org.mockito.Mockito.times(2)).insert(any(StageTask.class));
+        verify(stageTaskMapper,never()).delete(any());
     }
 
     @Test

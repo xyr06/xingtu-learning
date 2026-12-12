@@ -14,8 +14,8 @@ import java.util.Map;
 public class ProfilePlanningDetails {
     private static final List<String> PROFILE_FIELDS = List.of("courseName", "learningGoal", "foundationLevel", "weakPoints",
             "deadline", "availableTime", "availableSlots", "resourcePreference", "learningHistory", "recordedLearning");
-    private static final List<String> READ_FIELDS = List.of("deadline", "dailyMinutes", "weekendMinutes", "availableSlots",
-            "recordedLearning", "fieldProvenance", "generationSource");
+    private static final List<String> READ_FIELDS = List.of("deadline", "startDate", "dailyMinutes", "weekendMinutes", "availableSlots",
+            "recordedLearning", "fieldProvenance", "generationSource", "suggestedTopics", "topicOrigin", "discoveryDetails");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
@@ -58,12 +58,14 @@ public class ProfilePlanningDetails {
         for (String field : PROFILE_FIELDS) {
             Object value = preview.get(field);
             String source;
-            if (value == null || value instanceof String text && text.isBlank() || value instanceof List<?> list && list.isEmpty()) {
+            if (value instanceof List<?> list && list.isEmpty() || "暂不确定".equals(value)) {
+                source = "USER_UNSPECIFIED";
+            } else if (value == null || value instanceof String text && text.isBlank()) {
                 source = "UNKNOWN";
             } else if ("recordedLearning".equals(field)) {
                 source = "ACTIVITY";
             } else if ("courseName".equals(field)) {
-                source = "INFERRED";
+                source = "USER_REPORTED";
             } else if (java.util.Objects.equals(value, previous.get(field))) {
                 source = priorSources.get(field) instanceof String known ? known : "UNKNOWN";
             } else {

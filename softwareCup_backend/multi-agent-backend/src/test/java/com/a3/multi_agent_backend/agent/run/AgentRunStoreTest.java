@@ -71,11 +71,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("demo")
 @AutoConfigureMockMvc
 @SpringBootTest(properties = {"app.env-imports=optional:file:./.env.m3-unused[.properties]",
-        "agent.runtime.worker-enabled=false",
-        "model.deepseek.api-key=local-test-no-network",
-        "model.deepseek.base-url=http://127.0.0.1:1"})
+        "agent.runtime.worker-enabled=false"})
 class AgentRunStoreTest {
     private static final String QUESTION = "TCP 如何处理未确认的数据？";
+    // Isolate orchestration from server configuration admission; model execution remains real or locally stubbed.
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private com.a3.multi_agent_backend.agent.credential.AgentModelConfigService modelAdmission;
     @Autowired private AgentRunStore store;
     @Autowired private AgentEngineSelection engine;
     @Autowired private PublicCourseCatalog catalog;
@@ -96,6 +97,8 @@ class AgentRunStoreTest {
 
     @BeforeEach
     void prepare() {
+        org.mockito.Mockito.doNothing().when(modelAdmission).requireEnabled(org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doNothing().when(modelAdmission).requireEnabled();
         owner = "m3-" + UUID.randomUUID().toString().substring(0, 14);
         token = jwt.genToken(Map.of("id", owner));
         session = UUID.randomUUID().toString().replace("-", "");
@@ -688,7 +691,7 @@ class AgentRunStoreTest {
         var profile = restarted.resume(owner, waiting.runId(), choice);
 
         assertThat(profile.status()).isEqualTo(Status.WAITING_INPUT);
-        assertThat(profile.nextAction().fields()).containsExactly("courseId", "goal");
+        assertThat(profile.nextAction().fields()).containsExactly("courseId");
         assertThat(profile.nextAction().questionId()).isNotEqualTo(waiting.nextAction().questionId());
         assertThat(restarted.resume(owner, waiting.runId(), choice)).isEqualTo(profile);
         assertThat(restarted.list(owner)).singleElement().extracting(AgentRun.Activity::mode)

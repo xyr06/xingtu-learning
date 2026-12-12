@@ -1,11 +1,11 @@
-import request from '@/api/request.js';
+import request, { clearRequestCache } from '@/api/request.js';
 
 export const getStageTasksApi = (params = {}) => {
 	return request({
 		url: '/tasks',
 		method: 'GET',
 		data: params,
-		cacheTtl: 15000
+		cache: false
 	});
 };
 
@@ -37,4 +37,10 @@ export const deleteStageTaskApi = (taskId) => {
 		url: `/tasks/${taskId}`,
 		method: 'DELETE'
 	});
+};
+
+export const selectStageTaskApi = async taskId => {
+ const result=await request({url:`/tasks/${encodeURIComponent(taskId)}/select`,method:'POST'});
+ clearRequestCache();
+ return result;
 };

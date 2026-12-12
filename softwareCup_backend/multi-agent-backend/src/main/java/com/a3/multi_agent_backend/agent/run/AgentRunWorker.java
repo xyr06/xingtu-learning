@@ -38,6 +38,9 @@ public class AgentRunWorker {
     private final NativeStudyPlanner planner;
     private final ChatConversationContext conversationContext;
     private volatile boolean ready;
+    @Autowired private StarConversationAgent conversation;
+    @org.springframework.beans.factory.annotation.Value("${agent.conversation.model-enabled:true}")
+    private boolean modelConversation;
 
     AgentRunWorker(AgentRunStore store, PublicCourseCatalog catalog, VerifiedCourseQa qa,
                           ContentSafetyService safety, NativeStudyPlanner planner, ChatConversationContext conversationContext) {
@@ -88,12 +91,15 @@ public class AgentRunWorker {
             var input = lease.input();
             if (input.mode() == Mode.CHAT) {
                 store.step(lease, "GUIDANCE");
-                store.complete(lease, Status.SUCCEEDED, AgentGuidance.reply(input.message()), null);
+                store.complete(lease, Status.SUCCEEDED, modelConversation
+                        ? java.util.Map.of("answer",conversation.chat(lease.owner(),lease.sessionId(),input.message(),"无"))
+                        : AgentGuidance.reply(input.message()), null);
                 outcome = "completed";
                 return true;
             }
             if (input.mode() != Mode.LEARNING_QA) {
                 store.step(lease, "PLANNING");
+                if(input.mode()==Mode.LEARNING_PATH) planner.ensureCustomCourseOutline(lease.owner(),input.taskId());
                 var draft = planner.prepare(lease.owner(), input.mode(), input.courseId(), input.taskId(), input.planning());
                 if (planningEnricher != null) draft = planningEnricher.enrich(lease.owner(), draft, new Cancellation(store, lease));
                 store.draftReady(lease, draft);

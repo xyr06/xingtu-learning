@@ -12,4 +12,5 @@ public interface StageTaskService {
     Map<String, Object> getStudyStats();
 
     void deleteTask(String taskId);
+    void selectTask(String taskId);
 }

@@ -461,7 +461,7 @@ class LearningPathServiceImplTest {
         profile.setCourseName("数据结构");
         when(learningProfileMapper.selectById("profile-1")).thenReturn(profile);
 
-        Map<String, Object> result = learningPathService.getTodayPlan();
+        Map<String, Object> result = learningPathService.getTodayPlan(null);
 
         Map<?, ?> todayPlan = (Map<?, ?>) result.get("todayPlan");
         assertEquals("day-1", todayPlan.get("dailyPlanId"));

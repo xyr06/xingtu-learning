@@ -1,60 +1,49 @@
-# 原生学习 Agent 本地部署
+# 独立部署
 
-## Compose
+部署者使用自己的数据库、API Key 和可选 OSS。公开分发只提供源码及配置模板，不包含作者的私有配置、云资源或业务数据。脚本、IDE 和 Maven 的配置入口统一为 `配置类/.env.agent.local`，默认 profile 为 `local`；具体启动步骤见 [README](../README.md)。
 
-使用带 Compose 插件的 Docker。`compose.agent.yaml` 启动 MySQL 8.4、Java 17 后端和 H5 静态站点。H5 和 API 共用一个站点地址，浏览器通过 `/api` 访问后端。流式事件关闭代理响应缓冲。容器之间使用 Compose 网络，宿主机默认仅在回环地址暴露 H5 端口。[Compose 服务依赖](https://docs.docker.com/reference/compose-file/services/) · [Nginx 代理缓冲](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_buffering)
+## 直接运行
 
-候选版的 Compose、Dockerfile 和 CI 固定了 Docker Hub 官方镜像的 OCI 摘要。当前五个镜像清单共同提供 `linux/amd64`。Docker 空库冒烟需在相应平台执行，并记录固定摘要及验证结果。[Docker 官方镜像](https://hub.docker.com/search?image_filter=official)
+准备 Java 17/21、Maven、Node.js 和本地 MySQL；复制 `配置类/.env.example` 为 `配置类/.env.agent.local`，填写数据库、JWT、两组模型及可选 OSS。运行根目录 `start-local.ps1` 会引导生成首次需要的内部密钥并启动前后端。
 
-复制根目录 `.env.example` 为 `.env.agent`，填写数据库普通账号密码、数据库 root 密码和随机 JWT 密钥。两种数据库密码应互不相同。`DEEPSEEK_API_KEY` 由部署环境注入（`--env-file`、平台环境变量或服务端私有配置文件）；本机一键启动（`start-local.ps1`）**不把 Key 落盘**，而且**只把 Key 交给 java 后端进程**：启动器取值后立刻清空自身进程环境，只在拉起 java 的那一瞬间短暂放回并立即删除，构建（mvn/npm）、数据库客户端、H5 node、重启与失败清理都继承不到 Key（`-ServerApiKey` 明文命令行入口已在 D13 停用，传入会被拒绝）。首次启动时可将 `DEEPSEEK_API_KEY` 留空，注册、原创练习及规划会正常运行，课程问答会明确提示需要模型。需要运行答疑时，在该文件或平台环境变量中填入自己的 Key（Compose 从 `.env.agent` 读取）。
+IDE 运行 `MultiAgentBackendApplication`，或在后端模块执行 `mvn spring-boot:run`，使用同一配置，无需设置额外 profile。前端可在其模块执行 `npm run dev:h5`，端口从同一私有文件读取。
 
-```powershell
-Copy-Item .env.example .env.agent
-# 在本地编辑 .env.agent 后运行
-docker compose --env-file .env.agent -f compose.agent.yaml up -d --build --wait
-docker compose --env-file .env.agent -f compose.agent.yaml ps
-```
+## Docker Compose
 
-在本机打开 `http://127.0.0.1:8090`。修改 `AGENT_H5_PORT` 可选择其他回环端口。Compose 按数据库可连接、应用就绪、页面可访问的顺序等待。移除容器时保留数据库和上传卷；备份时同时保存两个卷。调试 SSE 时检查浏览器访问的 `/api/agent/runs/{id}/events` 响应。
+需要 Docker Engine 与 Compose 插件。从项目根目录执行：
 
 ```powershell
-docker compose --env-file .env.agent -f compose.agent.yaml down
+Copy-Item ./配置类/.env.example ./配置类/.env.agent.local
+# 填写 DB_USER、DB_PASSWORD、DB_ROOT_PASSWORD、JWT_SECRET 和所需服务。
+# Docker 的 DB_USER 使用普通账号，不要填写 root。
+docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml up -d --build --wait
+docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml ps
 ```
 
-## 开发期引擎切换
+后台只读挂载同一私有文件。容器内部仅把数据库主机改为 `db`、端口改为 `3306`，后端内部监听 `8080`；这些是容器网络地址转换，不是另一套私有配置。H5 默认由 `127.0.0.1:19292` 提供，`/api` 反向代理到后端。文件保存在持久卷，OSS 使用部署者自行填写的配置。
 
-`AGENT_ENGINE` 默认是 `native`。在环境变量或 `.env.agent` 设为 `legacy` 后重启后端，星图显示旧版对话入口，新原生任务暂停受理。旧版需要自己的讯飞 Key、Secret 和对应 flow ID。Compose 部署修改配置后重新执行上面的 `up` 命令。
-
-原生模式从学习 Agent 工作台受理新任务。旧聊天接口仍可接收明确指定公开课程的原生课程答疑请求。原生部署会拦截旧版路由、画像、路径和每日计划操作，并在调用层禁用讯飞工作流。拍照答疑和已有聊天资料查询仍可使用。
-
-切换到旧版后，「原生运行记录」可继续处理已有原生任务。相同的创建请求可重放，追问、执行事件、草稿和确认仍使用原来的运行。旧版待补充事件可在旧版模式继续使用。切回原生后，旧记录和已经生成的草稿可查看，旧事件续办需重新启用旧版。
-
-使用专用的测试库和已打包的 Java 17 JAR，可执行进程切换检查。将 `DEMO_DB_URL`、`DEMO_DB_USERNAME` 和 `DEMO_DB_PASSWORD` 指向该测试库。脚本启动三个本机后端实例和一个讯飞协议的 HTTP 替身。
+只启动 MySQL 容器时：
 
 ```powershell
-node evals/runners/verify-agent-engine-switch.mjs softwareCup_backend/multi-agent-backend/target/multi-agent-backend-0.0.1-SNAPSHOT.jar
+docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.yaml up -d --wait
 ```
 
-## 纯净启动检查
+直接运行后端时，`DB_HOST=127.0.0.1`、`DB_PORT` 填宿主机映射端口；不要同时在同一端口启动已有 MySQL 与数据库容器。
+
+停止服务：
 
 ```powershell
-./scripts/smoke-clean-install.ps1
+docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml down
 ```
 
-脚本生成独立 Compose 项目和临时测试凭据，校验 H5、注册登录、私人题集隔离、客观题评分、原生规划、模型未配置状态和 30 次 SSE 首阶段耗时。执行完删除该次检查创建的卷。基础本机运行可沿用仓库的 `compose.yaml` 数据库以及 README 的 Java、Node 启动方式。
+正常停止不要附加删除卷的参数，避免丢失数据库和上传资料。对外部署前配置域名、HTTPS、数据库访问限制和持久备份；私有 Key 不进入前端、Git 或镜像。
 
-首轮证据应分别记录镜像与依赖下载耗时、复用本地缓存的启动时间、首次业务演示时间。当前 Windows 本机已使用独立的 MySQL 8.4.13 与 Nginx 1.30.8 验证空库，Linux 容器端到端需要在 CI 或具备 Docker 的机器完成。[Windows 空库数据](../evals/reports/m7-clean-archive-win84-v1.json)
+## 文件与数据
 
-在 Windows 原生环境复跑时，按 README 构建 Java 和 H5。将后端的 `DEMO_DB_URL`、`DEMO_DB_USERNAME`、`DEMO_DB_PASSWORD` 指向空库中的专用账号，生成独立的 `DEMO_JWT_SECRET`。H5 构建时设置 `VITE_API_BASE_URL=/api`。在本机 Nginx 的 `http` 配置中纳入 `deploy/nginx-agent.conf` 的服务位置规则，把监听端口、静态目录和代理目标改为本机路径。通过 Nginx 地址运行 `scripts/smoke-demo.ps1` 和 `scripts/verify-native-agent.ps1`。后端配置自己的 DeepSeek Key 后，向后者加 `-UseConfiguredModel` 检查真实课程答疑。
+本地相对上传路径统一基于项目根目录解析。启用 OSS 不会自动迁移本地文件，也不会重写数据库已有链接。应同时备份数据库、上传目录和私有配置；公开的源码包不包含这些内容。
 
-## 含拍照答疑数据的升级
+## 测试与旧配置
 
-先停止旧版后端，再启动同一数据库上的新版后端，等待历史原图登记完成后开放流量，并同步更新 H5 或 App。新版把新原图保存在 MySQL 中。数据库的 `max_allowed_packet` 应大于单张上限 10 MiB，建议保留至少 16 MiB，备份容量应计入原图。
+`demo`、`test` 等 profile 仅用于已有自动化测试的隔离；日常本地运行和独立部署均按上述同一入口配置。旧 `.env` 的迁移备份位于 `配置类/private-backup/`，不再自动读取，也不得分发。
 
-若旧版曾通过公开的 OSS 或 CDN 交付照片，升级期间同时核查历史公开缓存和旧存储桶。保留历史记录的本地原图可在新版会话中按账号读取。此前已删除会话而遗留的旧文件需要通过部署记录确认归属。
-
-## 运行执行记录保留
-
-`AGENT_RUNTIME_HISTORY_RETENTION_DAYS` 默认是 30，从运行结束时开始计算。后台每分钟最多处理 100 个到期的终态运行。升级后此设置也适用于已有终态。设为 `0` 可关闭后续定期清理，已经清理的事件只能从原有备份找回。
-
-清理移除阶段事件和含任务正文的详细检查点，保留任务类型、补充输入重试所需的标识、终态结果及确认回执。活动任务继续使用原检查点恢复。会话删除仍清除关联的运行和数据，备份使用部署者的保留策略。
+本机无 Docker 时，只能验证 YAML、构建路径和私有文件排除规则；不能将这些检查记作容器部署实测。

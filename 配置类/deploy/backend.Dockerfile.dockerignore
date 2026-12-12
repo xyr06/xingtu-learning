@@ -1,4 +1,4 @@
-# Build context for deploy/backend.Dockerfile.
+# Build context for the backend Dockerfile in the configuration directory.
 # Start from an empty context and add back only the Maven project. Parent directories
 # are explicitly re-included so the builder always descends into them.
 **

@@ -1,5 +1,5 @@
 <template>
-	<view class="page-container a3-state-page" :class="[timeTheme, { 'no-plan-page': isLoggedIn && !loading && !todayPlan }]">
+	<view class="page-container a3-state-page" :class="[timeTheme, { 'no-plan-page': isLoggedIn && !loading && !todayPlan && !planCards.length }]">
 		<view class="time-scene" aria-hidden="true">
 			<view class="scene-sun"></view>
 			<view class="scene-moon"></view>
@@ -73,7 +73,7 @@
 		</view>
 
 		<template v-else>
-			<view v-if="!todayPlan" class="state-card no-plan-card">
+			<view v-if="!planCards.length && !todayPlan" class="state-card no-plan-card">
 				<view class="no-plan-visual" aria-hidden="true">
 					<view class="visual-halo"></view>
 					<view class="route-line"><view class="route-progress-bar"></view></view>
@@ -105,7 +105,72 @@
 			</view>
 		</view>
 
-			<template v-else>
+			<template v-else-if="planCards.length">
+				<scroll-view class="plan-scroll" scroll-x :show-scrollbar="false">
+					<view class="focus-card plan-card" v-for="card in planCards" :key="card.plan.dailyPlanId">
+						<view class="focus-top">
+							<view class="focus-label-wrap">
+								<view class="focus-label-icon" aria-hidden="true">
+									<view class="focus-label-icon-core"></view>
+								</view>
+								<text class="focus-label">今日专注</text>
+							</view>
+							<view class="course-pill">
+								<view class="course-dot"></view>
+								<text>{{ card.courseName || '今日学习' }}</text>
+							</view>
+						</view>
+						<view class="focus-copy">
+							<text class="focus-title">{{ card.plan.title }}</text>
+							<text class="focus-knowledge">{{ card.plan.knowledgePoint }}</text>
+						</view>
+						<view class="progress-panel">
+							<view class="progress-heading">
+								<text class="progress-label">学习进度</text>
+								<text class="progress-value">{{ cardProgressRate(card) }}%</text>
+							</view>
+							<view class="progress-track">
+								<view class="progress-fill" :style="{ width: `${cardProgressRate(card)}%` }">
+									<view class="progress-glint" aria-hidden="true"></view>
+								</view>
+							</view>
+						</view>
+						<StudyDayDetails v-if="nextBlockIndexFor(card) >= 0" :detail="card.plan.dayDetail"
+							:task-index="nextBlockIndexFor(card)" label="查看下一项行动" />
+						<view class="task-item" v-for="(task, index) in card.plan.tasks" :key="index"
+							@click="toggleCardTask(card, index)">
+							<view class="task-check" :class="{ done: isCardTaskDone(card, index) }">
+								<up-icon v-if="isCardTaskDone(card, index)" name="checkmark" size="13" color="#21343a"></up-icon>
+							</view>
+							<view class="task-copy">
+								<text class="task-title" :class="{ done: isCardTaskDone(card, index) }">{{ task.title }}</text>
+								<text v-if="task.description" class="task-desc">{{ task.description }}</text>
+							</view>
+							<text v-if="task.estimatedMinutes" class="task-time">{{ task.estimatedMinutes }}m</text>
+						</view>
+						<view class="record-entry" @click="goToCardDailyRecord(card)">
+							<view class="record-icon" :class="{ completed: hasRecordFor(card.plan) }">
+								<up-icon :name="hasRecordFor(card.plan) ? 'checkmark' : 'edit-pen'" size="18"
+									:color="hasRecordFor(card.plan) ? '#32835f' : '#3568d4'"></up-icon>
+							</view>
+							<view class="record-copy">
+								<view class="record-title-row">
+									<text class="record-title">记录今天</text>
+									<text class="record-status" :class="{ completed: hasRecordFor(card.plan) }">
+										{{ hasRecordFor(card.plan) ? '已记录' : '待记录' }}
+									</text>
+								</view>
+								<text class="record-summary">{{ recordSummaryFor(card.plan) }}</text>
+							</view>
+							<up-icon name="arrow-right" size="16" color="#58729d"></up-icon>
+						</view>
+					</view>
+				</scroll-view>
+				<TodayStudyResources v-if="todayData.profileId && todayPlan" :key="todayData.profileId"
+					:profile-id="todayData.profileId" :knowledge-point="todayPlan.knowledgePoint" @open-path="goToPathDetail" />
+			</template>
+
+			<template v-else-if="todayPlan">
 				<view class="focus-card">
 					<view class="focus-top">
 						<view class="focus-label-wrap">
@@ -198,8 +263,9 @@
 						<up-icon name="arrow-right" size="16" color="#58729d"></up-icon>
 					</view>
 				</view>
+			</template>
 
-				<view class="assessment-card">
+			<view v-if="todayPlan" class="assessment-card">
 					<view class="assessment-entry" :class="{ attached: assessmentResult }">
 						<view class="assessment-icon">
 							<up-icon name="file-text" size="18" color="#4f7df3"></up-icon>
@@ -253,7 +319,6 @@
 						</text>
 					</view>
 				</view>
-			</template>
 
 			<view class="tweet-card">
 				<view class="tweet-head">
@@ -303,7 +368,8 @@
 	import {
 		BASE_URL
 	} from '@/api/request.js';
-	import AppLoadingState from '@/components/AppLoadingState.vue';
+	import { getStageTasksApi } from '@/api/task.js';
+import AppLoadingState from '@/components/AppLoadingState.vue';
 	import AppCopyright from '@/components/AppCopyright.vue';
 	import { putChatHandoff } from '@/utils/chatHandoff.js';
 	import {
@@ -315,6 +381,9 @@
 	const loading = ref(false);
 	const isLoggedIn = ref(false);
 	const todayData = ref({});
+    const activeTasks=ref([]);
+    const planCards=ref([]),cardProgress=ref({});
+
 	const nickname = ref('同学');
 	const completedTaskIndexes = ref([]);
 	const nextStudyBlock = computed(() => todayPlan.value?.dayDetail?.blocks?.find(
@@ -484,26 +553,145 @@
 	});
 
 	const applyPlanProgress = () => {
-		if (!todayPlan.value) {
-			completedTaskIndexes.value = [];
-			return;
+		const map = {};
+		planCards.value.forEach(card => {
+			map[card.plan.dailyPlanId] = derivePlanIndexes(card.plan);
+		});
+		if (todayPlan.value) {
+			map[todayPlan.value.dailyPlanId] = derivePlanIndexes(todayPlan.value);
 		}
-		if (Array.isArray(todayPlan.value.completedTaskIndexes)) {
-			completedTaskIndexes.value = todayPlan.value.completedTaskIndexes
-				.filter(index => Number.isInteger(index) && index >= 0 && index < todayPlan.value.tasks.length)
+		cardProgress.value = map;
+		completedTaskIndexes.value = todayPlan.value ? (map[todayPlan.value.dailyPlanId] || []) : [];
+	};
+
+	const derivePlanIndexes = (plan) => {
+		if (!plan) return [];
+		if (Array.isArray(plan.completedTaskIndexes)) {
+			return plan.completedTaskIndexes
+				.filter(index => Number.isInteger(index) && index >= 0 && index < plan.tasks.length)
 				.sort((a, b) => a - b);
-			return;
 		}
-		if (!todayPlan.value.feedbackId) {
-			completedTaskIndexes.value = [];
-			return;
-		}
-		const taskCount = todayPlan.value.tasks.length;
-		const completedCount = Math.round((todayPlan.value.completionRate / 100) * taskCount);
-		completedTaskIndexes.value = Array.from({ length: completedCount }, (_, index) => index);
+		if (!plan.feedbackId) return [];
+		const taskCount = plan.tasks.length;
+		const completedCount = Math.round((plan.completionRate / 100) * taskCount);
+		return Array.from({ length: completedCount }, (_, index) => index);
 	};
 
 	const isTaskCompleted = (index) => completedTaskIndexes.value.includes(index);
+
+	const planIndexesFor = (plan) => {
+		const indexes = plan && cardProgress.value[plan.dailyPlanId];
+		return Array.isArray(indexes) ? indexes : [];
+	};
+	const cardProgressRate = (card) => {
+		const total = card?.plan?.tasks?.length || 0;
+		if (!total) return 0;
+		return Math.round((planIndexesFor(card.plan).length / total) * 100);
+	};
+	const isCardTaskDone = (card, index) => planIndexesFor(card.plan).includes(index);
+	const nextBlockIndexFor = (card) => {
+		const block = card?.plan?.dayDetail?.blocks?.find(
+			block => block.taskIndex >= 0 && !planIndexesFor(card.plan).includes(block.taskIndex)
+		);
+		return block ? block.taskIndex : -1;
+	};
+	const hasRecordFor = (plan) => Boolean(plan && (
+		plan.quality || plan.difficulty || plan.feedback || Number(plan.actualMinutes) > 0
+	));
+	const recordSummaryFor = (plan) => {
+		const qualityLabels = { great: '完成得不错', normal: '正常完成', rough: '有些勉强' };
+		const difficultyLabels = { easy: '难度简单', normal: '难度适中', hard: '难度偏高' };
+		const parts = [];
+		if (Number(plan?.actualMinutes) > 0) parts.push(`投入 ${plan.actualMinutes} 分钟`);
+		if (qualityLabels[plan?.quality]) parts.push(qualityLabels[plan.quality]);
+		if (difficultyLabels[plan?.difficulty]) parts.push(difficultyLabels[plan.difficulty]);
+		if (parts.length) return parts.join(' · ');
+		return planIndexesFor(plan).length ? '今天已有进展，记录一下学习感受。' : '完成后记录投入时间与学习感受';
+	};
+
+	const toggleCardTask = async (card, index) => {
+		const plan = card?.plan;
+		if (!plan || savingTaskProgress.value) return;
+		const previousIndexes = planIndexesFor(plan);
+		const nextIndexes = previousIndexes.includes(index)
+			? previousIndexes.filter(item => item !== index)
+			: [...previousIndexes, index].sort((a, b) => a - b);
+		const total = plan.tasks.length || 1;
+		cardProgress.value = { ...cardProgress.value, [plan.dailyPlanId]: nextIndexes };
+		if (todayPlan.value?.dailyPlanId === plan.dailyPlanId) {
+			completedTaskIndexes.value = nextIndexes;
+		}
+		saveHomeSnapshot();
+		savingTaskProgress.value = true;
+		try {
+			const result = await submitDailyPlanFeedbackApi({
+				dailyPlanId: plan.dailyPlanId,
+				completionRate: Math.round((nextIndexes.length / total) * 100),
+				completedTaskIndexes: nextIndexes
+			});
+			if (result.data) {
+				const mergedPlan = { ...plan, ...result.data, tasks: plan.tasks };
+				planCards.value = planCards.value.map(item =>
+					item.plan.dailyPlanId === plan.dailyPlanId ? { ...item, plan: mergedPlan } : item
+				);
+				if (todayPlan.value?.dailyPlanId === plan.dailyPlanId && todayData.value?.todayPlan) {
+					todayData.value = {
+						...todayData.value,
+						todayPlan: { ...todayData.value.todayPlan, ...result.data }
+					};
+				}
+				applyPlanProgress();
+				saveHomeSnapshot();
+			}
+		} catch (error) {
+			cardProgress.value = { ...cardProgress.value, [plan.dailyPlanId]: previousIndexes };
+			if (todayPlan.value?.dailyPlanId === plan.dailyPlanId) {
+				completedTaskIndexes.value = previousIndexes;
+			}
+			saveHomeSnapshot();
+			uni.showToast({ title: '保存失败，请重试', icon: 'none' });
+		} finally {
+			savingTaskProgress.value = false;
+		}
+	};
+
+	const goToCardDailyRecord = (card) => {
+		const indexes = planIndexesFor(card?.plan);
+		uni.navigateTo({
+			url: `/pages/home/daily-record?completionRate=${cardProgressRate(card)}&completedTaskIndexes=${encodeURIComponent(JSON.stringify(indexes))}`
+		});
+	};
+
+	const loadPlanCards = async () => {
+		const tasks = (activeTasks.value || []).filter(task => task.pathId || task.profileId);
+		if (!tasks.length) {
+			planCards.value = [];
+			return;
+		}
+		const results = await Promise.all(tasks.map(async (task) => {
+			try {
+				const response = await getTodayLearningPlanApi(task.profileId ? { profileId: task.profileId } : {});
+				const data = response?.data || {};
+				const plan = data.todayPlan;
+				if (!plan?.dailyPlanId) return null;
+				return {
+					taskId: task.taskId || '',
+					profileId: task.profileId || data.profileId || '',
+					courseName: task.courseName || data.courseName || '今日学习',
+					plan: {
+						...plan,
+						tasks: normalizeTasks(plan.tasks),
+						estimatedMinutes: Number(plan.estimatedMinutes || 0),
+						completionRate: Number(plan.completionRate || 0),
+						actualMinutes: Number(plan.actualMinutes || 0)
+					}
+				};
+			} catch (error) {
+				return null;
+			}
+		}));
+		planCards.value = results.filter(Boolean);
+	};
 
 	const toggleTask = async (index) => {
 		if (!todayPlan.value || savingTaskProgress.value) return;
@@ -729,6 +917,14 @@
 		nickname.value = snapshot.nickname || '同学';
 		nicknameReady.value = Boolean(snapshot.nicknameReady);
 		loadedOnce.value = true;
+		if (todayPlan.value?.dailyPlanId) {
+			planCards.value = [{
+				taskId: '',
+				profileId: todayData.value?.profileId || '',
+				courseName: todayData.value?.courseName || '今日学习',
+				plan: todayPlan.value
+			}];
+		}
 		applyPlanProgress();
 		const currentPlanId = todayPlan.value?.dailyPlanId || '';
 		if (snapshot.assessmentResult && snapshot.assessmentPlanId === currentPlanId) {
@@ -769,10 +965,12 @@
 		loading.value = !loadedOnce.value;
 		const previousAssessment = assessmentResult.value;
 		const previousAssessmentPlanId = assessmentPlanId.value;
-		homeRequest = getTodayLearningPlanApi()
-			.then(planRes => {
+		homeRequest = Promise.all([getTodayLearningPlanApi(),getStageTasksApi({purpose:"profile_update"})])
+			.then(async ([planRes,tasksRes]) => {
+                activeTasks.value=tasksRes.data || [];
 				todayData.value = planRes.data || {};
 				loadedOnce.value = true;
+				await loadPlanCards();
 				applyPlanProgress();
 				const currentPlanId = todayPlan.value?.dailyPlanId || '';
 				if (previousAssessment && previousAssessmentPlanId === currentPlanId) {
@@ -828,6 +1026,8 @@
 		if (!isLoggedIn.value) {
 			nickname.value = '访客';
 			todayData.value = {};
+			planCards.value = [];
+			cardProgress.value = {};
 			completedTaskIndexes.value = [];
 			assessmentResult.value = null;
 			assessmentPlanId.value = '';
@@ -2642,4 +2842,10 @@
 
 /* 电脑与平板：内容列居中，时段装饰仍铺满整屏 */
 .header, .state-card, .no-plan-card, .guest-card, .focus-card, .task-card, .assessment-card, .tweet-card, .app-copyright { @include a3-desktop(880px); }
+</style>
+
+<style scoped>
+/* 每日计划横滑卡片：复用 focus-card 视觉，仅在滚动容器上做横向排布 */
+.plan-scroll{width:100%;margin:16rpx 0 4rpx;padding:6rpx 2rpx 26rpx;white-space:nowrap;box-sizing:border-box}
+.plan-card{display:inline-block;width:630rpx;margin-right:24rpx;vertical-align:top;white-space:normal}
 </style>

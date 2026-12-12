@@ -1,0 +1,22 @@
+name: software_cup
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-xingtu_local}
+      MYSQL_USER: ${DB_USER:-xingtu}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in your private config}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD for Docker}
+    ports:
+      - '127.0.0.1:${DB_PORT:-3306}:3306'
+    volumes:
+      - demo-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  demo-db:

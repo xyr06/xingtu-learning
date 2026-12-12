@@ -201,7 +201,7 @@
     {
       "path": "pages/profile/developer-model",
       "style": {
-        "navigationBarTitleText": "Agent 模型",
+        "navigationBarTitleText": "开发者",
         "navigationStyle": "custom"
       }
     },

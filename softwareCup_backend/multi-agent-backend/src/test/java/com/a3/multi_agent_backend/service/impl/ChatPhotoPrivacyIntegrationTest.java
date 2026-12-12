@@ -1,6 +1,6 @@
 package com.a3.multi_agent_backend.service.impl;
 
-import com.a3.multi_agent_backend.service.ModelRouterService;
+import com.a3.multi_agent_backend.agent.run.StarConversationAgent;
 import com.a3.multi_agent_backend.service.OssStorageService;
 import com.a3.multi_agent_backend.service.PhotoQuestionImageStorageService;
 import com.a3.multi_agent_backend.utils.JwtUtil;
@@ -64,7 +64,7 @@ class ChatPhotoPrivacyIntegrationTest {
     @Autowired private JwtUtil jwt;
     @Autowired private ObjectMapper json;
     @Autowired private PhotoQuestionImageStorageService photos;
-    @MockitoBean private ModelRouterService models;
+    @MockitoBean private StarConversationAgent models;
     @MockitoBean private OssStorageService oss;
     private final List<String> fixtureFiles = new ArrayList<>();
     private String owner;
@@ -92,7 +92,7 @@ class ChatPhotoPrivacyIntegrationTest {
 
     @Test
     void originalIsAvailableOnlyToOwnerAndRemovedWithSession() throws Exception {
-        when(models.answerPhotoQuestion(startsWith("data:image/png;base64,"), isNull())).thenReturn(ANSWER);
+        when(models.image(startsWith("data:image/png;base64,"))).thenReturn(ANSWER);
         var result = mvc.perform(multipart("/chat/photo-qa").file(upload(PNG)).header("Token", token))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.userMessage.artifact.payload.imageUrl").doesNotExist())
@@ -182,7 +182,7 @@ class ChatPhotoPrivacyIntegrationTest {
         String session = session();
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        when(models.answerPhotoQuestion(startsWith("data:image/png;base64,"), isNull())).thenAnswer(invocation -> {
+        when(models.image(startsWith("data:image/png;base64,"))).thenAnswer(invocation -> {
             entered.countDown();
             if (!release.await(15, TimeUnit.SECONDS)) throw new AssertionError("Fixture model timed out");
             return ANSWER;

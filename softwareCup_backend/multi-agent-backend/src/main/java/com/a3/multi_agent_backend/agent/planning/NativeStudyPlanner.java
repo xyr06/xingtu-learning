@@ -30,7 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,6 +53,8 @@ public class NativeStudyPlanner {
     private final DailyPlanFeedbackMapper feedback;
     private final ProfilePlanningDetails profileDetails;
     private final StudyPlanDetails planDetails;
+    @org.springframework.beans.factory.annotation.Autowired private com.a3.multi_agent_backend.agent.run.StarConversationAgent conversation;
+    @org.springframework.beans.factory.annotation.Value("${agent.conversation.model-enabled:true}") private boolean modelConversation;
 
     public NativeStudyPlanner(JdbcTemplate jdbc, ObjectMapper json, PublicCourseCatalog catalog,
                               LearningProfileService profiles, LearningPathService paths,
@@ -76,7 +77,7 @@ public class NativeStudyPlanner {
         LocalDate today = DailyPlanProtection.today();
         if (mode == Mode.PROFILE_UPDATE) return profileUpdate(owner, taskId, input, today);
         if (mode == Mode.PROFILE) {
-            Course course = catalog.require(courseId);
+            Course course = profileCourse(courseId, input.courseName());
             String baseline = profileBaseline(owner, course);
             if (input.deadline().isBefore(today)) {
                 throw invalid("学习截止日期不能早于今天");
@@ -84,12 +85,14 @@ public class NativeStudyPlanner {
             Map<String, Object> preview = new LinkedHashMap<>();
             preview.put("courseName", course.courseName());
             preview.put("courseVersion", course.courseVersion());
+            if (courseId == null) preview.put("courseSource", "USER_REPORTED");
             preview.put("learningGoal", input.goal());
             preview.put("foundationLevel", input.foundation());
             preview.put("availableTime", learningTime(input.dailyMinutes(), input.weekendMinutes()));
             preview.put("dailyMinutes", input.dailyMinutes());
             if (input.weekendMinutes() != null) preview.put("weekendMinutes", input.weekendMinutes());
             preview.put("deadline", input.deadline().toString());
+            preview.put("startDate", (input.startDate()==null ? today : input.startDate()).toString());
             preview.put("timezone", "Asia/Shanghai");
             if (input.weakPoints() != null) {
                 preview.put("weakPoints", input.weakPoints());
@@ -100,9 +103,10 @@ public class NativeStudyPlanner {
             preview.put("fieldSource", "USER_REPORTED");
             if (input.learningHistory() != null) preview.put("learningHistory", input.learningHistory());
             if (input.availableSlots() != null) preview.put("availableSlots", input.availableSlots());
+            if (input.discovery() != null) preview.put("discoveryDetails", input.discovery().answers());
             profileDetails.populate(owner, preview, Map.of());
             preview.put("collectedAt", Instant.now().toString());
-            return draft(mode, course.id(), null, baseline, preview);
+            return draft(mode, courseId, null, baseline, preview);
         }
         Context context = load(owner, taskId, mode);
         Map<String, Object> preview = switch (mode) {
@@ -111,7 +115,10 @@ public class NativeStudyPlanner {
             case FEEDBACK_ADJUSTMENT -> adjustmentPreview(context, input, today);
             default -> throw invalid("不支持的规划模式");
         };
-        return draft(mode, context.course().id(), taskId, baseline(context, mode, today), preview);
+        if(context.course().id()==0) preview.put("knowledgeSource","MODEL_SUGGESTED");
+        var profileContext=profileDetails.confirmed(owner,context.task().profileId());
+        if(profileContext.get("discoveryDetails") instanceof Map<?,?> details) preview.put("discoveryDetails",details);
+        return draft(mode, context.course().id()==0 ? null : context.course().id(), taskId, baseline(context, mode, today), preview);
     }
 
     @Transactional(readOnly = true)
@@ -139,8 +146,8 @@ public class NativeStudyPlanner {
             return result;
         }
         if (draft.mode() == Mode.PROFILE) {
-            lockCourse(draft.courseId());
-            Course course = catalog.require(draft.courseId());
+            if (draft.courseId() != null) lockCourse(draft.courseId());
+            Course course = profileCourse(draft.courseId(), (String) draft.preview().get("courseName"));
             assertBase(draft.baseVersion(), profileBaseline(owner, course));
             var deadline = LocalDate.parse(draft.preview().get("deadline").toString());
             if (deadline.isBefore(today)) {
@@ -150,14 +157,14 @@ public class NativeStudyPlanner {
             jdbc.update("""
                     INSERT INTO agent_profile_plan_settings(profile_id, course_id, deadline, daily_minutes, weekend_minutes, slots_json)
                     VALUES (?, ?, ?, ?, ?, ?)
-                    """, committed.get("profileId"), course.id(), deadline, draft.preview().get("dailyMinutes"),
+                    """, committed.get("profileId"), draft.courseId(), deadline, draft.preview().get("dailyMinutes"),
                     draft.preview().get("weekendMinutes"),
                     encode(draft.preview()));
             return committed;
         }
 
         lockTask(owner, draft.taskId());
-        lockCourse(draft.courseId());
+        if(draft.courseId()!=null && draft.courseId()>0) lockCourse(draft.courseId());
         Context current = load(owner, draft.taskId(), draft.mode());
         assertBase(draft.baseVersion(), baseline(current, draft.mode(), today));
         planDetails.validate(json.valueToTree(draft.preview()), current.course());
@@ -183,7 +190,8 @@ public class NativeStudyPlanner {
                     .map(date -> date.plusDays(1)).filter(date -> date.isAfter(today)).orElse(today);
             if (context.path().start().isAfter(earliest)) earliest = context.path().start();
         }
-        LocalDate start = input.startDate() == null ? earliest : input.startDate();
+        LocalDate profileStart = context.task().startDate()==null ? earliest : context.task().startDate();
+        LocalDate start = input.startDate() == null ? (profileStart.isAfter(earliest) ? profileStart : earliest) : input.startDate();
         LocalDate end = input.deadline() != null ? input.deadline()
                 : update ? context.path().end() : context.task().deadline();
         if (start.isBefore(earliest)) throw invalid("请选择从 " + earliest + " 起的日期以保留已有学习记录");
@@ -287,8 +295,8 @@ public class NativeStudyPlanner {
             fields.put("errorPreference", profileList(rs.getString("error_preference")));
             fields.put("resourcePreference", profileList(rs.getString("resource_preference")));
             fields.put("availableTime", rs.getString("available_time"));
-            var updated = rs.getObject("update_time", LocalDateTime.class);
-            fields.put("baseProfileUpdatedAt", updated == null ? "" : updated.toString());
+            var updated = rs.getTimestamp("update_time");
+            fields.put("baseProfileUpdatedAt", updated == null ? "" : updated.toLocalDateTime().toString());
             return fields;
         }, taskId, owner).stream().findFirst().orElseThrow(NativeStudyPlanner::notFound);
         var settings = profileSettings(profile.get("profileId").toString());
@@ -304,7 +312,7 @@ public class NativeStudyPlanner {
     private ProfileSettings profileSettings(String profileId) {
         return jdbc.query("""
                 SELECT course_id, deadline, daily_minutes, weekend_minutes FROM agent_profile_plan_settings WHERE profile_id = ?
-                """, (rs, ignored) -> new ProfileSettings(rs.getLong(1), rs.getObject(2, LocalDate.class), rs.getInt(3),
+                """, (rs, ignored) -> new ProfileSettings(rs.getObject(1, Long.class), rs.getObject(2, LocalDate.class), rs.getInt(3),
                 (Integer) rs.getObject(4)),
                 profileId).stream().findFirst().orElse(null);
     }
@@ -328,7 +336,7 @@ public class NativeStudyPlanner {
         Object deadline = draft.preview().get("deadline");
         Object minutes = draft.preview().get("dailyMinutes");
         Object weekend = draft.preview().get("weekendMinutes");
-        if (draft.courseId() == null || deadline == null || minutes == null) return;
+        if (deadline == null || minutes == null) return;
         jdbc.update("""
                 INSERT INTO agent_profile_plan_settings(profile_id, course_id, deadline, daily_minutes, weekend_minutes, slots_json)
                 VALUES (?, ?, ?, ?, ?, ?)
@@ -708,10 +716,10 @@ public class NativeStudyPlanner {
         }
         TaskReference ref = tasks.get(0);
         var profileRows = jdbc.query("""
-                SELECT learning_goal, foundation_level, update_time, weak_points, resource_preference FROM learning_profile
+                SELECT learning_goal, foundation_level, update_time, weak_points, resource_preference, course_name FROM learning_profile
                 WHERE profile_id = ? AND user_id = ?
                 """, (rs, ignored) -> new ProfileFields(rs.getString(1), rs.getString(2), rs.getString(3),
-                        profileList(rs.getString(4)), profileList(rs.getString(5))),
+                        profileList(rs.getString(4)), profileList(rs.getString(5)), rs.getString(6)),
                 ref.profileId(), owner);
         var configuration = profileSettings(ref.profileId());
         if (profileRows.isEmpty()) throw notFound();
@@ -719,12 +727,18 @@ public class NativeStudyPlanner {
             throw conflict("请先更新画像，填写学习截止日期和每天可学习的时间");
         }
         ProfileFields profile = profileRows.get(0);
-        Object slots = profileDetails.confirmed(owner, ref.profileId()).get("availableSlots");
+        var confirmedDetails = profileDetails.confirmed(owner, ref.profileId());
+        Object slots = confirmedDetails.get("availableSlots");
         var task = new StudyTask(ref.id(), ref.profileId(), ref.pathId(), profile.goal(), profile.foundation(),
                 profile.updated(), configuration.courseId(), configuration.deadline(), configuration.minutes(), configuration.weekendMinutes(),
-                slots instanceof String text ? text : null);
-        Course course = catalog.require(task.courseId());
-        var dependencies = courseDependencies(course);
+                slots instanceof String text ? text : null,
+                confirmedDetails.get("startDate") instanceof String date ? LocalDate.parse(date) : null);
+        Course course = profileCourse(task.courseId(), profile.courseName());
+        Map<String,Set<String>> dependencies;
+        if(course.id()==0 && confirmedDetails.get("suggestedTopics") instanceof List<?> topics && !topics.isEmpty()) {
+            dependencies=new LinkedHashMap<>();
+            for(var topic:topics) if(topic instanceof String name && !name.isBlank()) dependencies.put(name,new LinkedHashSet<>());
+        } else dependencies=courseDependencies(course);
         LocalDate today = DailyPlanProtection.today();
         if (mode == Mode.LEARNING_PATH) {
             var signals = PlanPersonalization.from(profile.weakPoints(), profile.preferences(),
@@ -769,7 +783,8 @@ public class NativeStudyPlanner {
                 ORDER BY chapter_no, id
                 """, String.class, course.courseName(), course.courseVersion());
         if (points.isEmpty()) {
-            throw conflict("没有可用于规划的已授权课程知识点");
+            throw conflict(course.id() == 0 ? "自定义课程画像已保存，但还没有课程知识点，暂不能生成基于课程知识点的学习路径。"
+                    : "没有可用于规划的已授权课程知识点");
         }
         var dependencies = new LinkedHashMap<String, Set<String>>();
         points.forEach(point -> dependencies.put(point, new LinkedHashSet<>()));
@@ -820,12 +835,40 @@ public class NativeStudyPlanner {
     }
 
     private String profileBaseline(String owner, Course course) {
-        var active = jdbc.queryForList("SELECT task_id FROM stage_task WHERE user_id = ? AND status = 'active'",
-                String.class, owner);
-        if (!active.isEmpty()) {
-            throw conflict("当前已有进行中的阶段任务");
-        }
         return Bm25CourseRetrieval.sha256(encode(List.of(owner, course)));
+    }
+
+    private Course profileCourse(Long id, String name) {
+        if (id != null) return catalog.require(id);
+        if (name == null || name.isBlank() || name.length() > 80) throw invalid("请先填写课程名称");
+        // A learner's subject is profile data, never a public course or a retrieval source.
+        return new Course(0, name.strip(), "user-reported");
+    }
+
+    /** Materializes model suggestions only for the requesting user's confirmed custom subject. */
+    @Transactional
+    public void ensureCustomCourseOutline(String owner,String taskId) {
+        if(!modelConversation || taskId==null) return;
+        var rows=jdbc.queryForList("""
+            SELECT s.profile_id,s.course_id,s.slots_json,p.course_name,p.learning_goal
+            FROM stage_task t JOIN learning_profile p
+              ON p.profile_id COLLATE utf8mb4_unicode_ci=t.profile_id
+              AND p.user_id COLLATE utf8mb4_unicode_ci=t.user_id
+            JOIN agent_profile_plan_settings s ON s.profile_id COLLATE utf8mb4_unicode_ci=p.profile_id
+            WHERE t.task_id=? AND t.user_id=? AND t.status='active' FOR UPDATE
+            """,taskId,owner);
+        if(rows.isEmpty() || rows.get(0).get("course_id")!=null) return;
+        var row=rows.get(0);
+        try {
+            Map<String,Object> metadata=json.readValue(row.get("slots_json").toString(),new TypeReference<>(){});
+            if(metadata.get("suggestedTopics") instanceof List<?> existing && !existing.isEmpty()) return;
+            String goal=row.get("learning_goal").toString();
+            if(metadata.get("discoveryDetails") instanceof Map<?,?> details && !details.isEmpty())
+                goal+="\n用户补充的学习背景（不代表资料已上传或验证）："+details;
+            metadata.put("suggestedTopics",conversation.outline(row.get("course_name").toString(),goal));
+            metadata.put("topicOrigin","MODEL_SUGGESTED");
+            jdbc.update("UPDATE agent_profile_plan_settings SET slots_json=? WHERE profile_id=?",encode(metadata),row.get("profile_id"));
+        } catch(JsonProcessingException e) { throw conflict("画像数据无法读取，请先更新画像。"); }
     }
 
     private String baseline(Context context, Mode mode, LocalDate today) {
@@ -877,18 +920,18 @@ public class NativeStudyPlanner {
     }
 
     private record StudyTask(String id, String profileId, String pathId, String goal, String foundation,
-                             String profileUpdated, long courseId, LocalDate deadline, int minutes, Integer weekendMinutes,
-                             String slots) {
+                             String profileUpdated, Long courseId, LocalDate deadline, int minutes, Integer weekendMinutes,
+                             String slots, LocalDate startDate) {
         int weekendLimit() { return weekendMinutes == null ? minutes : weekendMinutes; }
     }
 
     private record TaskReference(String id, String profileId, String pathId) {
     }
 
-    private record ProfileFields(String goal, String foundation, String updated, List<String> weakPoints, List<String> preferences) {
+    private record ProfileFields(String goal, String foundation, String updated, List<String> weakPoints, List<String> preferences, String courseName) {
     }
 
-    private record ProfileSettings(long courseId, LocalDate deadline, int minutes, Integer weekendMinutes) {
+    private record ProfileSettings(Long courseId, LocalDate deadline, int minutes, Integer weekendMinutes) {
     }
 
     private record Path(String id, LocalDate start, LocalDate end, int version) {

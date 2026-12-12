@@ -17,7 +17,7 @@ if (paths.length === 0) {
   process.exit(2);
 }
 
-const blockedPaths = /(?:^|\/)(?:\.env(?=$|\.(?!example$)).*|\.codex_tmp|node_modules|uploads(?:-demo)?|deliverables)(?:\/|$)|\.(?:key|pem|p12|pfx|jks|keystore|apk)$/i;
+const blockedPaths = /(?:^|\/)(?:\.env(?=$|\.(?!example$)).*|private-backup|\.codex_tmp|node_modules|uploads(?:-demo|-local)?|deliverables)(?:\/|$)|\.(?:key|pem|p12|pfx|jks|keystore|apk)$/i;
 const textFiles = /\.(?:env\.example|yml|yaml|sh|ps1|toml|properties|json|xml|java|js|mjs|vue|md)$/i;
 const privateMaterial = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|\bsk-[a-z0-9]{24,}\b/i;
 const cloudAccessKey = /\bLTAI[A-Za-z0-9]{10,}\b/;

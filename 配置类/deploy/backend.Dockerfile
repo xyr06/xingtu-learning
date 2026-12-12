@@ -7,7 +7,7 @@ RUN mvn -B -ntp -Dmaven.test.skip=true package
 FROM eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
 WORKDIR /app
 RUN addgroup -S agent && adduser -S -G agent agent \
-    && mkdir -p /app/uploads-demo && chown agent:agent /app/uploads-demo
+    && mkdir -p /app/uploads-local && chown agent:agent /app/uploads-local
 COPY --from=build /src/target/multi-agent-backend-0.0.1-SNAPSHOT.jar /app/agent.jar
 USER agent
 EXPOSE 8080

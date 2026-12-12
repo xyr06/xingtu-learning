@@ -88,13 +88,12 @@ public class AliyunOssStorageServiceImpl implements OssStorageService {
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
-                throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(),
-                        "OSS 上传失败：" + response.statusCode() + " " + response.body());
+                throw storageFailure("上传", response.statusCode(), response.body());
             }
             return "https://" + (StringUtils.hasText(publicDomain) ? publicDomain : bucketName + "." + endpoint)
                     + "/" + encodeObjectKey(normalizedKey);
         } catch (IOException e) {
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(), "OSS 上传失败：" + e.getMessage());
+            throw new BusinessException(ErrorCode.OPERATION_ERROR.getCode(), "对象存储网络请求失败，请稍后重试。");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(), "OSS 上传被中断");
@@ -127,15 +126,29 @@ public class AliyunOssStorageServiceImpl implements OssStorageService {
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2 && response.statusCode() != 404) {
-                throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(),
-                        "OSS 文件删除失败：" + response.statusCode() + " " + response.body());
+                throw storageFailure("删除", response.statusCode(), response.body());
             }
         } catch (IOException e) {
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(), "OSS 文件删除失败：" + e.getMessage());
+            throw new BusinessException(ErrorCode.OPERATION_ERROR.getCode(), "对象存储网络请求失败，请稍后重试。");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new BusinessException(ErrorCode.SYSTEM_ERROR.getCode(), "OSS 文件删除被中断");
         }
+    }
+
+    static BusinessException storageFailure(String operation, int status, String body) {
+        // Cloud XML can echo AccessKey IDs and signature details; never return it to the client.
+        String reason;
+        if (body != null && body.contains("<Code>InvalidAccessKeyId</Code>")) {
+            reason = "对象存储凭据无效：阿里云不认可当前 AccessKey ID，请部署者检查 OSS 配置。";
+        } else if (body != null && body.contains("<Code>SignatureDoesNotMatch</Code>")) {
+            reason = "对象存储签名验证失败，请部署者检查 OSS 密钥配置。";
+        } else if (status == 403) {
+            reason = "对象存储访问被拒绝，请部署者检查凭据和存储桶权限。";
+        } else {
+            reason = "对象存储" + operation + "失败（HTTP " + status + "），请稍后重试。";
+        }
+        return new BusinessException(ErrorCode.OPERATION_ERROR.getCode(), reason);
     }
 
     private String hmacSha1(String value) {

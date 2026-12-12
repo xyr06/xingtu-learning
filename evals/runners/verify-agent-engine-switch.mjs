@@ -82,7 +82,7 @@ const sharedEnv = {
 
 async function withBackend(engine, action) {
   const child = spawn(java, [
-    '-jar', jar, '--spring.profiles.active=demo', '--server.port=0', '--server.address=127.0.0.1',
+    '-jar', jar, '--agent.conversation.model-enabled=false', '--spring.profiles.active=demo', '--server.port=0', '--server.address=127.0.0.1',
     `--agent.router-url=${fixtureUrl}/router`,
     `--agent.profile-build-url=${fixtureUrl}/profile`,
     `--agent.profile-resume-url=${fixtureUrl}/resume`,

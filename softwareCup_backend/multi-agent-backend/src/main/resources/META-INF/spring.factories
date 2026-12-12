@@ -1,0 +1,2 @@
+org.springframework.boot.env.EnvironmentPostProcessor=\
+com.a3.multi_agent_backend.config.LocalEnvironmentPostProcessor

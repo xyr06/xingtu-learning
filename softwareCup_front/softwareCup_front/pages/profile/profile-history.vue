@@ -6,7 +6,7 @@
 			<view class="nav-side nav-back" hover-class="nav-back--pressed" @click="goBack">
 				<up-icon name="arrow-left" size="21" color="#1a1a1a"></up-icon>
 			</view>
-			<text class="nav-title">历史阶段任务</text>
+			<text class="nav-title">我的学习任务</text>
 			<view class="nav-side"></view>
 		</view>
 		<view class="page-header">
@@ -15,11 +15,11 @@
 					<view class="kicker-dot"></view>
 					<text>学习档案</text>
 				</view>
-				<text class="page-title">历史阶段目标</text>
+				<text class="page-title">我的学习任务</text>
 				<text class="page-subtitle">{{ loading ? '正在同步阶段记录' : '课程与阶段记录' }}</text>
 			</view>
 			<view v-if="!loading" class="header-count">
-				<text class="header-count-value">{{ historyProfiles.length + (currentProfile ? 1 : 0) }}</text>
+				<text class="header-count-value">{{ historyProfiles.length + otherActiveProfiles.length + (currentProfile ? 1 : 0) }}</text>
 				<text class="header-count-label">个阶段</text>
 			</view>
 		</view>
@@ -77,7 +77,14 @@
 			</up-swipe-action-item>
 		</up-swipe-action>
 
-		<view class="history-section a3-state-content">
+		<view v-if="otherActiveProfiles.length" class="other-active-tasks">
+            <text>同时进行的课程</text>
+            <view v-for="profile in otherActiveProfiles" :key="profile.taskId" class="other-task-card">
+                <view @click="goToProfileDetail(profile.profileId)"><text>{{ profile.courseName }}</text><text>{{ profile.learningGoal }}</text></view>
+                <button @click="selectProfile(profile)">设为当前</button>
+            </view>
+        </view>
+        <view class="history-section a3-state-content">
 			<view class="section-header">
 				<view class="section-heading-copy">
 					<text class="section-title">过往阶段</text>
@@ -96,7 +103,7 @@
 
 			<view v-else-if="!historyProfiles.length" class="empty-card glass-card a3-full-page-state">
 				<view class="empty-icon"><up-icon name="folder" size="25" color="#7890a4"></up-icon></view>
-				<text class="empty-title">暂无历史阶段目标</text>
+					<text class="empty-title">暂无过往阶段</text>
 				<text class="empty-desc">新的阶段目标会在画像更新或重新规划后沉淀到这里。</text>
 			</view>
 
@@ -163,7 +170,7 @@ import { showAppModal } from '@/utils/appModal.js';
 		getProfileHistoryApi
 	} from '@/api/profile.js';
 	import {
-		deleteStageTaskApi
+		deleteStageTaskApi, selectStageTaskApi
 	} from '@/api/task.js';
 	import AppLoadingState from '@/components/AppLoadingState.vue';
 	import TimeBackground from '@/components/TimeBackground.vue';
@@ -173,6 +180,11 @@ import { showAppModal } from '@/utils/appModal.js';
 	const deletingTaskId = ref('');
 	const currentProfile = ref(null);
 	const historyProfiles = ref([]);
+    const otherActiveProfiles=ref([]);
+    const selectProfile=async profile=>{
+        await selectStageTaskApi(profile.taskId);
+        await loadProfileHistory();
+    };
 	const deleteOptions = [{
 		text: '删除',
 		style: {
@@ -286,6 +298,7 @@ import { showAppModal } from '@/utils/appModal.js';
 			const res = await getProfileHistoryApi();
 			const data = res.data || {};
 			currentProfile.value = data.currentProfile ? normalizeProfile(data.currentProfile) : null;
+            otherActiveProfiles.value=(data.activeProfiles || []).filter(p=>p.profileId!==data.currentProfile?.profileId).map(normalizeProfile);
 			historyProfiles.value = Array.isArray(data.historyProfiles)
 				? data.historyProfiles.map(normalizeProfile)
 				: [];
@@ -1117,4 +1130,8 @@ import { showAppModal } from '@/utils/appModal.js';
 /* 电脑与平板：内容列居中 */
 .custom-nav { @include a3-desktop-block($a3-reading-max); }
 .page-header, .history-section { @include a3-desktop($a3-reading-max); }
+</style>
+
+<style scoped>
+.other-active-tasks{margin:24rpx 0;color:#435672}.other-task-card{display:flex;align-items:center;justify-content:space-between;gap:16rpx;background:#ffffffdd;border-radius:24rpx;padding:26rpx;margin-top:18rpx}.other-task-card text{display:block;margin-bottom:8rpx}.other-task-card button{font-size:24rpx;flex-shrink:0;margin:0;background:#edf0fa;color:#555fa0}
 </style>

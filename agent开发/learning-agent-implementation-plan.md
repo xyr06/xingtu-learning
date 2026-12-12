@@ -525,7 +525,7 @@ M7 交付可以发布的候选包与检查记录。实际 GitHub 推送、创建
 
 ### 项目名称与定位
 
-建议名称：星图学习 Agent。副标题可写“基于工具调用与可信检索的个性化学习助手”。对外说明它在现有学习系统中完成了哪些迁移与新增能力，区分团队比赛原成果和本次个人负责部分。
+建议名称：星图学习 Agent。副标题可写“基于工具调用与可信检索的个性化学习助手”。对外说明它在现有学习系统中完成了哪些迁移与新增能力，说明已有基础、当前实现与后续优化方向。
 
 ### 最有说服力的四项证据
 
@@ -612,4 +612,3 @@ M7 交付可以发布的候选包与检查记录。实际 GitHub 推送、创建
 - [当前证据检索](../softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/CourseEvidenceService.java)
 - [当前可信字段检查](../softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/AnswerTrustService.java)
 - [当前 SSE 服务](../softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/ChatStreamService.java)
-- [原有路径与计划协作协议](../学习路径智能体协作协议.md)

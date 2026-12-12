@@ -1,5 +1,5 @@
 <template>
-	<view class="starchat-container" :class="{ 'operation-open': showOperationPanel }">
+	<view ref="chatRoot" class="starchat-container" :class="{ 'operation-open': showOperationPanel }">
 		<AppDialogHost />
 		<TimeBackground />
 
@@ -10,13 +10,14 @@
 			<text class="header-title">{{ currentSessionTitle }}</text>
 		</view>
 
-		<scroll-view class="chat-scroll-area" scroll-y="true" :scroll-into-view="scrollToViewId"
+		<scroll-view ref="chatScroll" :style="{bottom: inputHeight + 'px'}" class="chat-scroll-area" scroll-y="true" :scroll-into-view="scrollToViewId"
 			:scroll-with-animation="scrollWithAnimation" :lower-threshold="80"
-			@scroll="handleChatScroll" @scrolltolower="handleChatScrollToLower"
+			@scroll="handleChatScroll" @scrolltolower="handleChatScrollToLower" @wheel.passive="handleChatWheel"
 			@touchstart="handleChatTouchStart"
 			@touchmove="handleChatTouchMove" @touchend="handleChatTouchEnd"
 			@touchcancel="handleChatTouchEnd" @click="closeOperationPanel">
-			<view v-if="messageList.length === 0" class="empty-animation-area">
+            <view v-if="isLoadingSession" class="session-loading">正在加载对话…</view>
+			<view v-if="!isLoadingSession && messageList.length === 0" class="empty-animation-area">
 				<view class="loader-wrapper">
 					<view class="loader"></view>
 					<view class="text-wrapper">
@@ -36,13 +37,14 @@
 				<text class="guide-sub-text">请在下方输入您的学习现状或目标，我们开始构建画像。</text>
 			</view>
 
-			<view v-else class="message-list">
+			<view v-else-if="messageList.length" class="message-list">
 				<view class="message-item" v-for="(msg, index) in messageList" :key="msg.id || msg.localId || index" :id="'msg-' + index"
 					:class="msg.role === 'user' ? 'msg-right' : 'msg-left'">
 					<view class="bubble" :class="{
 						'photo-image-bubble': isPhotoQaUserMessage(msg),
 						'photo-result-bubble': msg.artifact?.type === 'photo_qa',
-						'citation-result-bubble': msg.artifact?.type === 'source_citations'
+						'citation-result-bubble': msg.artifact?.type === 'source_citations',
+						'artifact-result-bubble': msg.artifact && !['photo_qa', 'photo_qa_image', 'source_citations'].includes(msg.artifact.type)
 					}">
 						<view v-if="qaSourceLabel(msg) || qaStatusLabel(msg)" class="qa-badges">
 							<text v-if="qaSourceLabel(msg)" class="qa-source">{{ qaSourceLabel(msg) }}</text>
@@ -69,6 +71,9 @@
 							:class="{ 'local-notice': msg.localNotice }"
 							style="white-space: pre-wrap;">{{ msg.content }}</text>
 						<text v-if="msg.streaming" class="streaming-cursor">▋</text>
+                        <button v-if="msg.role==='assistant' && index===messageList.length-1 && !msg.pending && !msg.localNotice && currentEventId && pendingAnswerField==='profileDetail'"
+                            class="profile-skip-button" :disabled="isSending" hover-class="profile-skip-button--pressed"
+                            @click.stop="sendTaskControl('跳过这题')">跳过这题</button>
 						<view v-if="msg.artifact && msg.artifact.type !== 'photo_qa_image'" class="artifact-card"
 							:class="{
 								'photo-qa-artifact': msg.artifact.type === 'photo_qa',
@@ -182,15 +187,19 @@
 										<text>{{ msg.artifact.payload.availableTime || '待补充' }}</text>
 									</view>
 								</view>
-								<view class="artifact-row">
+								<view v-if="msg.artifact.payload.weakPoints?.length" class="artifact-row">
 									<text class="artifact-label">薄弱点</text>
 									<text class="artifact-value">{{ formatList(msg.artifact.payload.weakPoints) }}</text>
 								</view>
+                                <view v-for="(answer, key) in msg.artifact.payload.discoveryDetails || {}" :key="key" class="artifact-row">
+                                    <text class="artifact-label">{{ {examScope:'考试与学习范围',weakPoints:'当前难点',materials:'现有学习资料'}[key] || '学习补充' }}</text>
+                                    <text class="artifact-value">{{ answer }}</text>
+                                </view>
 								<view v-for="field in profilePlanningFields" :key="field.key" class="artifact-row"
-									v-show="msg.artifact.payload[field.key] || msg.artifact.payload.fieldProvenance?.[field.key]">
+									v-show="hasProfileField(msg.artifact.payload, field.key)">
 									<text class="artifact-label">{{ field.label }}</text>
 									<text class="artifact-value">{{ msg.artifact.payload[field.key] || '待补充' }}</text>
-									<text class="artifact-label">{{ provenanceLabels[msg.artifact.payload.fieldProvenance?.[field.key]] }}</text>
+									<text class="artifact-provenance">{{ provenanceLabels[msg.artifact.payload.fieldProvenance?.[field.key]] }}</text>
 								</view>
 							</template>
 							<template v-else-if="msg.artifact.type === 'path'">
@@ -275,7 +284,7 @@
 								class="artifact-actions">
 								<view v-if="msg.artifact.type === 'profile' && msg.artifact.status === 'draft'"
 									class="artifact-action secondary" @click.stop="reviseArtifact(msg)">
-									继续修改
+									修改或补充（可选）
 								</view>
 								<view v-if="msg.artifact.type === 'path' && msg.artifact.status === 'imported'"
 									class="artifact-action" @click.stop="confirmGenerateDailyPlan(msg)">
@@ -303,13 +312,21 @@
 			<view :id="scrollAnchorId" class="scroll-bottom-anchor"></view>
 		</scroll-view>
 
-		<view v-if="!autoFollowMessages && messageList.length" class="latest-message-button"
+		<view v-if="hasUnseenReply && !atChatBottom" :style="{bottom: (inputHeight + 12) + 'px'}" class="latest-message-button"
 			@click.stop="resumeLatestMessage">
 			<up-icon name="arrow-downward" size="14" color="#ffffff"></up-icon>
 			<text>查看最新回复</text>
 		</view>
 
-		<view class="bottom-input-wrapper">
+		<view ref="inputWrapper" class="bottom-input-wrapper">
+            <view v-if="relatedProfileTasks.length && dismissedRelatedSession!==currentSessionId" class="related-tasks-notice">
+                <text>你已有这门课的任务，可以继续学习或更新画像，也可以继续创建新任务。</text>
+                <view v-for="task in relatedProfileTasks" :key="task.taskId"><text>{{ task.learningGoal }}</text>
+                    <button :disabled="isSending" @click="continueRelatedTask(task)">继续已有任务</button>
+                    <button :disabled="isSending" @click="updateRelatedTask(task)">更新已有画像</button>
+                </view>
+                <button :disabled="isSending" @click="dismissedRelatedSession=currentSessionId">仍然新建</button>
+            </view>
 
 			<view v-if="activeRunId || waitingNative || asideSessionId" class="native-task-actions">
 				<text v-if="activeRunId && isSending">答疑或规划处理中</text>
@@ -317,6 +334,7 @@
 				<button v-else-if="waitingNative" :disabled="isSending" @click="sendTaskControl('取消当前任务')">取消任务</button>
 				<button v-if="waitingNative && !activeRunId" :disabled="isSending" @click="sendTaskControl('继续')">继续任务</button>
 				<button v-if="waitingProfile && !asideSessionId" :disabled="isSending" @click="startQaAside">暂去答疑</button>
+                <button v-if="pendingAnswerField==='profileDetail' && waitingNative" :disabled="isSending" @click="sendTaskControl('跳过这题')">跳过这题</button>
 				<button v-if="asideSessionId" :disabled="isSending" @click="returnToProfile">返回画像</button>
 			</view>
 			<view v-if="currentMode === 'learning_qa' && selectedQaCourse" class="selected-task-strip">
@@ -326,6 +344,7 @@
 				</picker>
 				<text class="reselect-link" @click="clearSelectedContext">取消</text>
 			</view>
+			<button v-if="currentEventId && ['deadline','dailyMinutes','weekendMinutes'].includes(pendingAnswerField)" class="answer-reopen" @click="showAnswerPicker=true">{{ pendingAnswerField==='deadline' ? '选择学习周期' : '选择学习时间' }}</button>
 			<view v-if="selectedTask || draftBeingEdited" class="selected-task-strip">
 				<text v-if="draftBeingEdited">继续修改草稿：{{ draftBeingEdited.courseName || '待确认课程' }}</text>
 				<text v-else>{{ modeLabel(currentMode) }}：{{ selectedTask.courseName || selectedTask.title }}</text>
@@ -440,105 +459,7 @@
 			</view>
 		</view>
 
-		<view v-if="showPathDatePicker" class="date-picker-mask" @click="closePathDatePicker" @touchmove.stop>
-			<view class="date-picker-panel" @click.stop>
-				<view class="date-picker-glow glow-left"></view>
-				<view class="date-picker-glow glow-right"></view>
-				<view class="date-picker-head">
-					<view class="date-picker-brand-icon">
-						<up-icon name="calendar" size="24" color="#ffffff"></up-icon>
-					</view>
-					<view class="date-picker-title-wrap">
-						<text class="date-picker-title">选择学习周期</text>
-						<text class="date-picker-sub">为“{{ selectedTask?.courseName || selectedTask?.title }}”安排专属节奏</text>
-					</view>
-					<view class="date-picker-close" hover-class="date-picker-close--pressed" @click="closePathDatePicker">
-						<up-icon name="close" size="18" color="#657187"></up-icon>
-					</view>
-				</view>
-
-				<view class="date-range-preview">
-					<view class="date-range-value">
-						<text class="date-range-caption">开始</text>
-						<text>{{ formatPickerDate(startPickerValue) }}</text>
-					</view>
-					<view class="date-range-arrow">
-						<view class="date-range-line"></view>
-						<up-icon name="arrow-right" size="15" color="#7180c9"></up-icon>
-					</view>
-					<view class="date-range-value end">
-						<text class="date-range-caption">结束</text>
-						<text>{{ formatPickerDate(endPickerValue) }}</text>
-					</view>
-				</view>
-
-				<view class="date-picker-block">
-					<view class="date-picker-label-row">
-						<view class="date-picker-step">1</view>
-						<text class="date-picker-label">选择开始日期</text>
-						<text class="date-picker-hint">不早于今天</text>
-					</view>
-					<picker-view class="date-picker-view" :value="startPickerValue"
-						indicator-style="height: 68rpx; background: rgba(102, 120, 217, 0.08); border-radius: 20rpx;"
-						@change="handleStartDateChange">
-						<picker-view-column>
-							<view v-for="year in dateYears" :key="`start-year-${year}`" class="date-picker-item">
-								{{ year }}年
-							</view>
-						</picker-view-column>
-						<picker-view-column>
-							<view v-for="month in dateMonths" :key="`start-month-${month}`" class="date-picker-item">
-								{{ month }}月
-							</view>
-						</picker-view-column>
-						<picker-view-column>
-							<view v-for="day in startDateDays" :key="`start-day-${day}`" class="date-picker-item">
-								{{ day }}日
-							</view>
-						</picker-view-column>
-					</picker-view>
-				</view>
-
-				<view class="date-picker-block">
-					<view class="date-picker-label-row">
-						<view class="date-picker-step end">2</view>
-						<text class="date-picker-label">选择结束日期</text>
-						<text class="date-picker-hint">最长 90 天</text>
-					</view>
-					<picker-view class="date-picker-view" :value="endPickerValue"
-						indicator-style="height: 68rpx; background: rgba(83, 185, 177, 0.08); border-radius: 20rpx;"
-						@change="handleEndDateChange">
-						<picker-view-column>
-							<view v-for="year in dateYears" :key="`end-year-${year}`" class="date-picker-item">
-								{{ year }}年
-							</view>
-						</picker-view-column>
-						<picker-view-column>
-							<view v-for="month in dateMonths" :key="`end-month-${month}`" class="date-picker-item">
-								{{ month }}月
-							</view>
-						</picker-view-column>
-						<picker-view-column>
-							<view v-for="day in endDateDays" :key="`end-day-${day}`" class="date-picker-item">
-								{{ day }}日
-							</view>
-						</picker-view-column>
-					</picker-view>
-				</view>
-
-				<view class="date-picker-tip">
-					<up-icon name="info-circle" size="14" color="#75829a"></up-icon>
-					<text>开始日期不能早于今天，学习周期最长 90 天</text>
-				</view>
-				<view class="date-picker-confirm" hover-class="date-picker-confirm--pressed" @click="confirmPathDates">
-					<text>按此周期构建学习路径</text>
-					<view class="date-picker-confirm-icon">
-						<up-icon name="arrow-right" size="16" color="#ffffff"></up-icon>
-					</view>
-				</view>
-			</view>
-		</view>
-
+		<ProfileAnswerPicker :open="showAnswerPicker" :field="pendingAnswerField" @close="closeAnswerPicker" @confirm="submitPickerAnswer" />
 		<view v-if="pendingAdaptation" class="adaptation-mask" @touchmove.stop>
 			<view class="adaptation-sheet" @click.stop>
 				<view class="adaptation-aurora aurora-one"></view>
@@ -675,6 +596,7 @@ const openCitation = citation => {
 	};
 	uni.navigateTo({ url: '/pages/profile/developer-material-detail?reference=' + encodeURIComponent(JSON.stringify(reference)) });
 };
+
 import { showAppModal } from '@/utils/appModal.js';
 import { isStarModelRequired } from '@/api/developer.js';
 import { getChatHandoffSession, putChatHandoff, takeChatHandoff } from '@/utils/chatHandoff.js';
@@ -705,6 +627,7 @@ import {
 	} from '@dcloudio/uni-app';
 	import {
 		sendChatMessageStreamApi,
+		getAgentCapabilitiesApi,
 		getChatCoursesApi,
 		getChatSessionsApi,
 		getChatPendingContextApi,
@@ -717,7 +640,7 @@ import {
 		sendPhotoQuestionApi
 	} from '@/api/agent.js';
 	import {
-		getStageTasksApi,
+		getStageTasksApi, selectStageTaskApi,
 		getStageTaskDetailApi
 	} from '@/api/task.js';
 	import { recordProfileVersionPlanningActionApi } from '@/api/profile.js';
@@ -726,6 +649,7 @@ import {
 	import StudyBundlePreview from '@/components/StudyBundlePreview.vue';
 	import { getQuestionSetsApi } from '@/api/library.js';
 	import ChatPhotoImage from '@/components/ChatPhotoImage.vue';
+	import ProfileAnswerPicker from '@/components/ProfileAnswerPicker.vue';
 	import TimeBackground from '@/components/TimeBackground.vue';
 
 	// --- UI 状态控制 ---
@@ -766,6 +690,48 @@ import {
 	const scrollAnchorVersion = ref(0);
 	const scrollAnchorId = computed(() => `scroll-bottom-anchor-${scrollAnchorVersion.value}`);
 	const autoFollowMessages = ref(true);
+    const chatRoot=ref(null), chatScroll=ref(null), inputWrapper=ref(null);
+    const inputHeight=ref(90), atChatBottom=ref(true), hasUnseenReply=ref(false);
+    let layoutObserver=null, contentObserver=null, layoutFrame=null;
+    const element=refValue=>refValue?.$el || refValue;
+    const syncChatGeometry=()=>{
+        layoutFrame=null;
+        const root=element(chatScroll.value), input=element(inputWrapper.value);
+        if(input?.getBoundingClientRect) inputHeight.value=Math.ceil(input.getBoundingClientRect().height);
+        // H5 的 scroll-view 有两层同名容器，只有设置 overflow 的内层真正滚动。
+        const viewport=Array.from(root?.querySelectorAll?.('.uni-scroll-view') || [])
+            .find(el=>typeof window!=='undefined' && /^(auto|scroll)$/.test(window.getComputedStyle(el).overflowY)) || root;
+        if(!viewport?.clientHeight) return;
+        if(autoFollowMessages.value && chatTouchStartY===null) viewport.scrollTop=viewport.scrollHeight;
+        const remaining=Math.max(0,viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop);
+        atChatBottom.value=remaining<=24;
+        if(atChatBottom.value) {
+            hasUnseenReply.value=false;
+            if(chatTouchStartY===null) autoFollowMessages.value=true;
+        }
+    };
+    const scheduleChatGeometry=()=>{
+        if(layoutFrame!==null)return;
+        layoutFrame=setTimeout(syncChatGeometry,16);
+    };
+    onMounted(()=>nextTick(()=>{
+        if(typeof ResizeObserver!=='undefined'){
+            layoutObserver=new ResizeObserver(scheduleChatGeometry);
+            [element(inputWrapper.value),element(chatScroll.value)].filter(Boolean).forEach(el=>layoutObserver.observe(el));
+        }
+        if(typeof MutationObserver!=='undefined' && element(chatRoot.value)){
+            contentObserver=new MutationObserver(scheduleChatGeometry);
+            contentObserver.observe(element(chatRoot.value),{childList:true,subtree:true,characterData:true});
+        }
+        scheduleChatGeometry();
+    }));
+    onUnload(()=>{layoutObserver?.disconnect();contentObserver?.disconnect();if(layoutFrame!==null)clearTimeout(layoutFrame);});
+    const hasProfileField=(profile,key)=>{
+        const value=profile?.[key];
+        return Array.isArray(value) ? value.length>0 || profile.fieldProvenance?.[key]==='USER_UNSPECIFIED'
+            : value!==null && value!==undefined && String(value).trim()!=='';
+    };
+
 	const scrollWithAnimation = ref(true);
 	let chatTouchStartY = null;
 	let chatTouchStartScrollTop = 0;
@@ -818,7 +784,7 @@ import {
 		{ key: 'learningHistory', label: '学习经历' }
 	];
 	const provenanceLabels = {
-		USER_REPORTED: '用户自述', ACTIVITY: '学习记录', INFERRED: '推断', UNKNOWN: '未知'
+		USER_REPORTED: '用户自述', USER_UNSPECIFIED: '用户暂未确定', ACTIVITY: '学习记录', INFERRED: '推断', UNKNOWN: '未知'
 	};
 	const toggleCitations = (id) => {
 		expandedCitations.value[id] = !expandedCitations.value[id];
@@ -1027,8 +993,32 @@ import {
 
 	// --- 数据状态 ---
 	const messageList = ref([]);
+    const isLoadingSession = ref(false);
+    watch(()=>messageList.value.filter(m=>m.role==='assistant').map(m=>String(m.content||'')+JSON.stringify(m.artifact||null)).join('\n'),()=>{
+        if(!atChatBottom.value) hasUnseenReply.value=true;
+        nextTick(scheduleChatGeometry);
+    },{flush:'post'});
+
 	const currentSessionId = ref(null);
 	const currentEventId = ref(null);
+    const relatedProfileTasks=ref([]), dismissedRelatedSession=ref('');
+    const continueRelatedTask=async task=>{await selectStageTaskApi(task.taskId);uni.navigateTo({url:`/pages/profile/profile-detail?profileId=${encodeURIComponent(task.profileId)}`});};
+    const updateRelatedTask=async task=>{if(isSending.value)return;createNewSession();await sendOperationCommand('profile_update',task);};
+	const pendingAnswerField = ref('');
+	const showAnswerPicker = ref(false);
+	const syncAnswerControl = (context) => {
+		pendingAnswerField.value = context?.field || '';
+        try{relatedProfileTasks.value=JSON.parse(context?.relatedTasks || '[]');}catch{relatedProfileTasks.value=[];}
+		showAnswerPicker.value = Boolean(context?.eventId && ['deadline','dailyMinutes','weekendMinutes'].includes(context?.field));
+		if(showAnswerPicker.value) { uni.hideKeyboard(); uni.hideTabBar({fail:()=>{}}); }
+	};
+	const closeAnswerPicker = () => { showAnswerPicker.value=false; uni.showTabBar({fail:()=>{}}); };
+	const submitPickerAnswer = async ({content,planningInput}) => {
+		if(isSending.value) return;
+		closeAnswerPicker();
+		await dispatchMessage({content,planningInput,mode:currentMode.value,startOperation:false,targetTask:selectedTask.value});
+	};
+
 	const waitingNative = computed(() => currentMode.value !== 'auto' && /^native-(?:chat|wait):/.test(currentEventId.value || ''));
 	const waitingProfile = computed(() => waitingNative.value && ['profile_build', 'profile_update'].includes(currentMode.value));
 	const canEnterText = computed(() => true);
@@ -1312,6 +1302,7 @@ import {
 
 		// 2. 切换历史会话（preloaded：恢复流程已取回的消息，不再重复请求）
 	const switchSession = async (session, options = {}) => {
+		if (isLoadingSession.value) return;
 		if (isSending.value) {
 			uni.showToast({
 				title: '智能体正在处理中',
@@ -1330,9 +1321,7 @@ import {
 		showDrawer.value = false;
 		autoFollowMessages.value = true;
 
-		uni.showLoading({
-			title: '加载中...'
-		});
+		isLoadingSession.value = true;
 
 		try {
 			const res = options.preloaded
@@ -1347,14 +1336,13 @@ import {
 			await restoreSessionContext(session.id, eventId);
 			restorePendingAdaptationFromMessages();
 			scrollToBottom({ force: true, animated: false });
-			await hideLoadingIfShown();
 		} catch (error) {
-			// 请求层可能已经弹出错误提示并顶替了 loading。
-			await hideLoadingIfShown();
 			uni.showToast({
 				title: getErrorMessage(error) || '加载失败',
 				icon: 'none'
 			});
+		} finally {
+			isLoadingSession.value = false;
 		}
 	};
 
@@ -1537,8 +1525,12 @@ import {
 		}
 	};
 
-	const openPhotoQaCamera = () => {
+	const openPhotoQaCamera = async () => {
 		if (isSending.value) return;
+		try {
+			const {data}=await getAgentCapabilitiesApi();
+			if(!data?.starAgent?.visionSupported) { await showAppModal({title:'当前模型不支持图片',content:'当前星图模型未启用视觉识别，请输入文字，或由部署者更换支持视觉的模型。',showCancel:false});return; }
+		} catch(error) { uni.showToast({title:'暂时无法确认图片识别能力，请稍后重试',icon:'none'});return; }
 		const loginSession = getChatHandoffSession();
 		if (loginSession !== pageLoginSession) return;
 		if (!loginSession) {
@@ -1594,7 +1586,8 @@ import {
 		pathEndDate = null,
 		autoAdjust = false,
 		sourceProfileVersionId = null,
-		courseKnowledgeId = null
+		courseKnowledgeId = null,
+		planningInput = null
 	}) => {
 		if (!content?.trim() || isSending.value) return false;
 		const eventId = startOperation ? null : currentEventId.value;
@@ -1689,6 +1682,7 @@ import {
 				sourceArtifactId,
 				pathStartDate,
 				pathEndDate,
+				planningInput,
 				autoAdjust,
 				sourceProfileVersionId: linkedProfileVersionId
 			}, {
@@ -1715,6 +1709,7 @@ import {
 				currentSessionId.value = data.sessionId;
 			}
 			currentEventId.value = data.pendingContext?.eventId || (data.needReply ? data.eventId : null);
+			syncAnswerControl(data.pendingContext);
 			const actualMode = data.mode || mode;
 			currentMode.value = data.pendingContext?.mode || (data.needReply || courseKnowledgeId ? actualMode : '');
 
@@ -1852,20 +1847,8 @@ import {
 	};
 
 	const openPathDatePicker = (task, options = {}) => {
-		selectedTask.value = task;
-		pendingPathDateTask.value = task;
-		currentMode.value = 'path_build';
-		currentEventId.value = null;
-		if (options.sourceProfileVersionId) {
-			pendingPathSourceProfileVersionId.value = String(options.sourceProfileVersionId);
-		} else if (options.resetDates !== false) {
-			pendingPathSourceProfileVersionId.value = '';
-		}
-		if (options.resetDates !== false) resetPathDatePicker();
-		showPathDatePicker.value = true;
-		showOperationPanel.value = false;
-		uni.hideKeyboard();
-		uni.hideTabBar({ animation: true, fail: () => {} });
+		showPathDatePicker.value=false;
+		void sendOperationCommand('path_build',task,null,{sourceProfileVersionId:options.sourceProfileVersionId});
 	};
 
 	const closePathDatePicker = () => {
@@ -1979,6 +1962,7 @@ import {
 			if (data?.nativeEngine === true) {
 				currentMode.value = data.mode || '';
 				currentEventId.value = data.eventId || null;
+				syncAnswerControl(data);
 				return;
 			}
 		} catch {
@@ -2390,7 +2374,7 @@ import {
 		});
 	};
 
-	const formatList = (items) => Array.isArray(items) && items.length ? items.join('、') : '待补充';
+	const formatList = (items) => Array.isArray(items) ? (items.length ? items.join('、') : '暂未明确') : '尚未填写';
 	const modeLabel = (mode) => operationOptions.find(item => item.value === mode)?.label || '当前任务';
 	const taskStateText = (task) => {
 		if (task.hasDailyPlan) return '已有每日计划';
@@ -2645,8 +2629,15 @@ import {
 			autoFollowMessages.value = chatReachedLowerDuringTouch && chatGestureDirection > 0;
 		}
 		chatTouchStartY = null;
+        scheduleChatGeometry();
 	};
 
+    const handleChatWheel = (event) => {
+        if (event.deltaY < 0) {
+            autoFollowMessages.value=false;
+            programmaticChatScrollUntil=0;
+        }
+    };
 	const handleChatScroll = (event) => {
 		const nextScrollTop = Number(event?.detail?.scrollTop ?? chatLastScrollTop);
 		const scrollDelta = nextScrollTop - chatLastScrollTop;
@@ -2667,21 +2658,16 @@ import {
 			ignoreChatLowerUntil = Date.now() + 700;
 		}
 		chatLastScrollTop = nextScrollTop;
+        syncChatGeometry();
 	};
 
 	const handleChatScrollToLower = () => {
-		if (chatTouchStartY !== null) {
-			// 只有明确向最新消息方向滑动时，才记录为真正到达底部。
-			if (chatGestureDirection > 0) chatReachedLowerDuringTouch = true;
-			return;
-		}
-		// 忽略从底部上滑后延迟到达的旧 scrolltolower 事件。
-		if (Date.now() < ignoreChatLowerUntil && chatGestureDirection <= 0) return;
-		autoFollowMessages.value = true;
-		chatGestureDirection = 0;
-	};
+        chatReachedLowerDuringTouch=true;
+        scheduleChatGeometry();
+    };
 
 	const resumeLatestMessage = () => {
+        hasUnseenReply.value=false;atChatBottom.value=true;
 		autoFollowMessages.value = true;
 		chatGestureDirection = 0;
 		ignoreChatLowerUntil = 0;
@@ -2697,6 +2683,7 @@ import {
 		scrollAnchorVersion.value += 1;
 		nextTick(() => {
 			scrollToViewId.value = scrollAnchorId.value;
+            scheduleChatGeometry();
 		});
 	};
 </script>
@@ -3400,6 +3387,12 @@ import {
 			line-height: 1.5;
 		}
 
+		// 画像 / 路径 / 每日计划等产物卡片：脱离窄气泡，加宽展示。
+		.bubble.artifact-result-bubble {
+			width: min(660rpx, calc(100vw - 96rpx));
+			box-sizing: border-box;
+		}
+
 		.msg-text {
 			font-size: 28rpx;
 		}
@@ -3420,10 +3413,15 @@ import {
 
 		.artifact-card {
 			margin-top: 22rpx;
-			padding: 24rpx;
-			border-radius: 20rpx;
-			background: #f7f8fb;
+			padding: 28rpx 26rpx;
+			border: 1rpx solid rgba(75, 104, 163, .1);
+			border-radius: 24rpx;
+			background:
+				radial-gradient(circle at 100% 0%, rgba(102, 120, 217, .08), transparent 44%),
+				radial-gradient(circle at 0% 100%, rgba(83, 185, 177, .07), transparent 40%),
+				linear-gradient(160deg, #fafbfe 0%, #f6f8fc 100%);
 			color: #1a1a1a;
+			box-shadow: 0 12rpx 32rpx rgba(47, 67, 108, .07);
 		}
 
 		.artifact-head {
@@ -3431,19 +3429,23 @@ import {
 			align-items: center;
 			justify-content: space-between;
 			gap: 16rpx;
-			margin-bottom: 20rpx;
+			margin-bottom: 8rpx;
+			padding-bottom: 18rpx;
+			border-bottom: 1rpx solid rgba(76, 91, 123, .09);
 		}
 
 		.artifact-title {
-			font-size: 32rpx;
-			font-weight: 700;
+			font-size: 34rpx;
+			font-weight: 800;
+			letter-spacing: .5rpx;
+			color: #22304a;
 		}
 
 		.artifact-tag {
-			padding: 7rpx 14rpx;
+			padding: 8rpx 18rpx;
 			border-radius: 999rpx;
-			background: #e8edf7;
-			color: #667085;
+			background: linear-gradient(135deg, rgba(102, 120, 217, .13), rgba(83, 185, 177, .15));
+			color: #5566c4;
 			font-size: 20rpx;
 			font-weight: 700;
 		}
@@ -3917,21 +3919,24 @@ import {
 		}
 
 		.artifact-row {
-			margin-top: 16rpx;
+			margin-top: 18rpx;
 		}
 
 		.artifact-label {
 			display: block;
-			margin-bottom: 6rpx;
-			color: #8a93a3;
+			margin-bottom: 7rpx;
+			color: #8590a6;
 			font-size: 20rpx;
+			font-weight: 600;
+			letter-spacing: 1rpx;
 		}
 
 		.artifact-value {
 			display: block;
-			font-size: 24rpx;
-			line-height: 1.5;
-			font-weight: 700;
+			color: #25324c;
+			font-size: 26rpx;
+			line-height: 1.6;
+			font-weight: 600;
 		}
 
 		.artifact-date-range {
@@ -3942,14 +3947,30 @@ import {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 12rpx;
-			margin-top: 16rpx;
+			margin-top: 18rpx;
 		}
 
 		.artifact-mini {
-			padding: 16rpx;
-			border-radius: 16rpx;
-			background: #fff;
-			font-size: 22rpx;
+			padding: 18rpx;
+			border: 1rpx solid rgba(76, 91, 123, .09);
+			border-radius: 18rpx;
+			background: linear-gradient(165deg, #ffffff 0%, #fbfcff 100%);
+			box-shadow: 0 4rpx 14rpx rgba(47, 67, 108, .04);
+			color: #25324c;
+			font-size: 24rpx;
+			font-weight: 600;
+		}
+
+		.artifact-provenance {
+			display: inline-block;
+			margin-top: 10rpx;
+			padding: 4rpx 14rpx;
+			border-radius: 999rpx;
+			background: rgba(133, 144, 166, .12);
+			color: #7c87a0;
+			font-size: 18rpx;
+			font-weight: 600;
+			letter-spacing: .5rpx;
 		}
 
 		.path-preview-list {
@@ -4151,24 +4172,26 @@ import {
 		.artifact-actions {
 			display: flex;
 			gap: 14rpx;
-			margin-top: 22rpx;
+			margin-top: 26rpx;
 		}
 
 		.artifact-action {
 			flex: 1;
-			padding: 18rpx;
-			border-radius: 20rpx;
+			padding: 20rpx;
+			border-radius: 18rpx;
 			background: linear-gradient(135deg, #6678d9 0%, #53b9b1 100%);
 			color: #fff;
-			box-shadow: 0 8rpx 20rpx rgba(85, 112, 190, 0.18);
+			box-shadow: 0 10rpx 24rpx rgba(85, 112, 190, 0.22);
 			text-align: center;
-			font-size: 24rpx;
+			font-size: 25rpx;
 			font-weight: 700;
+			letter-spacing: .5rpx;
 		}
 
 		.artifact-action.secondary {
-			background: #edf0f5;
+			background: #ffffff;
 			color: #465063;
+			border: 1rpx solid rgba(76, 91, 123, .18);
 			box-shadow: none;
 		}
 
@@ -5311,4 +5334,9 @@ import {
 /* 电脑与平板：消息列与输入栏收敛到居中内容列，吸顶栏与底栏背景保持通栏 */
 .chat-header, .chat-scroll-area, .bottom-input-wrapper { @include a3-desktop-inset(880px); }
 .latest-message-button { @media (min-width: 768px) { right: calc((100% - 880px) / 2 + 40rpx); } }
+</style>
+
+<style scoped>
+.related-tasks-notice{padding:18rpx 20rpx;margin:12rpx 0;background:#eef2fa;border-radius:20rpx;font-size:24rpx;color:#455671;max-height:240px;overflow:auto}.related-tasks-notice button{display:inline-flex;font-size:22rpx;margin:8rpx;padding:0 16rpx}.answer-reopen{font-size:24rpx;color:#536b9d}
+.profile-skip-button{display:flex;width:fit-content;align-items:center;justify-content:center;min-height:44px;margin:16rpx 0 0;padding:0 18px;border:1px solid #dbe3f4;border-radius:12px;background:#eef2fa;color:#455d8b;font-size:26rpx;line-height:1.4}.profile-skip-button::after{border:none}.profile-skip-button--pressed{background:#dde6f7;transform:scale(.98)}.profile-skip-button[disabled]{opacity:.55}
 </style>

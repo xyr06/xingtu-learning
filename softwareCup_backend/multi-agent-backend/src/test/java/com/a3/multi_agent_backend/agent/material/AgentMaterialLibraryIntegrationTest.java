@@ -253,7 +253,7 @@ class AgentMaterialLibraryIntegrationTest {
         mvc.perform(multipart(ROOT).file(new MockMultipartFile("file", "legacy.doc", "application/msword",
                         new byte[]{1, 2, 3})).header("Token", ownerToken))
                 .andExpect(jsonPath("$.code").value(40031));
-        mvc.perform(multipart(ROOT).file(new MockMultipartFile("file", "scan.png", "image/png",
+        mvc.perform(multipart(ROOT).file(new MockMultipartFile("file", "archive.exe", "application/octet-stream",
                         new byte[]{1, 2, 3})).header("Token", ownerToken))
                 .andExpect(jsonPath("$.code").value(40031));
         mvc.perform(multipart(ROOT).file(new MockMultipartFile("file", "big.txt", "text/plain",

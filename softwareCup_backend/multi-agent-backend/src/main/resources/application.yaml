@@ -2,18 +2,18 @@ spring:
   application:
     name: multi-agent-backend
   profiles:
-    default: dev
+    default: local
   config:
-    # Support launching from the module, backend parent, or repository root.
-    import: ${app.env-imports:optional:file:./.env[.properties],optional:file:./multi-agent-backend/.env[.properties],optional:file:./softwareCup_backend/multi-agent-backend/.env[.properties]}
+    # Legacy environment files are never imported implicitly. Tests may explicitly override this.
+    import: ${app.env-imports:optional:file:./.env.disabled[.properties]}
   servlet:
     multipart:
       max-file-size: 500MB
       max-request-size: 500MB
   datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:xingtu_local}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USER:${DB_USERNAME:root}}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       connection-timeout: 10000
@@ -21,12 +21,15 @@ spring:
       keepalive-time: 30000
       max-lifetime: 600000
 
+server:
+  port: ${BACKEND_PORT:19280}
+
 app:
   admin:
     enabled: false
     # 启用管理功能时必须在此列出管理员用户 ID（逗号分隔）；留空表示对所有人拒绝。
     user-ids: ${APP_ADMIN_USER_IDS:}
-  upload-dir: ${UPLOAD_DIR:./uploads}
+  upload-dir: ${UPLOAD_DIR:./uploads-local}
 
 security:
   jwt:
@@ -57,11 +60,22 @@ model:
     fast-model: ${DEEPSEEK_FAST_MODEL:deepseek-chat}
 
 agent:
+  credential:
+    master-key: ${AGENT_CREDENTIAL_MASTER_KEY:}
+  star:
+    vision: ${STAR_AGENT_VISION:auto}
+  conversation:
+    model-enabled: true
   engine: ${AGENT_ENGINE:native}
   runtime:
     history-retention-days: ${AGENT_RUNTIME_HISTORY_RETENTION_DAYS:30}
   # 星图私有资料库：确定性抽取与 BM25 索引，不调用外部供应商。
   material:
+    model:
+      base-url: ${MATERIAL_AGENT_BASE_URL:https://api.deepseek.com}
+      api-key: ${MATERIAL_AGENT_API_KEY:}
+      name: ${MATERIAL_AGENT_MODEL:deepseek-flash}
+      vision: ${MATERIAL_AGENT_VISION:auto}
     max-bytes: ${AGENT_MATERIAL_MAX_BYTES:10485760}
     max-materials-per-user: ${AGENT_MATERIAL_MAX_PER_USER:20}
     max-pages: ${AGENT_MATERIAL_MAX_PAGES:60}

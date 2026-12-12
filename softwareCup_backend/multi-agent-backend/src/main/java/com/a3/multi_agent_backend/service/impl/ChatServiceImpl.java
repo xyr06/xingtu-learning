@@ -143,6 +143,8 @@ public class ChatServiceImpl implements ChatService {
 
     @Autowired
     private NativeChatAgent nativeChatAgent;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.a3.multi_agent_backend.agent.run.StarConversationAgent starConversationAgent;
 
     @Autowired
     private AgentEngineSelection engine;
@@ -264,7 +266,7 @@ public class ChatServiceImpl implements ChatService {
             result.setResultType(resultTypeForMode(effectiveMode, agentData));
             result.setNeedReply(needReply);
             result.setEventId(eventId);
-            if (engine.nativeEngine() && !needReply && MODE_LEARNING_QA.equals(effectiveMode)) {
+            if (engine.nativeEngine()) {
                 result.setPendingContext(nativeChatAgent.pendingContext(userId, sessionId));
             }
             result.setProfile(needReply ? null : agentData);
@@ -286,7 +288,7 @@ public class ChatServiceImpl implements ChatService {
             assertSessionOwner(sessionId, userId);
         }
         var image = photoQuestionImageStorageService.readUpload(file);
-        Map<String, Object> qaResult = modelRouterService.answerPhotoQuestion(image.dataUrl(), null);
+        Map<String, Object> qaResult = starConversationAgent.image(image.dataUrl());
 
         String question = stringValue(qaResult.get("question"));
         String answer = stringValue(qaResult.get("answer"));
@@ -405,6 +407,9 @@ public class ChatServiceImpl implements ChatService {
                 .eq(ChatMessage::getUserId, userId)
                 .eq(ChatMessage::getSessionId, sessionId)
                 .orderByDesc(ChatMessage::getCreateTime)
+                // A user message and its reply may share the same database timestamp.
+                .orderByAsc(ChatMessage::getRole)
+                .orderByDesc(ChatMessage::getId)
                 .last("LIMIT " + limit);
 
         if (StringUtils.hasText(queryDTO.getBeforeId())) {
@@ -1207,7 +1212,7 @@ public class ChatServiceImpl implements ChatService {
     }
 
     private Map<String, Object> invokeLearningEvaluationAgent(String targetAgent) {
-        Map<String, Object> today = learningPathService.getTodayPlan();
+        Map<String, Object> today = learningPathService.getTodayPlan(null);
         Map<String, Object> todayPlan = mapValue(today.get("todayPlan"));
         String dailyPlanId = firstText(todayPlan.get("dailyPlanId"));
         if (!StringUtils.hasText(dailyPlanId)) {
@@ -1298,7 +1303,7 @@ public class ChatServiceImpl implements ChatService {
         state.put("hasLearningNotes", false);
         state.put("hasWrongQuestions", false);
         try {
-            Map<String, Object> today = learningPathService.getTodayPlan();
+            Map<String, Object> today = learningPathService.getTodayPlan(null);
             state.put("hasLearningPath", StringUtils.hasText(stringValue(today.get("pathId"))));
             Map<String, Object> todayPlan = mapValue(today.get("todayPlan"));
             state.put("hasDailyPlans", StringUtils.hasText(stringValue(todayPlan.get("dailyPlanId"))));

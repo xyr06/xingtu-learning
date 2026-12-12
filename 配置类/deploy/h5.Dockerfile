@@ -7,5 +7,5 @@ ENV VITE_API_BASE_URL=/api
 RUN npm run build:h5
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
-COPY deploy/nginx-agent.conf /etc/nginx/conf.d/default.conf
+COPY 配置类/deploy/nginx-agent.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist/build/h5/ /usr/share/nginx/html/

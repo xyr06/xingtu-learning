@@ -112,7 +112,7 @@ const saveServer = async () => {
 const suffix = () => fixtureMode.value ? '?fixture=1' : '';
 const requireLogin = () => {
 	if (isLoggedIn.value) return true;
-	showAppModal({ title: '请先登录', content: '资料库和 Agent 模型按账号隔离。后端地址无需登录即可修改。', confirmText: '去登录', confirmColor: '#344a68' }).then(result => { if (result.confirm) uni.reLaunch({ url: '/pages/login/login' }); });
+	showAppModal({ title: '请先登录', content: '星图资料库按账号隔离，登录后即可使用。后端地址无需登录即可修改。', confirmText: '去登录', confirmColor: '#344a68' }).then(result => { if (result.confirm) uni.reLaunch({ url: '/pages/login/login' }); });
 	return false;
 };
 const openMaterials = () => { if (requireLogin()) uni.navigateTo({ url: `/pages/profile/developer-materials${suffix()}` }); };

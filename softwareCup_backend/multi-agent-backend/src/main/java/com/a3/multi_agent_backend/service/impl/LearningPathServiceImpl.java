@@ -105,6 +105,8 @@ public class LearningPathServiceImpl implements LearningPathService {
 
     @Autowired
     private CourseKnowledgeGraphMapper courseKnowledgeGraphMapper;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate agentJdbc;
 
     @Autowired
     private LearningPathAgentClient learningPathAgentClient;
@@ -527,8 +529,15 @@ public class LearningPathServiceImpl implements LearningPathService {
         );
 
         String courseName = resolveCourseName(task.getCourseName(), profile.getCourseName());
-        CourseKnowledgeGraph graph = findCurrentCourseKnowledge(courseName);
-        courseName = resolveCourseNameFromGraph(courseName, graph);
+        boolean custom = "MODEL_SUGGESTED".equals(payload.get("knowledgeSource")) && agentJdbc!=null
+                && Integer.valueOf(1).equals(agentJdbc.queryForObject("""
+                    SELECT COUNT(*) FROM agent_profile_plan_settings WHERE profile_id=? AND course_id IS NULL
+                    AND JSON_UNQUOTE(JSON_EXTRACT(slots_json,'$.topicOrigin'))='MODEL_SUGGESTED'
+                    """,Integer.class,profile.getProfileId()));
+        if(!custom) {
+            CourseKnowledgeGraph graph = findCurrentCourseKnowledge(courseName);
+            courseName = resolveCourseNameFromGraph(courseName, graph);
+        }
         syncTaskCourseName(task, profile, courseName);
         String auditRaw = buildPathAuditRaw(raw, copy, payload, profile);
         LearningPath path = saveGeneratedPath(
@@ -1069,9 +1078,9 @@ public class LearningPathServiceImpl implements LearningPathService {
     }
 
     @Override
-    public Map<String, Object> getTodayPlan() {
+    public Map<String, Object> getTodayPlan(String profileId) {
         String userId = getCurrentUserId();
-        LearningPath path = findCurrentPath(userId, null);
+        LearningPath path = findCurrentPath(userId, profileId);
         if (path == null) {
             return emptyTodayPlanResult();
         }
@@ -2629,11 +2638,20 @@ public class LearningPathServiceImpl implements LearningPathService {
     private LearningPath findCurrentPath(String userId, String profileId) {
         if (!StringUtils.hasText(profileId)) {
             archiveExpiredTasks(userId);
+            var selected=learningProfileMapper.selectOne(new LambdaQueryWrapper<LearningProfile>()
+                    .eq(LearningProfile::getUserId,userId).eq(LearningProfile::getIsCurrent,1).last("LIMIT 1"));
+            if(selected!=null) {
+                var selectedTask=stageTaskMapper.selectOne(new LambdaQueryWrapper<StageTask>()
+                        .eq(StageTask::getUserId,userId).eq(StageTask::getProfileId,selected.getProfileId())
+                        .eq(StageTask::getStatus,"active").last("LIMIT 1"));
+                if(selectedTask!=null) return selectedTask.getPathId()==null ? null : learningPathMapper.selectOne(
+                        new LambdaQueryWrapper<LearningPath>().eq(LearningPath::getPathId,selectedTask.getPathId())
+                                .eq(LearningPath::getUserId,userId).eq(LearningPath::getIsCurrent,1).last("LIMIT 1"));
+            }
             StageTask activeTask = stageTaskMapper.selectOne(
                     new LambdaQueryWrapper<StageTask>()
                             .eq(StageTask::getUserId, userId)
                             .eq(StageTask::getStatus, "active")
-                            .isNotNull(StageTask::getPathId)
                             .and(wrapper -> wrapper
                                     .isNull(StageTask::getPathEndDate)
                                     .or()
@@ -2641,7 +2659,7 @@ public class LearningPathServiceImpl implements LearningPathService {
                             .orderByDesc(StageTask::getUpdateTime)
                             .last("LIMIT 1")
             );
-            if (activeTask == null) {
+            if (activeTask == null || activeTask.getPathId()==null) {
                 return null;
             }
             return learningPathMapper.selectOne(

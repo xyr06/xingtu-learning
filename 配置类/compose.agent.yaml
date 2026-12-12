@@ -1,0 +1,66 @@
+name: software-cup-agent
+
+services:
+  db:
+    image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-xingtu_local}
+      MYSQL_USER: ${DB_USER:-xingtu}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD}
+    volumes:
+      - agent-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1" >/dev/null']
+      start_period: 10s
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  backend:
+    build:
+      context: ..
+      dockerfile: 配置类/deploy/backend.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SERVER_ADDRESS: 0.0.0.0
+      BACKEND_PORT: 8080
+      DB_HOST: db
+      DB_PORT: 3306
+      UPLOAD_DIR: /app/uploads-local
+    volumes:
+      - type: bind
+        source: ${XINGTU_CONFIG_FILE:-./.env.agent.local}
+        target: /app/配置类/.env.agent.local
+        read_only: true
+        bind:
+          create_host_path: false
+      - agent-uploads:/app/uploads-local
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/ready"]
+      start_period: 25s
+      interval: 5s
+      timeout: 4s
+      retries: 30
+
+  h5:
+    build:
+      context: ..
+      dockerfile: 配置类/deploy/h5.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${H5_PORT:-19292}:80'
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ && wget -q -O /dev/null http://127.0.0.1/api/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  agent-db:
+  agent-uploads:

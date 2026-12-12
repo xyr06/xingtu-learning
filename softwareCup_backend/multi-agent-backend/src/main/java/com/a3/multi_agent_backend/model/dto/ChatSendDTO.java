@@ -10,6 +10,9 @@ import java.time.LocalDate;
  */
 @Data
 public class ChatSendDTO {
+    /** Typed answers from date/time controls; never parsed from the display label. */
+    @jakarta.validation.Valid
+    private com.a3.multi_agent_backend.agent.run.AgentRun.Planning planningInput;
 
     /**
      * 当前会话 ID。

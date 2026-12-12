@@ -1,4 +1,4 @@
-# Build context for deploy/h5.Dockerfile.
+# Build context for the H5 Dockerfile in the configuration directory.
 # Start from an empty context and add back the uni-app frontend and the nginx config.
 # Parent directories are explicitly re-included so the builder always descends into them.
 **
@@ -32,8 +32,9 @@
 !softwareCup_front/softwareCup_front/uni_modules/**
 !softwareCup_front/softwareCup_front/utils
 !softwareCup_front/softwareCup_front/utils/**
-!deploy
-!deploy/nginx-agent.conf
+!配置类
+!配置类/deploy
+!配置类/deploy/nginx-agent.conf
 
 # Never ship local credentials or signing material.
 **/.env

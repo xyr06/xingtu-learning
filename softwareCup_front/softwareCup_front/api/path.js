@@ -35,12 +35,13 @@ export const getCurrentLearningPathApi = (params = {}) => {
 	});
 };
 
-export const getTodayLearningPlanApi = () => {
+export const getTodayLearningPlanApi = (params = {}) => {
 	return request({
 		url: '/path/today',
 		method: 'GET',
+		data: params,
 		timeout: 6000,
-		cacheTtl: 10000
+		cache: false
 	});
 };
 

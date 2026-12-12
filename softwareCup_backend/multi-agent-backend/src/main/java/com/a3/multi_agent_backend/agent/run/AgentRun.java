@@ -83,7 +83,30 @@ public final class AgentRun {
                            @Size(max = 8) List<@NotBlank @Size(max = 70) String> preferences,
                            @JsonInclude(JsonInclude.Include.NON_NULL) @Valid ReviewMove reviewMove,
                            @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = 240) String learningHistory,
-                           @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = 140) String availableSlots) {
+                           @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = 140) String availableSlots,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = 80) String courseName,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) Discovery discovery) {
+        public Planning(String goal, String foundation, LocalDate deadline, Integer dailyMinutes,
+                        LocalDate startDate, Integer weekendMinutes, List<String> weakPoints, List<String> preferences,
+                        ReviewMove reviewMove, String learningHistory, String availableSlots, String courseName) {
+            this(goal, foundation, deadline, dailyMinutes, startDate, weekendMinutes, weakPoints, preferences,
+                    reviewMove, learningHistory, availableSlots, courseName, null);
+        }
+        public Planning withDiscovery(Discovery value) {
+            return new Planning(goal, foundation, deadline, dailyMinutes, startDate, weekendMinutes, weakPoints,
+                    preferences, reviewMove, learningHistory, availableSlots, courseName, value);
+        }
+        public Planning(String goal, String foundation, LocalDate deadline, Integer dailyMinutes,
+                        LocalDate startDate, Integer weekendMinutes, List<String> weakPoints, List<String> preferences,
+                        ReviewMove reviewMove, String learningHistory, String availableSlots) {
+            this(goal, foundation, deadline, dailyMinutes, startDate, weekendMinutes, weakPoints, preferences,
+                    reviewMove, learningHistory, availableSlots, null);
+        }
+
+        public Planning withCourseName(String name) {
+            return new Planning(goal, foundation, deadline, dailyMinutes, startDate, weekendMinutes, weakPoints,
+                    preferences, reviewMove, learningHistory, availableSlots, name, discovery);
+        }
         public Planning(String goal, String foundation, LocalDate deadline, Integer dailyMinutes,
                         LocalDate startDate, Integer weekendMinutes, List<String> weakPoints, List<String> preferences, ReviewMove reviewMove) {
             this(goal, foundation, deadline, dailyMinutes, startDate, weekendMinutes, weakPoints, preferences, reviewMove, null, null);
@@ -101,11 +124,35 @@ public final class AgentRun {
                     keep(deadline, input.deadline), keep(dailyMinutes, input.dailyMinutes),
                     keep(startDate, input.startDate), keep(weekendMinutes, input.weekendMinutes),
                     keep(weakPoints, input.weakPoints), keep(preferences, input.preferences),
-                    keep(reviewMove, input.reviewMove), keep(learningHistory, input.learningHistory), keep(availableSlots, input.availableSlots));
+                    keep(reviewMove, input.reviewMove), keep(learningHistory, input.learningHistory), keep(availableSlots, input.availableSlots),
+                    keep(courseName, input.courseName), keep(discovery, input.discovery));
         }
 
         private static <T> T keep(T old, T updated) {
             return updated == null ? old : updated;
+        }
+    }
+
+    public record DiscoveryQuestion(String field, String question) { }
+    public record Discovery(List<DiscoveryQuestion> questions, Map<String, String> answers, boolean reviewed) {
+        public Discovery(List<DiscoveryQuestion> questions, Map<String,String> answers) { this(questions,answers,true); }
+        public Discovery {
+            questions = questions == null ? List.of() : List.copyOf(questions);
+            answers = answers == null ? Map.of() : Map.copyOf(answers);
+            if(questions.size()>3 || answers.size()>3 || questions.stream().anyMatch(q -> q==null || q.question()==null
+                    || q.question().length()>100 || !List.of("examScope","weakPoints","materials").contains(q.field()))
+                    || answers.values().stream().anyMatch(value -> value.length()>500))
+                throw new IllegalArgumentException("Invalid profile discovery");
+        }
+        public DiscoveryQuestion next() {
+            return questions.stream().filter(q -> !answers.containsKey(q.field())).findFirst().orElse(null);
+        }
+        public Discovery answer(String value) {
+            var next = next();
+            if (next == null) return this;
+            var updated = new java.util.LinkedHashMap<>(answers);
+            updated.put(next.field(), value);
+            return new Discovery(questions, Map.copyOf(updated), reviewed);
         }
     }
 

@@ -50,11 +50,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @SpringBootTest(properties = {
         "app.env-imports=optional:file:./.env.chat-delete-unused[.properties]",
-        "agent.engine=native", "agent.runtime.worker-enabled=false",
-        "model.deepseek.api-key=local-test-no-network",
-        "model.deepseek.base-url=http://127.0.0.1:1"
+        "agent.engine=native", "agent.runtime.worker-enabled=false"
 })
 class ChatSessionDeletionIntegrationTest {
+    // Isolate orchestration from server configuration admission; model execution remains real or locally stubbed.
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    private com.a3.multi_agent_backend.agent.credential.AgentModelConfigService modelAdmission;
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtUtil jwt;
@@ -75,6 +76,8 @@ class ChatSessionDeletionIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.doNothing().when(modelAdmission).requireEnabled(org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doNothing().when(modelAdmission).requireEnabled();
         owner = "chat-" + id().substring(0, 16);
         session = id();
         token = jwt.genToken(Map.of("id", owner));

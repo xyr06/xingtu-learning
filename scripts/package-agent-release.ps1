@@ -14,12 +14,12 @@ $destination = if ([System.IO.Path]::IsPathRooted($Output)) { $Output } else { J
 if (Test-Path -LiteralPath $destination) { throw 'Choose a new output path to preserve the existing candidate.' }
 # Built from char codes so this script stays ASCII-only and parses in Windows PowerShell 5.1.
 $agentDevDir = 'agent' + [char]0x5F00 + [char]0x53D1
+$configDir = -join @([char]0x914D, [char]0x7F6E, [char]0x7C7B)
 $include = @(
-    '.env.example', '.github/workflows/agent-ci.yml', '.gitignore', 'README.md', 'LICENSE',
-    'THIRD-PARTY-NOTICES.md',
+    $configDir, '.github/workflows/agent-ci.yml', '.gitignore', 'README.md', 'AGENTS.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
     # D10：README 的推荐启动入口必须在包里（D9 的 ZIP 漏了它，检查器却仍报完整性通过）。
     'start-local.ps1',
-    'compose.yaml', 'compose.agent.yaml', 'deploy', 'docs', 'evals', 'scripts', $agentDevDir,
+    'docs', 'evals', 'scripts', $agentDevDir,
     'softwareCup_backend/multi-agent-backend/.env.example', 'softwareCup_backend/multi-agent-backend/pom.xml',
     'softwareCup_backend/multi-agent-backend/mvnw', 'softwareCup_backend/multi-agent-backend/mvnw.cmd',
     'softwareCup_backend/multi-agent-backend/.mvn',
@@ -35,7 +35,7 @@ $include = @(
     'softwareCup_front/softwareCup_front/store', 'softwareCup_front/softwareCup_front/uni_modules',
     'softwareCup_front/softwareCup_front/utils'
 )
-$omittedPaths = @('.git', '.agents', '.codex', '.codex_tmp', '.hbuilderx', 'node_modules', 'dist', 'target', 'unpackage', 'uploads', 'uploads-demo')
+$omittedPaths = @('.git', '.agents', '.codex', '.codex_tmp', '.hbuilderx', 'node_modules', 'dist', 'target', 'unpackage', 'uploads', 'uploads-demo', 'private-backup')
 $omittedExtensions = @('.key', '.pem', '.p12', '.pfx', '.jks', '.keystore', '.log', '.bak', '.apk', '.ipk', '.zip')
 
 function Get-PackageFiles($Item) {
@@ -68,8 +68,8 @@ $metadata = [ordered]@{
         'scripts/bootstrap-local-config.ps1',
         'scripts/serve-local-h5.cjs',
         'README.md',
-        '.env.example',
-        'compose.agent.yaml'
+        "$configDir/.env.example",
+        "$configDir/compose.agent.yaml"
     )
     files = $byPath
 }

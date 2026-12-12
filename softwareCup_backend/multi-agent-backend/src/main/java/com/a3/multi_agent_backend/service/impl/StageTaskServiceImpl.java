@@ -133,6 +133,22 @@ public class StageTaskServiceImpl implements StageTaskService {
     }
 
     @Override
+    @Transactional
+    public void selectTask(String taskId) {
+        String owner=currentUserId();
+        userMapper.selectOne(new LambdaQueryWrapper<User>().eq(User::getId,owner).last("FOR UPDATE"));
+        archiveExpiredTasks(owner);
+        StageTask task=findOwnedTask(taskId);
+        if(!"active".equals(task.getStatus())) throw new BusinessException(400,"请选择进行中的学习任务");
+        LearningProfile profile=learningProfileMapper.selectById(task.getProfileId());
+        if(profile==null || !owner.equals(profile.getUserId())) throw new BusinessException(404,"阶段任务画像不存在");
+        learningProfileMapper.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<LearningProfile>()
+                .eq(LearningProfile::getUserId,owner).set(LearningProfile::getIsCurrent,0));
+        profile.setIsCurrent(1);
+        learningProfileMapper.updateById(profile);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteTask(String taskId) {
         StageTask task = findOwnedTask(taskId);
@@ -211,6 +227,7 @@ public class StageTaskServiceImpl implements StageTaskService {
         data.put("pathEndDate", task.getPathEndDate());
         data.put("plannedDays", task.getPlannedDays());
         data.put("status", task.getStatus());
+        data.put("selected", "active".equals(task.getStatus()) && profile!=null && Integer.valueOf(1).equals(profile.getIsCurrent()));
         data.put("foundationLevel", profile == null ? "" : profile.getFoundationLevel());
         data.put("learningGoal", profile == null ? "" : profile.getLearningGoal());
         data.put("availableTime", profile == null ? "" : profile.getAvailableTime());

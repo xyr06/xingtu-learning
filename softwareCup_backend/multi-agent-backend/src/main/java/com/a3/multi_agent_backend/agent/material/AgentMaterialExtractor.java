@@ -26,12 +26,13 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * 确定性文本抽取：不使用模型，不需要业务 Key，同一份文件每次得到同一批片段。
+ * 文本优先本地抽取；扫描页与图片交给独立资料解析智能体，保留原始页码。
  * 抽取失败以 {@link MaterialException} 抛出稳定失败类别，服务层据此落库并可重试。
  */
 @Service
 public class AgentMaterialExtractor {
-    public static final Set<String> SUPPORTED_EXTENSIONS = Set.of("pdf", "docx", "txt", "md", "markdown");
+    public static final Set<String> SUPPORTED_EXTENSIONS = Set.of("pdf", "docx", "txt", "md", "markdown", "png", "jpg", "jpeg", "webp");
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private MaterialParsingAgent parsingAgent;
     private static final int MAX_DOCX_XML = 4_000_000;
     private static final int MIN_PIECE = 80;
     private static final Pattern HEADING = Pattern.compile(
@@ -76,6 +77,7 @@ public class AgentMaterialExtractor {
         List<Unit> units = switch (ext) {
             case "pdf" -> pdfUnits(file);
             case "docx" -> docxUnits(file);
+            case "png", "jpg", "jpeg", "webp" -> imageUnits(file, ext);
             default -> plainUnits(file, "md".equals(ext) || "markdown".equals(ext));
         };
         return segment(units);
@@ -96,6 +98,14 @@ public class AgentMaterialExtractor {
                 stripper.setStartPage(page);
                 stripper.setEndPage(page);
                 String text = clean(stripper.getText(pdf));
+                if (text.isBlank() && parsingAgent!=null && parsingAgent.supportsVision()) {
+                    var box=pdf.getPage(page-1).getCropBox();
+                    float scale=Math.min(2f,1600f/Math.max(box.getWidth(),box.getHeight()));
+                    var image=new org.apache.pdfbox.rendering.PDFRenderer(pdf).renderImage(page-1,scale);
+                    var bytes=new java.io.ByteArrayOutputStream();
+                    javax.imageio.ImageIO.write(image,"png",bytes);
+                    text=clean(parsingAgent.readImage(bytes.toByteArray(),"image/png"));
+                }
                 if (!text.isBlank()) {
                     units.add(new Unit(page, null, text));
                 }
@@ -138,7 +148,20 @@ public class AgentMaterialExtractor {
         // 先按分页符切分再清理控制字符，否则换页标记会被当作普通控制字符删除。
         String raw = unescape(withBreaks.replaceAll("<[^>]+>", ""));
         if (clean(raw).isBlank()) {
-            throw new MaterialException(MaterialFailure.NO_TEXT_FOUND);
+            if (parsingAgent==null || !parsingAgent.supportsVision()) throw new MaterialException(MaterialFailure.OCR_REQUIRED);
+            try (ZipFile zip=new ZipFile(file.toFile())) {
+                var units=new ArrayList<Unit>();
+                var images=zip.stream().filter(e -> e.getName().startsWith("word/media/") && e.getName().matches("(?i).*\\.(png|jpe?g)$")).toList();
+                if (images.size()>maxPages) throw new MaterialException(MaterialFailure.PAGE_LIMIT);
+                for (var entry:images) try(var stream=zip.getInputStream(entry)) {
+                    byte[] bytes=stream.readNBytes(8_000_001);
+                    if (bytes.length>8_000_000) throw new MaterialException(MaterialFailure.FILE_TOO_LARGE);
+                    String text=parsingAgent.readImage(bytes,entry.getName().endsWith("png") ? "image/png":"image/jpeg");
+                    if (!text.isBlank()) units.add(new Unit(units.size()+1,null,text));
+                }
+                if (units.isEmpty()) throw new MaterialException(MaterialFailure.NO_TEXT_FOUND);
+                return units;
+            } catch (IOException error) { throw new MaterialException(MaterialFailure.CORRUPT_FILE,error); }
         }
         List<Unit> units = new ArrayList<>();
         int page = 1;
@@ -205,6 +228,17 @@ public class AgentMaterialExtractor {
             throw new MaterialException(MaterialFailure.NO_TEXT_FOUND);
         }
         return units;
+    }
+
+    private List<Unit> imageUnits(Path file,String extension) {
+        if (parsingAgent==null || !parsingAgent.supportsVision()) throw new MaterialException(MaterialFailure.OCR_REQUIRED);
+        try {
+            byte[] bytes=Files.readAllBytes(file);
+            if (bytes.length>8_000_000) throw new MaterialException(MaterialFailure.FILE_TOO_LARGE);
+            String text=parsingAgent.readImage(bytes,"image/"+(extension.equals("jpg") ? "jpeg":extension));
+            if (text.isBlank()) throw new MaterialException(MaterialFailure.NO_TEXT_FOUND);
+            return List.of(new Unit(1,null,text));
+        } catch(IOException e) { throw new MaterialException(MaterialFailure.CORRUPT_FILE,e); }
     }
 
     private static void flush(List<Unit> units, Integer page, String heading, StringBuilder paragraph) {

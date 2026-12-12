@@ -97,7 +97,7 @@ async function confirm(run) {
 
 const first = await create({ mode: 'auto', message: '请建立学习档案' });
 assert.equal(first.status, 'WAITING_INPUT');
-assert.deepEqual(first.nextAction.fields, ['courseId', 'goal']);
+assert.deepEqual(first.nextAction.fields, ['courseId']);
 const second = await reply(first, { courseId, planning: { goal: '均衡复习教材', foundation: '了解分层' } });
 const profileRequest = await reply(second, { planning: { deadline: shanghaiDate(4), dailyMinutes: 60 } });
 const { taskId } = await confirm(await poll(profileRequest.runId));

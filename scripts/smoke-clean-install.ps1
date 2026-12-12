@@ -1,19 +1,30 @@
-param([ValidateRange(1024, 65535)] [int] $Port = 18090)
+﻿param([ValidateRange(1024, 65535)] [int] $Port = 18090)
 
 $ErrorActionPreference = 'Stop'
 if (!(Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker Engine and the Compose plugin are required.' }
 $project = 'agent-smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 $root = Split-Path $PSScriptRoot -Parent
-$options = @('compose', '--project-name', $project, '--env-file', (Join-Path $root '.env.example'),
-    '-f', (Join-Path $root 'compose.agent.yaml'))
+$configDir = -join @([char]0x914D, [char]0x7F6E, [char]0x7C7B)
+$options = @('compose', '--project-name', $project, '--env-file', (Join-Path $root "$configDir/.env.example"),
+    '-f', (Join-Path $root "$configDir/compose.agent.yaml"))
 $settings = @{
-    AGENT_DB_PASSWORD = [guid]::NewGuid().ToString('N')
-    AGENT_DB_ROOT_PASSWORD = [guid]::NewGuid().ToString('N')
-    AGENT_JWT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-    AGENT_H5_PORT = $Port.ToString()
+    DB_NAME = 'xingtu_smoke'
+    DB_USER = 'xingtu_smoke'
+    DB_PASSWORD = [guid]::NewGuid().ToString('N')
+    DB_ROOT_PASSWORD = [guid]::NewGuid().ToString('N')
+    JWT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+    AGENT_CREDENTIAL_MASTER_KEY = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([guid]::NewGuid().ToString('N')))
+    H5_PORT = $Port.ToString()
+    XINGTU_CONFIG_FILE = Join-Path ([IO.Path]::GetTempPath()) ($project + '.env')
     AGENT_ENGINE = 'native'
     DEEPSEEK_API_KEY = ''
 }
+$fixtureLines = Get-Content -LiteralPath (Join-Path $root "$configDir/.env.example")
+$fixtureLines = $fixtureLines | ForEach-Object {
+    $name = ($_ -split '=', 2)[0]
+    if ($settings.ContainsKey($name)) { "$name=$($settings[$name])" } else { $_ }
+}
+[IO.File]::WriteAllLines($settings.XINGTU_CONFIG_FILE, $fixtureLines, [Text.UTF8Encoding]::new($false))
 foreach ($credential in Get-ChildItem Env:XFYUN_*) { $settings[$credential.Name] = '' }
 $prior = @{}
 foreach ($name in $settings.Keys) {
@@ -36,5 +47,6 @@ try {
         if ($LASTEXITCODE -ne 0) { Write-Warning "Cleanup failed for disposable project $project." }
     } finally {
         foreach ($name in $prior.Keys) { [Environment]::SetEnvironmentVariable($name, $prior[$name], 'Process') }
+        if (Test-Path -LiteralPath $settings.XINGTU_CONFIG_FILE) { Remove-Item -LiteralPath $settings.XINGTU_CONFIG_FILE -Force }
     }
 }

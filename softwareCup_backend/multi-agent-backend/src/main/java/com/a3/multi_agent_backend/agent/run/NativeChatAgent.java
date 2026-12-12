@@ -87,6 +87,10 @@ public class NativeChatAgent {
     private final ObjectMapper json;
     private final ChatArtifactMapper artifacts;
     private final QaCitationAccess citationAccess;
+    @org.springframework.beans.factory.annotation.Autowired
+    private StarConversationAgent conversation;
+    @org.springframework.beans.factory.annotation.Value("${agent.conversation.model-enabled:true}")
+    private boolean modelConversation = true;
 
     public NativeChatAgent(AgentRunStore store, PublicCourseCatalog courses, StageTaskService tasks,
                            NativeStudyPlanner planner, ObjectMapper json, ChatArtifactMapper artifacts,
@@ -136,6 +140,7 @@ public class NativeChatAgent {
             var previous = store.chatState(owner, session, binding.runId());
             var changes = planningWithPreferences(request, previous.mode(), text, List.of(), previous.taskId(),
                     previous.planning().preferences());
+            if(modelConversation) changes=changes.merge(conversation.initialProfile(text));
             if (invalidProfileDate(changes, text)) return new Turn(message("请填写有效的学习截止日期，原草稿已保留。"), null, null);
             var run = store.reviseChatProfile(owner, session, binding.runId(), binding.confirm(), changes, messageId);
             return present(owner, session, await(owner, run.runId(), cancelled, progress, activeRun));
@@ -143,6 +148,11 @@ public class NativeChatAgent {
         String event = request.getEventId();
         String active = store.chatActiveRun(owner, session);
         Mode mode = incomingMode(request.getMode(), text);
+        if (modelConversation && event == null && active == null
+                && (request.getMode() == null || request.getMode().isBlank() || request.getMode().equals("auto"))) {
+            mode = conversation.intent(text);
+            if (mode == Mode.LEARNING_QA && courseId(request,text,mode)==null) mode=Mode.CHAT;
+        }
         if (!Boolean.TRUE.equals(request.getStartOperation())) {
             String arithmetic = ChatArithmetic.answer(text);
             if (arithmetic != null) {
@@ -160,7 +170,8 @@ public class NativeChatAgent {
                 if (state.mode() != Mode.LEARNING_QA && (current.status() == AgentRun.Status.WAITING_INPUT
                         || current.status() == AgentRun.Status.WAITING_CONFIRMATION)) {
                     Long course = courseId(request, text, Mode.LEARNING_QA);
-                    if (course == null && isFollowUp(text) && state.courseId() != null) course = courses.require(state.courseId()).id();
+                    if (course == null && state.courseId() != null) course = courses.require(state.courseId()).id();
+                    if (course == null) return keepPendingQuestion(owner, session, "请在问题里补充课程名称。已保留当前待办。");
                     var aside = store.createChat(owner, new AgentRun.Create("chat:aside:" + messageId, session, text,
                             course, Mode.LEARNING_QA, null, null), false, null);
                     return present(owner, session, await(owner, aside.runId(), cancelled, progress, activeRun));
@@ -200,19 +211,74 @@ public class NativeChatAgent {
             var current = store.get(owner, id);
             var previous = store.chatState(owner, session, id);
             if (previous.paused()) return present(owner, session, current);
-            if (isProfile(previous.mode()) && isQaAside(text)) return profileQaAside(current, previous);
+            if (isProfile(previous.mode()) && isQaAside(text) && !current.nextAction().fields().contains("profileDetail")) return profileQaAside(current, previous);
             Mode selected = previous.mode() == Mode.AUTO ? route(text) : previous.mode();
             var fields = current.nextAction().fields();
+            // Old checkpoints may ask for course and goal together. Resolve the course first.
+            if (selected == Mode.PROFILE && previous.courseId() == null && previous.planning().courseName() == null) {
+                fields = List.of("courseId");
+            }
+            if (selected == Mode.PROFILE && !fields.contains("courseId")) {
+                String knownCourse = previous.courseId() == null ? previous.planning().courseName()
+                        : courses.require(previous.courseId()).courseName();
+                if (knownCourse != null && knownCourse.equals(text.strip())) {
+                    return waiting(current, previous, "课程「" + knownCourse + "」已经记录。\n" + question(fields, selected));
+                }
+            }
             String newTask = fields.contains("targetTaskId") || fields.contains("mode")
                     ? taskId(request, text, selected) : null;
-            var changes = planningWithPreferences(request, selected, text, fields,
-                    newTask == null ? previous.taskId() : newTask, previous.planning().preferences());
+            // Typed controls bypass every natural-language date/time extractor, including display labels.
+            var changes = selected==Mode.PROFILE && request.getPlanningInput()!=null
+                    ? new AgentRun.Planning(null,null,null,null,null,null,null,null)
+                    : planningWithPreferences(request, selected, text, fields,
+                        newTask == null ? previous.taskId() : newTask, previous.planning().preferences());
+            if (selected == Mode.PROFILE && fields.contains("profileDetail")) {
+                changes=modelConversation ? conversation.answerDetail(text,previous.planning())
+                        : previous.planning().withDiscovery(previous.planning().discovery().answer(text));
+                if(changes==null)return waiting(current,previous,"这条信息还不够明确，可以再说明一下，或跳过这题。\n"
+                        + previous.planning().discovery().next().question());
+            } else if (selected == Mode.PROFILE && request.getPlanningInput() != null) {
+                var typed=request.getPlanningInput();
+                changes=new AgentRun.Planning(null,null, fields.contains("deadline") ? typed.deadline():null,
+                        fields.contains("dailyMinutes") ? typed.dailyMinutes():null,
+                        fields.contains("deadline") ? typed.startDate():null,
+                        fields.contains("weekendMinutes") ? typed.weekendMinutes():null,null,null);
+                LocalDate periodStart=changes.startDate()==null ? DailyPlanProtection.today() : changes.startDate();
+                if (changes.deadline()!=null && (periodStart.isBefore(DailyPlanProtection.today())
+                        || changes.deadline().isBefore(periodStart)
+                        || java.time.temporal.ChronoUnit.DAYS.between(periodStart,changes.deadline())>89))
+                    throw new BusinessException(400,"请选择从今天起、最长90天的有效学习周期");
+            } else if (modelConversation && selected == Mode.PROFILE && fields.size()==1
+                    && List.of("goal","foundation","weakPoints","preferences","availableSlots","learningHistory").contains(fields.get(0))) {
+                changes=conversation.collect(text,fields.get(0),previous.planning());
+                if (changes==null) return waiting(current,previous,"我还没理解这项信息，能再说明一下吗？\n"+question(fields,selected));
+            } else if (!modelConversation && selected==Mode.PROFILE && fields.size()==1) {
+                String field=fields.get(0);
+                var list=text.matches(".*(?:不确定|不知道|没有|跳过).*") ? List.<String>of() : List.of(text);
+                if (List.of("weakPoints","preferences","availableSlots","learningHistory").contains(field))
+                    changes=new AgentRun.Planning(null,null,null,null,null,null,
+                            field.equals("weakPoints")?list:null,field.equals("preferences")?list:null,null,
+                            field.equals("learningHistory")?text:null,field.equals("availableSlots")?text:null);
+            }
+            Long selectedCourse = fields.contains("courseId") || fields.contains("mode") ? courseId(request, text, selected) : null;
+            if (selected == Mode.PROFILE && fields.contains("courseId") && selectedCourse == null) {
+                String name = customCourseName(text);
+                if (name == null) return waiting(current, previous, "请先只回复课程名称，例如「计量经济学」。目标、基础和时间可以接着填写。");
+                changes = changes.withCourseName(name);
+            }
+            if (selected == Mode.PROFILE && fields.contains("courseId") && selectedCourse != null) {
+                changes = changes.withCourseName(courses.require(selectedCourse).courseName());
+            }
             var merged = previous.planning().merge(changes);
+            if(selected==Mode.PROFILE && modelConversation) {
+                merged=reviewProfile(merged);
+                changes=merged;
+            }
             var feedback = feedbackInput(owner, newTask == null ? previous.taskId() : newTask, selected,
                     merged, keepScheduledWeekends(text)
                             || "weekendMinutes".equals(previous.chatField()) && changes != null && changes.weekendMinutes() == null);
             var input = new AgentRun.Input(current.nextAction().questionId(), current.version(),
-                    fields.contains("courseId") || fields.contains("mode") ? courseId(request, text, selected) : null,
+                    selectedCourse,
                     selected == Mode.FEEDBACK_ADJUSTMENT ? feedback.planning() : changes,
                     selected == previous.mode() ? null : selected, newTask);
             try {
@@ -230,7 +296,8 @@ public class NativeChatAgent {
 
         // Small talk should not discard the learner's pending planning work.
         if (mode == Mode.CHAT) {
-            return new Turn(message(AgentGuidance.reply(text).get("answer").toString()), null, null);
+            return new Turn(message(modelConversation ? conversation.chat(owner,session,text,active==null ? "无": "保留当前待办")
+                    : AgentGuidance.reply(text).get("answer").toString()), null, null);
         }
         if (active != null) {
             var existing = store.get(owner, active);
@@ -265,10 +332,13 @@ public class NativeChatAgent {
                     : "这次对话还有正在处理的任务。可以回复「继续」查看结果，或开启新对话。"), null, null);
         }
         if (mode == Mode.AUTO) {
-            return new Turn(message(question(List.of("mode"), Mode.AUTO)), null, null);
+            return new Turn(message(modelConversation ? conversation.chat(owner,session,text,"无") : question(List.of("mode"), Mode.AUTO)), null, null);
         }
         String task = taskId(request, text, mode);
         var supplied = planningWithPreferences(request, mode, text, List.of(), task, null);
+        if(modelConversation && mode==Mode.PROFILE && !Boolean.TRUE.equals(request.getStartOperation())) {
+            supplied=supplied.merge(conversation.initialProfile(text));
+        }
         var feedback = feedbackInput(owner, task, mode, supplied, keepScheduledWeekends(text));
         String field = feedback.field();
         if (field == null && mode == Mode.FEEDBACK_ADJUSTMENT && Boolean.TRUE.equals(request.getStartOperation())
@@ -277,8 +347,14 @@ public class NativeChatAgent {
             field = "feedbackChange";
         }
         if (field == null) field = missingProfileWeekend(mode, supplied, text);
+        Long initialCourse=courseId(request,text,mode);
+        if(initialCourse==null && mode==Mode.PROFILE && supplied.courseName()!=null)
+            initialCourse=courseId(request,supplied.courseName(),mode);
+        var initialPlanning=feedback.planning();
+        if (mode==Mode.PROFILE && initialCourse!=null) initialPlanning=initialPlanning.withCourseName(courses.require(initialCourse).courseName());
+        if(mode==Mode.PROFILE && modelConversation) initialPlanning=reviewProfile(initialPlanning);
         var run = store.createChat(owner, new AgentRun.Create("chat:" + messageId, session, text,
-                courseId(request, text, mode), mode, task, feedback.planning()), false, field);
+                initialCourse, mode, task, initialPlanning), false, field);
         return present(owner, session, resumable(run) ? await(owner, run.runId(), cancelled, progress, activeRun) : run);
     }
 
@@ -332,7 +408,21 @@ public class NativeChatAgent {
         var view = store.get(owner, active);
         var state = store.chatState(owner, session, active);
         if (view.nextAction() != null) {
-            return Map.of("eventId", QUESTION + view.nextAction().questionId(), "mode", chatMode(state.mode()));
+            var context=new LinkedHashMap<String,String>();
+            context.put("eventId",QUESTION+view.nextAction().questionId());
+            context.put("mode",chatMode(state.mode()));
+            context.put("field",view.nextAction().fields().isEmpty()?"":view.nextAction().fields().get(0));
+            if(state.mode()==Mode.PROFILE) {
+                String course=state.courseId()==null ? state.planning().courseName():courses.require(state.courseId()).courseName();
+                var related=tasks.listTasks("profile_update").stream().filter(task->course!=null && course.equals(task.get("courseName"))).toList();
+                if(!related.isEmpty()) context.put("relatedTasks",json.valueToTree(related).toString());
+            }
+            return context;
+        }
+        if(state.mode()==Mode.PROFILE && view.status()==AgentRun.Status.WAITING_CONFIRMATION) {
+            String course=state.courseId()==null ? state.planning().courseName():courses.require(state.courseId()).courseName();
+            var related=tasks.listTasks("profile_update").stream().filter(task->course!=null && course.equals(task.get("courseName"))).toList();
+            if(!related.isEmpty()) return Map.of("relatedTasks",json.valueToTree(related).toString());
         }
         return resumable(view) ? Map.of("eventId", WAITING + active, "mode", chatMode(state.mode())) : Map.of();
     }
@@ -456,12 +546,22 @@ public class NativeChatAgent {
         }
     }
 
+    private AgentRun.Planning reviewProfile(AgentRun.Planning planning) {
+        if((planning.discovery()==null || !planning.discovery().reviewed()) && planning.goal()!=null && !planning.goal().isBlank()
+                && planning.foundation()!=null && !planning.foundation().isBlank()
+                && planning.deadline()!=null && planning.dailyMinutes()!=null && planning.courseName()!=null)
+            return planning.withDiscovery(conversation.reviewProfile(planning));
+        return planning;
+    }
+
     private Turn present(String owner, String session, AgentRun.View run) {
         var state = store.chatState(owner, session, run.runId());
         String mode = chatMode(state.mode());
         if (run.nextAction() != null) {
             return waiting(run, state, state.paused() ? "已暂停当前任务，已提供的信息会保留。回复「继续」可以接着办理。"
-                    : question(run.nextAction().fields(), state.mode()));
+                    : modelConversation && state.mode()==Mode.PROFILE && run.nextAction().fields().size()==1
+                        ? conversation.question(run.nextAction().fields().get(0),state.planning(),question(run.nextAction().fields(),state.mode()))
+                        : question(run.nextAction().fields(), state.mode()));
         }
         if (run.status() == AgentRun.Status.WAITING_CONFIRMATION) {
             var draft = json.convertValue(run.result().path("draft"), AgentRun.Draft.class);
@@ -558,12 +658,17 @@ public class NativeChatAgent {
     private String question(List<String> fields, Mode mode) {
         return String.join("\n", fields.stream().map(field -> switch (field) {
             case "mode" -> "你想做课程答疑、创建画像、生成学习路径、生成每日计划，还是调整计划？";
-            case "courseId" -> "请回复课程名称，例如：" + String.join("、", courses.list().stream().map(PublicCourseCatalog.Course::courseName).distinct().limit(8).toList());
+            case "courseId" -> (mode == Mode.PROFILE ? "你想学习哪门课程？可以填写自定义课程，例如计量经济学。系统已有：" : "请回复课程名称，例如：")
+                    + String.join("、", courses.list().stream().map(PublicCourseCatalog.Course::courseName).distinct().limit(8).toList());
             case "targetTaskId" -> "请回复要使用的阶段任务名称，或从「+」选择。" + taskNames(mode);
             case "goal" -> "你的学习目标是什么？";
             case "foundation" -> "你现在的基础怎么样？例如零基础或基础一般。";
-            case "deadline" -> "希望什么时候学完？请回复日期，例如 2026-12-25，或回复「2 周后」。";
-            case "dailyMinutes" -> "每天能学多少分钟？可以说「每天 45 分钟」。";
+            case "weakPoints" -> "这门课哪些内容让你觉得困难？暂时不清楚也可以告诉我。";
+            case "preferences" -> "你更喜欢教材、视频、例题还是练习？也可以暂不设偏好。";
+            case "availableSlots" -> "通常什么时段可以学习？例如晚上或周末；还不确定也可以。";
+            case "learningHistory" -> "之前学过这门课吗？用过哪些教材或课程？没有也可以。";
+            case "deadline" -> "请选择学习开始和结束日期。学习路径会沿用这个周期。";
+            case "dailyMinutes" -> "请选择每天可以投入的学习时间。";
             case "feedbackChange" -> "已经选定阶段任务。后续想把每天的学习上限改成多少分钟？";
             case "weekendMinutes" -> mode == Mode.FEEDBACK_ADJUSTMENT
                     ? "还没有可沿用的周末计划。请只补充周末每天最多能学多少分钟。"
@@ -580,7 +685,7 @@ public class NativeChatAgent {
         var available = courses.list();
         var named = available.stream().filter(course -> text.contains(course.courseName())).toList();
         if (named.size() == 1) return named.get(0).id();
-        return mode == Mode.PROFILE && available.size() == 1 ? available.get(0).id() : null;
+        return null;
     }
 
     private String taskId(ChatSendDTO request, String text, Mode mode) {
@@ -712,7 +817,7 @@ public class NativeChatAgent {
         LocalDate deadline = request.getPathEndDate();
         if (deadline == null) deadline = ChatPlanningDate.deadline(text, expectsDate(fields) || asksToEditDeadline(text));
         if (deadline == null) deadline = parsed.deadline();
-        boolean bareAnswer = !ProfileMessage.mentionsResourcePreference(text)
+        boolean bareAnswer = !fields.contains("courseId") && !ProfileMessage.mentionsResourcePreference(text)
                 && !text.matches(".*(?:改一下|改为|改成|设为|不要|不知道|没想好|先不确定).*")
                 && !text.isBlank() && minutes == null && deadline == null && weekendMinutes == null
                 && learningHistory == null && availableSlots == null;
@@ -726,6 +831,15 @@ public class NativeChatAgent {
 
     private static final class ProfileConflict extends RuntimeException {
         ProfileConflict(String message) { super(message); }
+    }
+
+    static String customCourseName(String text) {
+        String name = text.strip().replaceFirst("^(?:我想学习的课程是|课程(?:名称)?(?:是|为)?[：:]?|我想学习|我想学|我要学|学习|学)\\s*", "")
+                .replaceFirst("[。！!]+$", "").strip();
+        if (name.length() < 2 || name.length() > 80 || !name.matches("[\\p{L}\\p{N} +#（）()·.\\-]+")
+                || name.matches(".*(?:不知道|不确定|没想好|随便|零基础|基础一般|每天|分钟|小时|周后|学完|截止|取消|继续|构建|画像|目标|希望).*")
+                || name.matches("[\\d\\s.\\-]+")) return null;
+        return name;
     }
 
 
