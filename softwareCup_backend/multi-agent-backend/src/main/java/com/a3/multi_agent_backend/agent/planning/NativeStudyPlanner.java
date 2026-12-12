@@ -295,8 +295,9 @@ public class NativeStudyPlanner {
             fields.put("errorPreference", profileList(rs.getString("error_preference")));
             fields.put("resourcePreference", profileList(rs.getString("resource_preference")));
             fields.put("availableTime", rs.getString("available_time"));
-            var updated = rs.getTimestamp("update_time");
-            fields.put("baseProfileUpdatedAt", updated == null ? "" : updated.toLocalDateTime().toString());
+            // Match MyBatis' LocalDateTime mapping for DATETIME; Timestamp applies the JVM's zone.
+            var updated = rs.getObject("update_time", java.time.LocalDateTime.class);
+            fields.put("baseProfileUpdatedAt", updated == null ? "" : updated.toString());
             return fields;
         }, taskId, owner).stream().findFirst().orElseThrow(NativeStudyPlanner::notFound);
         var settings = profileSettings(profile.get("profileId").toString());
