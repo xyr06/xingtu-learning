@@ -14,13 +14,13 @@ register('data:text/javascript,' + encodeURIComponent(`
 `));
 
 const { setUrl } = await import(runtime);
-const recovery = await import('../../softwareCup_front/softwareCup_front/utils/chatRecovery.js');
+const recovery = await import('../../frontend/utils/chatRecovery.js');
 const {
   CHAT_RECOVERY_KEY, RECOVERY_WAIT_WINDOW_MS,
   readAccountList, readChatRecovery, startLoginSession, waitForRecoveredReply, writeAccountList, writeChatRecovery,
   isAwaitedUserMessage, locatePendingSession, matchPendingTurn
 } = recovery;
-const { removeStorageByPrefixes, ACCOUNT_SCOPED_STORAGE_PREFIXES } = await import('../../softwareCup_front/softwareCup_front/utils/storageScope.js');
+const { removeStorageByPrefixes, ACCOUNT_SCOPED_STORAGE_PREFIXES } = await import('../../frontend/utils/storageScope.js');
 
 const storage = new Map();
 globalThis.uni = {

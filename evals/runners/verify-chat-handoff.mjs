@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import {
   clearChatHandoffs, clearLegacyChatHandoffs, getChatHandoffSession, putChatHandoff, takeChatHandoff
-} from '../../softwareCup_front/softwareCup_front/utils/chatHandoff.js';
+} from '../../frontend/utils/chatHandoff.js';
 
 const storage = new Map();
 globalThis.uni = {

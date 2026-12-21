@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string] $SourceRoot = (Split-Path $PSScriptRoot -Parent)
 )
 
@@ -91,7 +91,7 @@ if ($result.Exit -ne 0) {
 
 # 3) A missed Maven Wrapper file must be reported (this is the regression under test).
 $noWrapper = Join-Path $work 'missing-wrapper.zip'
-New-TamperedCopy $validPath $noWrapper 'softwareCup_backend/multi-agent-backend/mvnw.cmd' $null $null
+New-TamperedCopy $validPath $noWrapper 'backend/mvnw.cmd' $null $null
 $result = Invoke-Checker $noWrapper $true
 $results.Add("missing mvnw.cmd: exit $($result.Exit)")
 if ($result.Exit -ne 1) {
@@ -113,7 +113,7 @@ if ($result.Exit -ne 1) {
 
 # 5) A missing required configuration file must be reported.
 $noConfig = Join-Path $work 'missing-config.zip'
-New-TamperedCopy $validPath $noConfig 'softwareCup_backend/multi-agent-backend/src/main/resources/application-demo.yaml' $null $null
+New-TamperedCopy $validPath $noConfig 'backend/src/main/resources/application-demo.yaml' $null $null
 $result = Invoke-Checker $noConfig $true
 $results.Add("missing application-demo.yaml: exit $($result.Exit)")
 if ($result.Exit -ne 1) {

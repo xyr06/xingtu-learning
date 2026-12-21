@@ -39,9 +39,9 @@ demo_assets/
 uploads-local/
 logs/
 .d9-local.pids.json
-配置类/.env.agent.local
-配置类/.env.agent
-配置类/private-backup/
+config/.env.agent.local
+config/.env.agent
+config/private-backup/
 
 # Local agent memory and runtime ledger
 .workbuddy/

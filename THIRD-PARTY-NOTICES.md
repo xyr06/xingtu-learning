@@ -1,19 +1,19 @@
 # 第三方通知
 
-本项目源码（`softwareCup_backend`、`softwareCup_front`、`scripts`、`docs`、`evals`、`配置类/deploy` 等）
+本项目源码（`backend`、`frontend`、`scripts`、`docs`、`evals`、`config/deploy` 等）
 由星图项目团队编写，按根目录 `LICENSE`（MIT）分发。
 
 随源码分发的第三方组件与素材通知如下；组件内部的 `LICENSE` 文件一律保留原样，不要删除。
 
 ## 1. uview-plus
 
-- 位置：`softwareCup_front/softwareCup_front/uni_modules/uview-plus/`
+- 位置：`frontend/uni_modules/uview-plus/`
 - 许可证：MIT（Copyright (c) 2024 uiadmin.net）
 - 许可证文本随组件保留：`uni_modules/uview-plus/LICENSE`
 
 ## 2. Tabler Icons（`runner.svg`）
 
-- 位置：`softwareCup_front/softwareCup_front/static/time-background/runner.svg`
+- 位置：`frontend/static/time-background/runner.svg`
 - 许可证：MIT（Copyright (c) 2020-2024 Paweł Kuna）
 - 许可证文本：
 

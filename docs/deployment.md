@@ -2,7 +2,7 @@
 
 ## 不接入 OSS
 
-准备 Java 17/21、Maven 3.9+、Node.js 22.12+ 和 MySQL 8.0+。创建数据库和应用账号，复制 `配置类/.env.example` 为 `配置类/.env.agent.local`，填写数据库及模型配置，设置：
+准备 Java 17/21、Maven 3.9+、Node.js 22.12+ 和 MySQL 8.0+。创建数据库和应用账号，复制 `config/.env.example` 为 `config/.env.agent.local`，填写数据库及模型配置，设置：
 
 ```dotenv
 OSS_ENABLED=false
@@ -24,7 +24,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ./start-local.ps1
 Maven 启动后端：
 
 ```powershell
-cd softwareCup_backend/multi-agent-backend
+cd backend
 ./mvnw.cmd spring-boot:run
 ```
 
@@ -33,12 +33,12 @@ Linux/macOS 使用 `./mvnw spring-boot:run`，或使用已安装的 `mvn spring-
 另一个终端启动前端：
 
 ```shell
-cd softwareCup_front/softwareCup_front
+cd frontend
 npm ci
 npm run dev:h5
 ```
 
-所有入口默认读取 `配置类/.env.agent.local`。前端通过 `/api` 代理后端；避免多个实例占用相同端口。
+所有入口默认读取 `config/.env.agent.local`。前端通过 `/api` 代理后端；避免多个实例占用相同端口。
 
 ### Docker Compose
 
@@ -49,8 +49,8 @@ npm run dev:h5
 从项目根目录执行：
 
 ```shell
-docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml up -d --build --wait
-docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml ps
+docker compose --env-file ./config/.env.agent.local -f ./config/compose.agent.yaml up -d --build --wait
+docker compose --env-file ./config/.env.agent.local -f ./config/compose.agent.yaml ps
 ```
 
 H5 默认监听 `127.0.0.1:19292`，通过 `/api` 访问后端；数据库和上传目录使用持久卷。需要外网访问时，在前方配置域名和 HTTPS 反向代理。
@@ -58,7 +58,7 @@ H5 默认监听 `127.0.0.1:19292`，通过 `/api` 访问后端；数据库和上
 停止服务，保留数据卷：
 
 ```shell
-docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml down
+docker compose --env-file ./config/.env.agent.local -f ./config/compose.agent.yaml down
 ```
 
 ## 接入 OSS
@@ -71,7 +71,7 @@ docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.ag
 
 ### 配置
 
-在 `配置类/.env.agent.local` 中填写：
+在 `config/.env.agent.local` 中填写：
 
 ```dotenv
 OSS_ENABLED=true
@@ -90,7 +90,7 @@ OSS_ACCESS_KEY_SECRET=
 
 ### 启动与验证
 
-保存配置后重启服务；Docker 使用 `docker compose --env-file ./配置类/.env.agent.local -f ./配置类/compose.agent.yaml up -d --force-recreate`。
+保存配置后重启服务；Docker 使用 `docker compose --env-file ./config/.env.agent.local -f ./config/compose.agent.yaml up -d --force-recreate`。
 
 上传一张图片或头像，确认 Bucket 中产生对应对象，页面能够加载返回的链接，并验证删除操作。连接失败时核对 Endpoint、凭据和 Bucket 权限。
 

@@ -1,4 +1,4 @@
-param([ValidateRange(1, 65535)][int]$Port = 8080)
+﻿param([ValidateRange(1, 65535)][int]$Port = 8080)
 
 $ErrorActionPreference = 'Stop'
 
@@ -35,7 +35,7 @@ if ($listeners.Count -gt 0) {
     throw "Port $Port is occupied by $($ownerProcess.Name) (PID $ownerProcessId). Stop that process yourself, or run this script with -Port 8081 and set the backend address to http://127.0.0.1:8081 in the frontend settings."
 }
 
-$backendPath = Join-Path $PSScriptRoot '../softwareCup_backend/multi-agent-backend'
+$backendPath = Join-Path $PSScriptRoot '../backend'
 
 # 2. Java is required by the Maven Wrapper; fail with install guidance instead of a raw wrapper error.
 $javaOnPath = Get-Command java -ErrorAction SilentlyContinue

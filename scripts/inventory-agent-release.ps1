@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)] [string] $BackendJar,
     [Parameter(Mandatory)] [string] $Report,
     [string] $SourceRoot = (Split-Path $PSScriptRoot -Parent)
@@ -8,10 +8,10 @@ if (Test-Path -LiteralPath $Report) { throw 'Choose a new report path.' }
 
 $root = (Resolve-Path -LiteralPath $SourceRoot).Path
 $jarPath = (Resolve-Path -LiteralPath $BackendJar).Path
-$frontend = Join-Path $root 'softwareCup_front/softwareCup_front'
+$frontend = Join-Path $root 'frontend'
 $sourceAssets = @(
     (Join-Path $frontend 'static'),
-    (Join-Path $root 'softwareCup_backend/multi-agent-backend/src/main/resources/demo')
+    (Join-Path $root 'backend/src/main/resources/demo')
 )
 
 function Read-ArchiveText($Entry) {

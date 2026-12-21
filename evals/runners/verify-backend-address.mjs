@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   isBackendAddress, isRelativeBackendAddress, normalizeBackendAddress
-} from '../../softwareCup_front/softwareCup_front/config/backendAddress.js';
+} from '../../frontend/config/backendAddress.js';
 
 const H5 = { allowRelative: true };
 const APP = { allowRelative: false };

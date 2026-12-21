@@ -13,7 +13,7 @@ $root = Split-Path $PSScriptRoot -Parent
 $destination = if ([System.IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $root $Output }
 if (Test-Path -LiteralPath $destination) { throw 'Choose a new output path to preserve the existing candidate.' }
 # Built from char codes so this script stays ASCII-only and parses in Windows PowerShell 5.1.
-$configDir = -join @([char]0x914D, [char]0x7F6E, [char]0x7C7B)
+$configDir = 'config'
 $include = @(
     $configDir, '.github/workflows/agent-ci.yml', '.gitignore', 'README.md', 'CHANGELOG.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
     # D10：README 的推荐启动入口必须在包里（D9 的 ZIP 漏了它，检查器却仍报完整性通过）。
@@ -22,20 +22,20 @@ $include = @(
     'docs/agent-tool-contracts.md', 'docs/security-and-data-boundaries.md',
     'docs/evaluation-methodology.md', 'docs/frontend-asset-sources.md', 'docs/release-checklist.md',
     'docs/adr', 'evals/datasets', 'evals/fixtures', 'evals/runners', 'scripts',
-    'softwareCup_backend/multi-agent-backend/.env.example', 'softwareCup_backend/multi-agent-backend/pom.xml',
-    'softwareCup_backend/multi-agent-backend/mvnw', 'softwareCup_backend/multi-agent-backend/mvnw.cmd',
-    'softwareCup_backend/multi-agent-backend/.mvn',
-    'softwareCup_backend/multi-agent-backend/src',
-    'softwareCup_front/softwareCup_front/App.vue', 'softwareCup_front/softwareCup_front/index.html',
-    'softwareCup_front/softwareCup_front/main.js', 'softwareCup_front/softwareCup_front/manifest.json',
-    'softwareCup_front/softwareCup_front/package-lock.json', 'softwareCup_front/softwareCup_front/package.json',
-    'softwareCup_front/softwareCup_front/pages.json', 'softwareCup_front/softwareCup_front/uni.promisify.adaptor.js',
-    'softwareCup_front/softwareCup_front/uni.scss', 'softwareCup_front/softwareCup_front/vite.config.js',
-    'softwareCup_front/softwareCup_front/api', 'softwareCup_front/softwareCup_front/components',
-    'softwareCup_front/softwareCup_front/config', 'softwareCup_front/softwareCup_front/pages',
-    'softwareCup_front/softwareCup_front/scripts', 'softwareCup_front/softwareCup_front/static',
-    'softwareCup_front/softwareCup_front/store', 'softwareCup_front/softwareCup_front/uni_modules',
-    'softwareCup_front/softwareCup_front/utils'
+    'backend/.env.example', 'backend/pom.xml',
+    'backend/mvnw', 'backend/mvnw.cmd',
+    'backend/.mvn',
+    'backend/src',
+    'frontend/App.vue', 'frontend/index.html',
+    'frontend/main.js', 'frontend/manifest.json',
+    'frontend/package-lock.json', 'frontend/package.json',
+    'frontend/pages.json', 'frontend/uni.promisify.adaptor.js',
+    'frontend/uni.scss', 'frontend/vite.config.js',
+    'frontend/api', 'frontend/components',
+    'frontend/config', 'frontend/pages',
+    'frontend/scripts', 'frontend/static',
+    'frontend/store', 'frontend/uni_modules',
+    'frontend/utils'
 )
 $omittedPaths = @('.git', '.agents', '.codex', '.codex_tmp', '.hbuilderx', 'node_modules', 'dist', 'target', 'unpackage', 'uploads', 'uploads-demo', 'private-backup')
 $omittedExtensions = @('.key', '.pem', '.p12', '.pfx', '.jks', '.keystore', '.log', '.bak', '.apk', '.ipk', '.zip')

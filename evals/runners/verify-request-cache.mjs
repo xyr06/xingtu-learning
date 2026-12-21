@@ -14,7 +14,7 @@ register('data:text/javascript,' + encodeURIComponent(`
 `));
 
 const { setUrl } = await import(runtime);
-const { default: request, clearRequestCache } = await import('../../softwareCup_front/softwareCup_front/api/request.js');
+const { default: request, clearRequestCache } = await import('../../frontend/api/request.js');
 const storage = new Map();
 const requests = [];
 globalThis.uni = {

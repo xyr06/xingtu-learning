@@ -50,7 +50,7 @@ $failures = New-Object System.Collections.Generic.List[string]
 
 # Files the README-recommended startup path needs. Kept in sync with the
 # package whitelist; a missed Maven Wrapper file fails here first.
-$configDir = -join @([char]0x914D, [char]0x7F6E, [char]0x7C7B)
+$configDir = 'config'
 $requiredFiles = @(
     'README.md',
     # D10：README 的一条命令启动入口与它依赖的两个脚本必须在包里。
@@ -62,13 +62,13 @@ $requiredFiles = @(
     "$configDir/compose.agent.yaml",
     "$configDir/.env.example",
     '.github/workflows/agent-ci.yml',
-    'softwareCup_backend/multi-agent-backend/mvnw',
-    'softwareCup_backend/multi-agent-backend/mvnw.cmd',
-    'softwareCup_backend/multi-agent-backend/.mvn/wrapper/maven-wrapper.properties',
-    'softwareCup_backend/multi-agent-backend/pom.xml',
-    'softwareCup_backend/multi-agent-backend/.env.example',
-    'softwareCup_backend/multi-agent-backend/src/main/resources/application-demo.yaml',
-    'softwareCup_backend/multi-agent-backend/src/main/resources/application.yaml',
+    'backend/mvnw',
+    'backend/mvnw.cmd',
+    'backend/.mvn/wrapper/maven-wrapper.properties',
+    'backend/pom.xml',
+    'backend/.env.example',
+    'backend/src/main/resources/application-demo.yaml',
+    'backend/src/main/resources/application.yaml',
     'scripts/start-demo.ps1',
     'scripts/smoke-demo.ps1',
     'scripts/verify-native-agent.ps1',
@@ -79,10 +79,10 @@ $requiredFiles = @(
     "$configDir/deploy/backend.Dockerfile",
     "$configDir/deploy/h5.Dockerfile",
     "$configDir/deploy/nginx-agent.conf",
-    'softwareCup_front/softwareCup_front/package.json',
-    'softwareCup_front/softwareCup_front/package-lock.json',
-    'softwareCup_front/softwareCup_front/pages.json',
-    'softwareCup_front/softwareCup_front/main.js',
+    'frontend/package.json',
+    'frontend/package-lock.json',
+    'frontend/pages.json',
+    'frontend/main.js',
     'docs/deployment.md',
     'docs/release-checklist.md'
 )

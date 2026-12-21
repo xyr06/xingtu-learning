@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string] $SourceRoot = (Split-Path $PSScriptRoot -Parent)
 )
 
@@ -14,7 +14,7 @@ if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -For
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 
 $tempScripts = Join-Path $work 'scripts'
-$tempBackend = Join-Path $work 'softwareCup_backend/multi-agent-backend'
+$tempBackend = Join-Path $work 'backend'
 New-Item -ItemType Directory -Path $tempScripts -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $tempBackend '.mvn/wrapper') -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'start-demo.ps1') -Destination (Join-Path $tempScripts 'start-demo.ps1') -Force

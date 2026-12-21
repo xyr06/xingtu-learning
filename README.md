@@ -56,11 +56,11 @@ flowchart LR
 
 | 模块 | 核心设计要点 | 关键源码 | 对应测试 |
 | --- | --- | --- | --- |
-| **多智能体编排与意图路由** | 结合会话上下文与意图路由分发画像采集、路径规划、每日计划与课程问答；支持自研原生 Agent 运行时与讯飞星辰工作流双引擎切换 | [AgentIntentRouter.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentIntentRouter.java)<br>[AgentEngineSelection.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/AgentEngineSelection.java)<br>[BusinessWorkflowAgentClient.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/agent/BusinessWorkflowAgentClient.java) | [AgentIntentRouterTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/run/AgentIntentRouterTest.java)<br>[BusinessWorkflowAgentClientTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/agent/BusinessWorkflowAgentClientTest.java) |
-| **可信问答与证据溯源** | 对授权课程知识点与私有资料执行 BM25 检索与证据注入；通过来源 ID 白名单、置信度阈值及质检字段拦截虚构引用，证据不足时降级响应；读取历史引用时重校验权限与资料版本 | [Bm25CourseRetrieval.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/retrieval/Bm25CourseRetrieval.java)<br>[VerifiedCourseQa.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/verification/VerifiedCourseQa.java)<br>[AnswerTrustService.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/AnswerTrustService.java) | [Bm25CourseRetrievalTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/retrieval/Bm25CourseRetrievalTest.java)<br>[VerifiedCourseQaTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/verification/VerifiedCourseQaTest.java)<br>[AnswerTrustServiceTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/AnswerTrustServiceTest.java) |
-| **草稿确认与数据一致性** | 画像、学习路径与每日计划均先以草稿呈现；确认导入时在 Spring 事务内执行归属校验、基础版本校验与带状态条件的原子更新，防止并发/重复提交，拦截过期草稿并返回幂等回执 | [NativeStudyPlanner.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/planning/NativeStudyPlanner.java)<br>[ChatArtifactServiceImpl.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/impl/ChatArtifactServiceImpl.java)<br>[LearningPathServiceImpl.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/impl/LearningPathServiceImpl.java) | [NativePlanningIntegrationTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/run/NativePlanningIntegrationTest.java)<br>[ChatArtifactServiceImplTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/impl/ChatArtifactServiceImplTest.java)<br>[LearningPathServiceImplTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/impl/LearningPathServiceImplTest.java) |
-| **流式交互与持久任务恢复** | 基于 `SseEmitter` 向学习端实时推送对话与任务进度；后台持久 Worker 基于租约领取任务，支持中断恢复与状态持久化 | [ChatController.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/controller/ChatController.java)<br>[AgentRunWorker.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentRunWorker.java)<br>[AgentRunStore.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentRunStore.java) | [AgentRunStoreTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/run/AgentRunStoreTest.java)<br>[ChatServiceImplTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/impl/ChatServiceImplTest.java) |
-| **资料解析与安全边界** | 独立配置资料解析智能体与视觉能力；用户模型凭据加密存储；私有原文资料与题目图片严格按归属鉴权；管理端接口由 `app.admin.enabled` 开关与独立鉴权拦截器保护 | [MaterialParsingAgent.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/material/MaterialParsingAgent.java)<br>[CredentialCipher.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/credential/CredentialCipher.java)<br>[AdminQuestionPlatformController.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/controller/AdminQuestionPlatformController.java) | [AgentMaterialVersionChainIntegrationTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/material/AgentMaterialVersionChainIntegrationTest.java)<br>[CredentialCipherTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/credential/CredentialCipherTest.java)<br>[AdminAuthorizationIntegrationTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/controller/AdminAuthorizationIntegrationTest.java) |
+| **多智能体编排与意图路由** | 结合会话上下文与意图路由分发画像采集、路径规划、每日计划与课程问答；支持自研原生 Agent 运行时与讯飞星辰工作流双引擎切换 | [AgentIntentRouter.java](backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentIntentRouter.java)<br>[AgentEngineSelection.java](backend/src/main/java/com/a3/multi_agent_backend/agent/AgentEngineSelection.java)<br>[BusinessWorkflowAgentClient.java](backend/src/main/java/com/a3/multi_agent_backend/service/agent/BusinessWorkflowAgentClient.java) | [AgentIntentRouterTest.java](backend/src/test/java/com/a3/multi_agent_backend/agent/run/AgentIntentRouterTest.java)<br>[BusinessWorkflowAgentClientTest.java](backend/src/test/java/com/a3/multi_agent_backend/service/agent/BusinessWorkflowAgentClientTest.java) |
+| **可信问答与证据溯源** | 对授权课程知识点与私有资料执行 BM25 检索与证据注入；通过来源 ID 白名单、置信度阈值及质检字段拦截虚构引用，证据不足时降级响应；读取历史引用时重校验权限与资料版本 | [Bm25CourseRetrieval.java](backend/src/main/java/com/a3/multi_agent_backend/agent/retrieval/Bm25CourseRetrieval.java)<br>[VerifiedCourseQa.java](backend/src/main/java/com/a3/multi_agent_backend/agent/verification/VerifiedCourseQa.java)<br>[AnswerTrustService.java](backend/src/main/java/com/a3/multi_agent_backend/service/AnswerTrustService.java) | [Bm25CourseRetrievalTest.java](backend/src/test/java/com/a3/multi_agent_backend/agent/retrieval/Bm25CourseRetrievalTest.java)<br>[VerifiedCourseQaTest.java](backend/src/test/java/com/a3/multi_agent_backend/agent/verification/VerifiedCourseQaTest.java)<br>[AnswerTrustServiceTest.java](backend/src/test/java/com/a3/multi_agent_backend/service/AnswerTrustServiceTest.java) |
+| **草稿确认与数据一致性** | 画像、学习路径与每日计划均先以草稿呈现；确认导入时在 Spring 事务内执行归属校验、基础版本校验与带状态条件的原子更新，防止并发/重复提交，拦截过期草稿并返回幂等回执 | [NativeStudyPlanner.java](backend/src/main/java/com/a3/multi_agent_backend/agent/planning/NativeStudyPlanner.java)<br>[ChatArtifactServiceImpl.java](backend/src/main/java/com/a3/multi_agent_backend/service/impl/ChatArtifactServiceImpl.java)<br>[LearningPathServiceImpl.java](backend/src/main/java/com/a3/multi_agent_backend/service/impl/LearningPathServiceImpl.java) | [NativePlanningIntegrationTest.java](backend/src/test/java/com/a3/multi_agent_backend/agent/run/NativePlanningIntegrationTest.java)<br>[ChatArtifactServiceImplTest.java](backend/src/test/java/com/a3/multi_agent_backend/service/impl/ChatArtifactServiceImplTest.java)<br>[LearningPathServiceImplTest.java](backend/src/test/java/com/a3/multi_agent_backend/service/impl/LearningPathServiceImplTest.java) |
+| **流式交互与持久任务恢复** | 基于 `SseEmitter` 向学习端实时推送对话与任务进度；后台持久 Worker 基于租约领取任务，支持中断恢复与状态持久化 | [ChatController.java](backend/src/main/java/com/a3/multi_agent_backend/controller/ChatController.java)<br>[AgentRunWorker.java](backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentRunWorker.java)<br>[AgentRunStore.java](backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentRunStore.java) | [AgentRunStoreTest.java](backend/src/test/java/com/a3/multi_agent_backend/agent/run/AgentRunStoreTest.java)<br>[ChatServiceImplTest.java](backend/src/test/java/com/a3/multi_agent_backend/service/impl/ChatServiceImplTest.java) |
+| **资料解析与安全边界** | 独立配置资料解析智能体与视觉能力；用户模型凭据加密存储；私有原文资料与题目图片严格按归属鉴权；管理端接口由 `app.admin.enabled` 开关与独立鉴权拦截器保护 | [MaterialParsingAgent.java](backend/src/main/java/com/a3/multi_agent_backend/agent/material/MaterialParsingAgent.java)<br>[CredentialCipher.java](backend/src/main/java/com/a3/multi_agent_backend/agent/credential/CredentialCipher.java)<br>[AdminQuestionPlatformController.java](backend/src/main/java/com/a3/multi_agent_backend/controller/AdminQuestionPlatformController.java) | [AgentMaterialVersionChainIntegrationTest.java](backend/src/test/java/com/a3/multi_agent_backend/agent/material/AgentMaterialVersionChainIntegrationTest.java)<br>[CredentialCipherTest.java](backend/src/test/java/com/a3/multi_agent_backend/agent/credential/CredentialCipherTest.java)<br>[AdminAuthorizationIntegrationTest.java](backend/src/test/java/com/a3/multi_agent_backend/controller/AdminAuthorizationIntegrationTest.java) |
 
 ---
 
@@ -69,7 +69,7 @@ flowchart LR
 仓库配置了完整的自动化测试、离线评测集与持续集成流水线（[.github/workflows/agent-ci.yml](.github/workflows/agent-ci.yml)）：
 
 - **后端单元与集成测试（60+ 测试类）**：使用 JUnit 5、Mockito 与 Spring Boot Test，在 CI 中连接 MySQL 8.4 服务容器执行 `mvn verify`，覆盖意图路由、BM25 检索排序、虚构引用拦截、低置信度降级、草稿幂等确认、资料版本链及权限隔离。
-- **跨进程引擎切换验证**：CI 中执行 [verify-agent-engine-switch.mjs](evals/runners/verify-agent-engine-switch.mjs)，在三次独立 JVM 启动间验证引擎切换与状态一致性。
+- **跨进程引擎切换验证**：CI 中执行 [引擎切换回归脚本](evals/runners/verify-agent-engine-switch.mjs)，在三次独立 JVM 启动间验证引擎切换与状态一致性。
 - **离线评测数据集（`evals/`）**：包含路由、规划、问答冲突回归、任务恢复、安全与部署等 dev/holdout 数据集与校验脚本，详见 [评测数据集说明](evals/datasets/README.md) 与 [评测方法文档](docs/evaluation-methodology.md)。
 - **构建与发布边界校验**：CI 自动执行 H5 生产构建（`npm run build:h5`）、前端交接与缓存回归测试、源码边界扫描与发布包完整性验证。
 
@@ -79,13 +79,13 @@ flowchart LR
 
 ```text
 .
-├── softwareCup_backend/multi-agent-backend/   # Spring Boot 后端源码与 60+ 单元/集成测试
+├── backend/   # Spring Boot 后端源码与 60+ 单元/集成测试
 │   └── ...controller/Admin*.java              # 管理端后端接口（默认关闭，需显式开启 app.admin.enabled=true）
-├── softwareCup_front/softwareCup_front/       # uni-app / Vue 3 学习端（支持 H5 与移动端）
+├── frontend/       # uni-app / Vue 3 学习端（支持 H5 与移动端）
 ├── docs/                                      # 架构、状态恢复、工具契约、安全边界、评测与部署文档
 ├── evals/                                     # 离线评测数据集（datasets/）、测试夹具与验证脚本（runners/）
 ├── scripts/                                   # 本地配置初始化、演示启动、冒烟测试与发布包校验脚本
-├── 配置类/                                    # 环境变量模板（.env.example）、Docker Compose 与 Nginx 配置
+├── config/                                    # 环境变量模板（.env.example）、Docker Compose 与 Nginx 配置
 ├── .github/workflows/agent-ci.yml             # GitHub Actions CI 流水线
 └── start-local.ps1                            # Windows 一键启动/停止本地前后端脚本
 ```
@@ -111,10 +111,10 @@ GRANT ALL PRIVILEGES ON xingtu_local.* TO 'xingtu'@'localhost';
 **复制配置模板**，在项目根目录执行：
 
 ```powershell
-Copy-Item ./配置类/.env.example ./配置类/.env.agent.local
+Copy-Item ./config/.env.example ./config/.env.agent.local
 ```
 
-编辑 `配置类/.env.agent.local`：
+编辑 `config/.env.agent.local`：
 
 ```dotenv
 DB_HOST=127.0.0.1
@@ -167,7 +167,7 @@ IDE、Maven、前端热更新和 Docker 启动方式见 [部署文档](docs/depl
 2. 创建供后端使用的 RAM 凭据，授权访问所需 Bucket 的上传、读取和删除操作。
 3. 为需要在页面展示的对象配置可访问的域名和读取权限。
 
-修改 `配置类/.env.agent.local`：
+修改 `config/.env.agent.local`：
 
 ```dotenv
 OSS_ENABLED=true

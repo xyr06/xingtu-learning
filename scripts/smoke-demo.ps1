@@ -1,4 +1,4 @@
-param([string]$BaseUrl = 'http://127.0.0.1:8080')
+﻿param([string]$BaseUrl = 'http://127.0.0.1:8080')
 $ErrorActionPreference = 'Stop'
 
 function Call-Api($Method, $Path, $Body = $null, $Token = '') {
@@ -26,7 +26,7 @@ function New-DemoUser {
 # Capturing output keeps tokens private; progress is emitted separately.
 $first=@(New-DemoUser); $owner=$first[-1]; $first[0..($first.Count-2)] | Write-Output
 $second=@(New-DemoUser); $other=$second[-1]; $second[0..($second.Count-2)] | Write-Output
-$samplePath=Join-Path $PSScriptRoot '../softwareCup_front/softwareCup_front/static/demo-question-set.json'
+$samplePath=Join-Path $PSScriptRoot '../frontend/static/demo-question-set.json'
 $sample=Get-Content -LiteralPath $samplePath -Raw -Encoding utf8 | ConvertFrom-Json
 $result=Call-Api POST '/question-platform/personal-sets/import' $sample $owner
 Require-Success $result 'import private sample'

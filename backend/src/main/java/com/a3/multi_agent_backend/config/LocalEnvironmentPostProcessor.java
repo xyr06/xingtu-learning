@@ -20,7 +20,7 @@ import java.util.Map;
 /** Shared configuration discovery for IDE, Maven and executable-JAR launches. */
 public class LocalEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
     static final String SOURCE_NAME = "xingtuPrivateConfiguration";
-    static final Path CONFIG_PATH = Path.of("配置类", ".env.agent.local");
+    static final Path CONFIG_PATH = Path.of("config", ".env.agent.local");
 
     @Override
     public int getOrder() {
@@ -39,7 +39,7 @@ public class LocalEnvironmentPostProcessor implements EnvironmentPostProcessor, 
                 : root.resolve(override).normalize();
         if (!Files.isRegularFile(config)) {
             throw new IllegalStateException("Missing private configuration: " + config
-                    + ". Copy 配置类/.env.example to 配置类/.env.agent.local and configure your own database and services.");
+                    + ". Copy config/.env.example to config/.env.agent.local and configure your own database and services.");
         }
         Map<String, Object> values = readConfig(config);
         values.put("app.project-root", root.toString());
@@ -63,7 +63,7 @@ public class LocalEnvironmentPostProcessor implements EnvironmentPostProcessor, 
         for (Path start : new Path[]{workingDirectory, applicationDirectory}) {
             for (Path candidate = start.toAbsolutePath().normalize(); candidate != null; candidate = candidate.getParent()) {
                 if (Files.isRegularFile(candidate.resolve("start-local.ps1"))
-                        || Files.isDirectory(candidate.resolve("配置类"))) return candidate;
+                        || Files.isDirectory(candidate.resolve("config"))) return candidate;
             }
         }
         return workingDirectory.toAbsolutePath().normalize();

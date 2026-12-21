@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string] $Dataset = 'evals/datasets/m6-qa-pilot.jsonl',
     [string] $Report,
     [string] $Selection,
@@ -24,7 +24,7 @@ $reportPath = [IO.Path]::GetFullPath((Join-Path $project $Report))
 if (Test-Path -LiteralPath $reportPath) { throw 'The report already exists. Choose a new output file.' }
 $selectionPath = if ($Selection) { (Resolve-Path -LiteralPath (Join-Path $project $Selection)).Path } else { '' }
 $previousLive = $env:AGENT_EVAL_LIVE
-Push-Location (Join-Path $project 'softwareCup_backend/multi-agent-backend')
+Push-Location (Join-Path $project 'backend')
 try {
     $env:AGENT_EVAL_LIVE = '1'
     & mvn -ntp '-Dtest=CourseQaEvaluationLiveTest' "-Dagent.eval.dataset=$datasetPath" `

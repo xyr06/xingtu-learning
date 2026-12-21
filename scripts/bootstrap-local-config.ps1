@@ -1,7 +1,7 @@
 ﻿# D10 本机配置引导：数据库连接 + 凭据加密主密钥（UTF-8 with BOM）
 <#
 .SYNOPSIS
-  创建/补全被 Git 忽略的本机配置文件 `配置类/.env.agent.local`，并在首次启动时用系统安全随机源生成
+  创建/补全被 Git 忽略的本机配置文件 `config/.env.agent.local`，并在首次启动时用系统安全随机源生成
   凭据加密主密钥（AGENT_CREDENTIAL_MASTER_KEY）。
 
 .DESCRIPTION
@@ -20,7 +20,7 @@
     D10-CONFIG {"masterKeyState":"generated|reused|refused","probeState":"has-credentials|empty|unknown",
                 "probeTarget":"host:port/db","probeReason":"...","rows":0}
 
-  密钥只写入本机配置文件（默认 `配置类/.env.agent.local`，已被 `.gitignore` 的 `.env.*` 规则忽略），
+  密钥只写入本机配置文件（默认 `config/.env.agent.local`，已被 `.gitignore` 的 `.env.*` 规则忽略），
   不写入源码、不进入候选包、不打印完整值、不出现在命令行参数里。
 
 .EXAMPLE
@@ -44,7 +44,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = (Resolve-Path (Join-Path $here '..')).Path
-if (-not $ConfigPath) { $ConfigPath = Join-Path $repo '配置类/.env.agent.local' }
+if (-not $ConfigPath) { $ConfigPath = Join-Path $repo 'config/.env.agent.local' }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 $probeState = 'not-run'

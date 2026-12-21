@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 if (!(Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Docker Engine and the Compose plugin are required.' }
 $project = 'agent-smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 $root = Split-Path $PSScriptRoot -Parent
-$configDir = -join @([char]0x914D, [char]0x7F6E, [char]0x7C7B)
+$configDir = 'config'
 $options = @('compose', '--project-name', $project, '--env-file', (Join-Path $root "$configDir/.env.example"),
     '-f', (Join-Path $root "$configDir/compose.agent.yaml"))
 $settings = @{

@@ -11,7 +11,7 @@ const read = name => readFileSync(new URL(name, import.meta.url));
 const readText = name => read(name).toString('utf8').trim();
 const hash = input => createHash('sha256').update(input).digest('hex');
 const dataset = 'm6-qa-holdout-v1.jsonl';
-const graphSnapshot = read('../../softwareCup_backend/multi-agent-backend/src/main/resources/demo/course-knowledge.json');
+const graphSnapshot = read('../../backend/src/main/resources/demo/course-knowledge.json');
 const graph = JSON.parse(graphSnapshot);
 const datasetSnapshot = read(`../datasets/${dataset}`);
 const samples = datasetSnapshot.toString('utf8').trim().split(/\r?\n/).map(line => JSON.parse(line));

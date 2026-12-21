@@ -19,9 +19,9 @@ class LocalEnvironmentPostProcessorTest {
     @Test
     void discoversSameProjectFromIdeMavenAndJarDirectories() throws Exception {
         Files.writeString(directory.resolve("start-local.ps1"), "# fixture");
-        Path module = Files.createDirectories(directory.resolve("softwareCup_backend/multi-agent-backend"));
+        Path module = Files.createDirectories(directory.resolve("backend"));
         Path target = Files.createDirectories(module.resolve("target"));
-        for (Path cwd : new Path[]{directory, directory.resolve("softwareCup_backend"), module}) {
+        for (Path cwd : new Path[]{directory, module}) {
             assertThat(LocalEnvironmentPostProcessor.discoverRoot(cwd, target)).isEqualTo(directory);
         }
         assertThat(LocalEnvironmentPostProcessor.discoverRoot(directory.resolveSibling("unrelated"), target))
@@ -79,7 +79,7 @@ class LocalEnvironmentPostProcessorTest {
         assertThatThrownBy(() -> new LocalEnvironmentPostProcessor()
                 .postProcessEnvironment(env, new SpringApplication()))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Copy 配置类/.env.example")
+                .hasMessageContaining("Copy config/.env.example")
                 .hasMessageContaining("missing.env");
     }
 }

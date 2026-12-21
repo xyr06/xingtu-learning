@@ -1,0 +1,45 @@
+# Build context for the H5 Dockerfile in the configuration directory.
+# Start from an empty context and add back the uni-app frontend and the nginx config.
+# Parent directories are explicitly re-included so the builder always descends into them.
+**
+!frontend
+!frontend/App.vue
+!frontend/index.html
+!frontend/main.js
+!frontend/manifest.json
+!frontend/pages.json
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/uni.promisify.adaptor.js
+!frontend/uni.scss
+!frontend/vite.config.js
+!frontend/api
+!frontend/api/**
+!frontend/components
+!frontend/components/**
+!frontend/config
+!frontend/config/**
+!frontend/pages
+!frontend/pages/**
+!frontend/scripts
+!frontend/scripts/**
+!frontend/static
+!frontend/static/**
+!frontend/store
+!frontend/store/**
+!frontend/uni_modules
+!frontend/uni_modules/**
+!frontend/utils
+!frontend/utils/**
+!config
+!config/deploy
+!config/deploy/nginx-agent.conf
+
+# Never ship local credentials or signing material.
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.jks
+**/*.keystore

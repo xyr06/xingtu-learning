@@ -20,7 +20,7 @@ services:
   backend:
     build:
       context: ..
-      dockerfile: 配置类/deploy/backend.Dockerfile
+      dockerfile: config/deploy/backend.Dockerfile
     depends_on:
       db:
         condition: service_healthy
@@ -34,7 +34,7 @@ services:
     volumes:
       - type: bind
         source: ${XINGTU_CONFIG_FILE:-./.env.agent.local}
-        target: /app/配置类/.env.agent.local
+        target: /app/config/.env.agent.local
         read_only: true
         bind:
           create_host_path: false
@@ -49,7 +49,7 @@ services:
   h5:
     build:
       context: ..
-      dockerfile: 配置类/deploy/h5.Dockerfile
+      dockerfile: config/deploy/h5.Dockerfile
     depends_on:
       backend:
         condition: service_healthy

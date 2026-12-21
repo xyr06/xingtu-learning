@@ -6,7 +6,7 @@
 
 .DESCRIPTION
   做的事（顺序固定，任一步失败都会给出可执行提示）：
-    1. 读取/创建被 Git 忽略的本机配置 `配置类/.env.agent.local`（数据库连接、端口、凭据加密主密钥、令牌密钥）；
+    1. 读取/创建被 Git 忽略的本机配置 `config/.env.agent.local`（数据库连接、端口、凭据加密主密钥、令牌密钥）；
     2. 主密钥：首次用系统安全随机源生成并写回；已有则复用；库里已有加密凭据而主密钥缺失、或无法确认时
        **拒绝生成**并给出恢复步骤（区分「确认无历史凭据」与「无法确认」两种结果）；
     3. 建库（不存在则创建）——表结构与演示数据由后端首次启动自动建立；
@@ -50,12 +50,12 @@ $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = $here
 $utf8 = New-Object System.Text.UTF8Encoding($false)
-$backendDir = Join-Path $repo 'softwareCup_backend/multi-agent-backend'
-$frontendDir = Join-Path $repo 'softwareCup_front/softwareCup_front'
+$backendDir = Join-Path $repo 'backend'
+$frontendDir = Join-Path $repo 'frontend'
 $jar = Join-Path $backendDir 'target/multi-agent-backend-0.0.1-SNAPSHOT.jar'
 $h5Dir = Join-Path $frontendDir 'dist/build/h5'
 $logDir = Join-Path $repo 'logs'
-if (-not $ConfigPath) { $ConfigPath = Join-Path $repo '配置类/.env.agent.local' }
+if (-not $ConfigPath) { $ConfigPath = Join-Path $repo 'config/.env.agent.local' }
 $pidFile = Join-Path $repo '.d10-local.pids.json'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $statusFile = Join-Path $logDir 'start-local.last.json'
@@ -480,7 +480,7 @@ if ($providers -and $providers.data) {
         Fail
     }
     Write-Host ("  modelStatus={0} usable={1}（模型仅由后端配置）" -f $data.status, $data.usable)
-    if ($data.status -eq 'NOT_CONFIGURED') { Write-Host '  请在 配置类/.env.agent.local 配置 DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / AGENT_DEEPSEEK_MODEL 后重启。' }
+    if ($data.status -eq 'NOT_CONFIGURED') { Write-Host '  请在 config/.env.agent.local 配置 DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / AGENT_DEEPSEEK_MODEL 后重启。' }
 }
 
 $script:launcherStage = 'h5'
