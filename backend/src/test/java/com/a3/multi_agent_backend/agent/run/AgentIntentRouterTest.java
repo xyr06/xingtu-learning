@@ -50,7 +50,7 @@ class AgentIntentRouterTest {
             matrix.put(expected, predictions);
         }
         var observations = new LinkedHashMap<String, Map<String, Mode>>();
-        var dataset = Path.of("../../evals/datasets/m6-routing-holdout-v1.jsonl");
+        var dataset = Path.of("../evals/datasets/m6-routing-holdout-v1.jsonl");
         for (String line : Files.readAllLines(dataset, StandardCharsets.UTF_8)) {
             var row = json.readTree(line);
             Mode expected = Mode.parse(row.path("expected").asText());

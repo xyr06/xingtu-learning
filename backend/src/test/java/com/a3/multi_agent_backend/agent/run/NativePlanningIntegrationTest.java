@@ -674,7 +674,7 @@ class NativePlanningIntegrationTest {
 
     static Stream<PlanningCase> planningHoldout() throws Exception {
         ObjectMapper reader = new ObjectMapper();
-        var cases = Files.readAllLines(Path.of("../../evals/datasets/m6-planning-holdout-v1.jsonl"),
+        var cases = Files.readAllLines(Path.of("../evals/datasets/m6-planning-holdout-v1.jsonl"),
                 StandardCharsets.UTF_8);
         assertThat(cases).hasSize(20);
         var decoded = new java.util.ArrayList<PlanningCase>();

@@ -77,7 +77,7 @@ class CourseQaEvaluationLiveTest {
     @Test
     void evaluatesFixedCasesWithSharedModelAndBoundedCost() throws Exception {
         assertThat(System.getenv("DEEPSEEK_API_KEY")).isNotBlank();
-        Path dataset = Path.of(System.getProperty("agent.eval.dataset", "../../evals/datasets/m6-qa-pilot.jsonl"));
+        Path dataset = Path.of(System.getProperty("agent.eval.dataset", "../evals/datasets/m6-qa-pilot.jsonl"));
         Path report = Path.of(System.getProperty("agent.eval.report", "target/agent-evaluation.json"));
         List<Sample> samples = new ArrayList<>();
         for (String line : Files.readAllLines(dataset, StandardCharsets.UTF_8)) {

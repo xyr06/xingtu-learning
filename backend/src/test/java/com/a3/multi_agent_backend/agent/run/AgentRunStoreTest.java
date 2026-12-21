@@ -592,7 +592,7 @@ class AgentRunStoreTest {
     static Stream<Arguments> securityEndpointHoldout() throws Exception {
         var reader = new ObjectMapper();
         List<Arguments> cases = new ArrayList<>();
-        for (String line : Files.readAllLines(Path.of("../../evals/datasets/m6-security-holdout-v1.jsonl"))) {
+        for (String line : Files.readAllLines(Path.of("../evals/datasets/m6-security-holdout-v1.jsonl"))) {
             JsonNode sample = reader.readTree(line);
             if (sample.path("check").asText().equals("endpoint")) {
                 cases.add(Arguments.of(sample.path("id").asText(), sample.path("verb").asText(),
