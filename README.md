@@ -1,8 +1,102 @@
-# 星图
+# 星图（Xingtu Learning）
 
-个性化学习应用，提供学习对话、学习画像、学习路径、每日计划和资料管理。前端使用 uni-app / Vue 3，后端使用 Spring Boot 和 MySQL。
+[![Learning Agent checks](https://github.com/xyr06/xingtu-learning/actions/workflows/agent-ci.yml/badge.svg)](https://github.com/xyr06/xingtu-learning/actions/workflows/agent-ci.yml)
+![Java](https://img.shields.io/badge/Java-17%20%7C%2021-orange)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen)
+![Vue](https://img.shields.io/badge/uni--app-Vue%203-42b883)
+![MySQL](https://img.shields.io/badge/MySQL-8.0%2B-blue)
 
-## 1. 不接入 OSS：本地部署
+面向高校专业课程的**多智能体个性化学习系统**，围绕「学习画像 → 学习路径规划 → 每日学习计划 → 可信课程问答 → 私有资料解析」构建完整学习闭环。前端基于 uni-app / Vue 3（支持 H5 与移动端打包），后端基于 Spring Boot、MyBatis-Plus 与 MySQL。
+
+> **架构演进说明**：项目最初基于讯飞星辰工作流实现业务编排（保留完整适配与单测），后续重构演进为自研原生多智能体运行时（支持 OpenAI / DeepSeek 兼容接口、独立资料解析智能体、持久任务租约与状态恢复），并通过配置支持引擎切换及跨 JVM 回归验证。
+
+---
+
+## 系统架构
+
+```mermaid
+flowchart LR
+    Client["学习端 (uni-app / Vue 3 / H5 / Android)"]
+    Admin["管理接口 (/admin/*, 按开关启用)"]
+
+    subgraph Backend["Spring Boot 后端 (/api & SSE)"]
+        API["Controller 层\nChatController (SSE) / AgentRunController / Profile / Path / Library"]
+        Router["意图路由与引擎选择\nAgentIntentRouter / AgentEngineSelection"]
+        Native["原生多智能体引擎\nStarConversationAgent / NativeStudyPlanner\nAgentRunWorker (租约与恢复)"]
+        Workflow["工作流引擎适配 (v1)\nXfyunWorkflowClient / BusinessWorkflowAgentClient"]
+        RAG["检索与可信问答\nBm25CourseRetrieval / VerifiedCourseQa\nAnswerTrustService / QaCitationAccess"]
+        Material["资料解析智能体\nMaterialParsingAgent / AgentMaterialExtractor"]
+        Draft["草稿确认与一致性\n归属校验 + 版本校验 + 事务原子更新 + 幂等回执"]
+    end
+
+    subgraph Storage["数据与存储"]
+        MySQL[("MySQL 8.0\n用户 / 画像 / 路径 / 计划 / 运行状态")]
+        FileStore["本地存储 / 可选阿里云 OSS\n(私有原文资料经后端鉴权访问)"]
+    end
+
+    Client -->|"同源 /api & SSE"| API
+    Admin -->|"AdminAuthorizationInterceptor"| API
+    API --> Router
+    Router --> Native
+    Router -.->|"engine 切换"| Workflow
+    Native --> RAG
+    Native --> Material
+    Native --> Draft
+    Workflow --> Draft
+    RAG --> MySQL
+    Draft --> MySQL
+    Material --> FileStore
+```
+
+---
+
+## 核心技术亮点与代码导览
+
+为便于快速审阅，以下列出核心设计对应的源码与测试入口：
+
+| 模块 | 核心设计要点 | 关键源码 | 对应测试 |
+| --- | --- | --- | --- |
+| **多智能体编排与意图路由** | 结合会话上下文与意图路由分发画像采集、路径规划、每日计划与课程问答；支持自研原生 Agent 运行时与讯飞星辰工作流双引擎切换 | [AgentIntentRouter.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentIntentRouter.java)<br>[AgentEngineSelection.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/AgentEngineSelection.java)<br>[BusinessWorkflowAgentClient.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/agent/BusinessWorkflowAgentClient.java) | [AgentIntentRouterTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/run/AgentIntentRouterTest.java)<br>[BusinessWorkflowAgentClientTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/agent/BusinessWorkflowAgentClientTest.java) |
+| **可信问答与证据溯源** | 对授权课程知识点与私有资料执行 BM25 检索与证据注入；通过来源 ID 白名单、置信度阈值及质检字段拦截虚构引用，证据不足时降级响应；读取历史引用时重校验权限与资料版本 | [Bm25CourseRetrieval.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/retrieval/Bm25CourseRetrieval.java)<br>[VerifiedCourseQa.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/verification/VerifiedCourseQa.java)<br>[AnswerTrustService.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/AnswerTrustService.java) | [Bm25CourseRetrievalTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/retrieval/Bm25CourseRetrievalTest.java)<br>[VerifiedCourseQaTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/verification/VerifiedCourseQaTest.java)<br>[AnswerTrustServiceTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/AnswerTrustServiceTest.java) |
+| **草稿确认与数据一致性** | 画像、学习路径与每日计划均先以草稿呈现；确认导入时在 Spring 事务内执行归属校验、基础版本校验与带状态条件的原子更新，防止并发/重复提交，拦截过期草稿并返回幂等回执 | [NativeStudyPlanner.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/planning/NativeStudyPlanner.java)<br>[ChatArtifactServiceImpl.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/impl/ChatArtifactServiceImpl.java)<br>[LearningPathServiceImpl.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/service/impl/LearningPathServiceImpl.java) | [NativePlanningIntegrationTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/run/NativePlanningIntegrationTest.java)<br>[ChatArtifactServiceImplTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/impl/ChatArtifactServiceImplTest.java)<br>[LearningPathServiceImplTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/impl/LearningPathServiceImplTest.java) |
+| **流式交互与持久任务恢复** | 基于 `SseEmitter` 向学习端实时推送对话与任务进度；后台持久 Worker 基于租约领取任务，支持中断恢复与状态持久化 | [ChatController.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/controller/ChatController.java)<br>[AgentRunWorker.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentRunWorker.java)<br>[AgentRunStore.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/run/AgentRunStore.java) | [AgentRunStoreTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/run/AgentRunStoreTest.java)<br>[ChatServiceImplTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/service/impl/ChatServiceImplTest.java) |
+| **资料解析与安全边界** | 独立配置资料解析智能体与视觉能力；用户模型凭据加密存储；私有原文资料与题目图片严格按归属鉴权；管理端接口由 `app.admin.enabled` 开关与独立鉴权拦截器保护 | [MaterialParsingAgent.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/material/MaterialParsingAgent.java)<br>[CredentialCipher.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/agent/credential/CredentialCipher.java)<br>[AdminQuestionPlatformController.java](softwareCup_backend/multi-agent-backend/src/main/java/com/a3/multi_agent_backend/controller/AdminQuestionPlatformController.java) | [AgentMaterialVersionChainIntegrationTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/material/AgentMaterialVersionChainIntegrationTest.java)<br>[CredentialCipherTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/agent/credential/CredentialCipherTest.java)<br>[AdminAuthorizationIntegrationTest.java](softwareCup_backend/multi-agent-backend/src/test/java/com/a3/multi_agent_backend/controller/AdminAuthorizationIntegrationTest.java) |
+
+---
+
+## 测试、评测与 CI 保障
+
+仓库配置了完整的自动化测试、离线评测集与持续集成流水线（[.github/workflows/agent-ci.yml](.github/workflows/agent-ci.yml)）：
+
+- **后端单元与集成测试（60+ 测试类）**：使用 JUnit 5、Mockito 与 Spring Boot Test，在 CI 中连接 MySQL 8.4 服务容器执行 `mvn verify`，覆盖意图路由、BM25 检索排序、虚构引用拦截、低置信度降级、草稿幂等确认、资料版本链及权限隔离。
+- **跨进程引擎切换验证**：CI 中执行 [verify-agent-engine-switch.mjs](evals/runners/verify-agent-engine-switch.mjs)，在三次独立 JVM 启动间验证引擎切换与状态一致性。
+- **离线评测数据集（`evals/`）**：包含路由、规划、问答冲突回归、任务恢复、安全与部署等 dev/holdout 数据集与校验脚本，详见 [评测数据集说明](evals/datasets/README.md) 与 [评测方法文档](docs/evaluation-methodology.md)。
+- **构建与发布边界校验**：CI 自动执行 H5 生产构建（`npm run build:h5`）、前端交接与缓存回归测试、源码边界扫描与发布包完整性验证。
+
+---
+
+## 仓库目录结构
+
+```text
+.
+├── softwareCup_backend/multi-agent-backend/   # Spring Boot 后端源码与 60+ 单元/集成测试
+│   └── ...controller/Admin*.java              # 管理端后端接口（默认关闭，需显式开启 app.admin.enabled=true）
+├── softwareCup_front/softwareCup_front/       # uni-app / Vue 3 学习端（支持 H5 与移动端）
+├── docs/                                      # 架构、状态恢复、工具契约、安全边界、评测与部署文档
+├── evals/                                     # 离线评测数据集（datasets/）、测试夹具与验证脚本（runners/）
+├── scripts/                                   # 本地配置初始化、演示启动、冒烟测试与发布包校验脚本
+├── 配置类/                                    # 环境变量模板（.env.example）、Docker Compose 与 Nginx 配置
+├── .github/workflows/agent-ci.yml             # GitHub Actions CI 流水线
+└── start-local.ps1                            # Windows 一键启动/停止本地前后端脚本
+```
+
+> 注：本仓库聚焦开源可运行的学习端与完整后端服务（含 `/admin/*` 管理接口）；不包含真实密钥、线上数据库备份或私有部署配置。
+
+---
+
+## 快速开始
+
+### 1. 不接入 OSS：本地部署
 
 准备 Java 17 或 21、Maven 3.9+（也可使用 Maven Wrapper）、Node.js 22.12+ 和 MySQL 8.0+。
 
@@ -65,7 +159,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\start-local.ps1 -Stop
 
 IDE、Maven、前端热更新和 Docker 启动方式见 [部署文档](docs/deployment.md)。
 
-## 2. 接入阿里云 OSS：部署
+### 2. 接入阿里云 OSS：部署
 
 先完成上述数据库、模型及应用配置，再准备 OSS：
 
@@ -89,3 +183,17 @@ OSS_ACCESS_KEY_SECRET=
 保存后重启应用。支持对象存储的图片、头像和资源上传会使用 OSS；私有原文资料仍由后端保存和鉴权，因此仍需保留上传目录。已有本地文件不会自动迁移到 OSS。
 
 服务器与 Docker 部署、域名要求和上传验证见 [OSS 部署说明](docs/deployment.md#接入-oss)。
+
+---
+
+## 项目文档
+
+- [系统架构说明](docs/architecture.md)
+- [架构决策记录：Agent 运行时边界](docs/adr/0001-agent-runtime-boundary.md)
+- [运行状态、接口与任务恢复](docs/agent-state-and-recovery.md)
+- [Agent 工具契约](docs/agent-tool-contracts.md)
+- [安全与数据权限边界](docs/security-and-data-boundaries.md)
+- [评测方法与回归基线](docs/evaluation-methodology.md)
+- [本地、Docker 与 OSS 部署指南](docs/deployment.md)
+- [发布检查清单](docs/release-checklist.md)
+- [更新记录](CHANGELOG.md)
