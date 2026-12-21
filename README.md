@@ -12,6 +12,52 @@
 
 ---
 
+## 界面预览
+
+### 1. 多智能体个性化学习闭环（规划确认 → 路径时间轴 → 多单元每日计划）
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/01-starchat-planning.png" alt="星图对话与规划确认" width="240" /><br />
+      <sub><b>星图对话 · 多轮采集与画像确认</b><br />动态追问缺失项 → 收敛画像待确认</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/02-learning-path.png" alt="学习路径时间轴" width="240" /><br />
+      <sub><b>学习路径时间轴</b><br />阶段拆解与先修依赖/压缩提示</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/03-home-daily-plan.png" alt="首页多单元每日计划" width="240" /><br />
+      <sub><b>首页 · 多单元每日学习计划</b><br />多课程并行与单日单元拆解</sub>
+    </td>
+  </tr>
+</table>
+
+### 2. 可信 RAG 与证据核验对比（课程资料依据 · 原文溯源 · 证据不足拒答 · 通用对话）
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="docs/images/04-rag-grounded.png" alt="命中课程资料依据" width="195" /><br />
+      <sub><b>命中课程资料依据</b><br />内联角标 + 4 条声明已核验</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/images/05-rag-citations.png" alt="展开引用原文详情" width="195" /><br />
+      <sub><b>展开引用与原文溯源</b><br />章节、v1 版本号与原文定位</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/images/06-rag-abstain.png" alt="证据不足拒答" width="195" /><br />
+      <sub><b>绑定资料 · 证据不足拒答</b><br />课外题标注「资料不足」防幻觉</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="docs/images/07-rag-general-llm.png" alt="通用大模型回复" width="195" /><br />
+      <sub><b>普通模式 · 通用大模型回复</b><br />无资料依据标签的通用解答</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 系统架构
 
 ```mermaid
