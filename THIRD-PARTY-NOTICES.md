@@ -58,3 +58,7 @@ SOFTWARE.
 ## 5. 未纳入公开范围的素材
 
 运行数据、上传资料、测试输出及未纳入应用的素材不随源码分发。
+
+## 星图标题字体
+
+frontend/static/fonts/xingtu-song-600.woff2 为 Noto Serif SC 的字重 600 子集，遵循 SIL Open Font License 1.1。详见[字体来源与处理](frontend/static/fonts/README.md)和[许可证](frontend/static/fonts/OFL-NotoSerifCJK.txt)。

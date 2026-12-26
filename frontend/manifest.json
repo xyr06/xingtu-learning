@@ -2,8 +2,8 @@
     "name" : "星图",
     "appid" : "__UNI__57574E0",
     "description" : "",
-    "versionName" : "1.0.1",
-    "versionCode" : "101",
+    "versionName" : "0.2.0-beta.1",
+    "versionCode" : "102",
     "transformPx" : false,
     /* 5+App特有相关 */
     "app-plus" : {

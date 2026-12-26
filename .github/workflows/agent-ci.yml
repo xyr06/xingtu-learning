@@ -44,8 +44,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prepare the bundled Chinese font for PDF export tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends woff2
+          cp ../frontend/static/fonts/xingtu-song-600.woff2 "$RUNNER_TEMP/xingtu.woff2"
+          woff2_decompress "$RUNNER_TEMP/xingtu.woff2"
+          test -s "$RUNNER_TEMP/xingtu.ttf"
       - name: Build backend and run tests (mvn verify)
-        run: mvn -B -ntp -Dspring.profiles.active=demo -Dagent.conversation.model-enabled=false '-Dapp.env-imports=optional:file:./.env.ci-disabled[.properties]' verify
+        run: mvn -B -ntp "-Dagent.v2.note-font=$RUNNER_TEMP/xingtu.ttf" -Dspring.profiles.active=demo -Dagent.conversation.model-enabled=false '-Dapp.env-imports=optional:file:./.env.ci-disabled[.properties]' verify
       - name: Engine switch across three JVM starts
         run: node ../evals/runners/verify-agent-engine-switch.mjs target/multi-agent-backend-0.0.1-SNAPSHOT.jar
 

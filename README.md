@@ -1,5 +1,9 @@
 # 星图（Xingtu Learning）
 
+[体验 v0.2.0-beta.1 预发布版](https://github.com/xyr06/xingtu-learning/releases/tag/v0.2.0-beta.1) · [最新正式版](https://github.com/xyr06/xingtu-learning/releases/latest) · [更新记录](CHANGELOG.md) · [版本规则](docs/release-checklist.md)
+
+预发布版面向自部署测试，提供源码。建议使用单独的数据库和自制资料，试用前阅读更新记录中的已知限制。
+
 [![Learning Agent checks](https://github.com/xyr06/xingtu-learning/actions/workflows/agent-ci.yml/badge.svg)](https://github.com/xyr06/xingtu-learning/actions/workflows/agent-ci.yml)
 ![Java](https://img.shields.io/badge/Java-17%20%7C%2021-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-brightgreen)

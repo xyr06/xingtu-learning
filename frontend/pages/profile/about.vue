@@ -11,7 +11,7 @@
 			<view class="logo-wrap"><image class="logo" src="/static/app-icons/192x192.png" mode="aspectFit"></image></view>
 			<text class="product-name">星图系统</text>
 			<text class="slogan">让每一条学习路径，都因你而不同</text>
-			<view class="version-pill">Version 1.0.0</view>
+			<view class="version-pill">v{{ appVersion }}</view>
 		</view>
 
 		<view class="content-card intro-card">
@@ -45,6 +45,7 @@
 </template>
 
 <script setup>
+import { version as appVersion } from '../../package.json';
 import AppCopyright from '@/components/AppCopyright.vue';
 import TimeBackground from '@/components/TimeBackground.vue';
 

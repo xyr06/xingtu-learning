@@ -1,11 +1,14 @@
 {
   "name": "software-cup-front",
-  "version": "1.0.1",
+  "version": "0.2.0-beta.1",
   "private": true,
   "engines": {
     "node": ">=22.12.0"
   },
   "scripts": {
+    "check:version": "node scripts/check-version.mjs",
+    "prebuild:h5": "npm run check:version",
+    "prebuild:app": "npm run check:version",
     "dev:h5": "node scripts/uni.cjs --host 127.0.0.1",
     "build:h5": "node scripts/build-h5.cjs",
     "build:app": "node scripts/uni.cjs build -p app"
