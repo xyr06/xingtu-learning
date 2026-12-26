@@ -108,4 +108,4 @@ OSS_ACCESS_KEY_SECRET=
 
 ## Linux 中文笔记导出
 
-通过 Spring Boot 参数 `--agent.v2.note-font=/opt/xingtu/fonts/chinese.ttf` 指定后端进程可读取、允许嵌入 PDF 且覆盖所需字符的 TrueType 文件。容器部署须将文件只读挂载到对应的容器内路径。请用含中文、数学负号和实际课程用字的笔记验证导出。H5 网页字体不会自动安装到后端。自动测试使用仓库内字体的临时解压副本，覆盖范围有限。
+通过 Spring Boot 参数 `--agent.v2.note-font=/opt/xingtu/fonts/chinese.ttf` 指定后端进程可读取、允许嵌入 PDF 且覆盖所需字符的 TrueType 文件。容器部署须将文件只读挂载到对应的容器内路径。请用含中文、数学负号和实际课程用字的笔记验证导出。H5 网页字体不会自动安装到后端。自动测试使用仓库内的 TrueType 字体，覆盖范围有限。
