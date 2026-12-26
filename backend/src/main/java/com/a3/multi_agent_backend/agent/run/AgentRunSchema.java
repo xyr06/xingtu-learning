@@ -38,7 +38,15 @@ class AgentRunSchema implements ApplicationRunner {
                 new ClassPathResource("agent/migrations/V011__agent_model_credentials.sql"),
                 new ClassPathResource("agent/migrations/V012__chat_question_asides.sql"),
                 new ClassPathResource("agent/migrations/V013__material_search_index.sql"),
-                new ClassPathResource("agent/migrations/V014__custom_profile_course.sql"));
+                new ClassPathResource("agent/migrations/V014__custom_profile_course.sql"),
+                new ClassPathResource("agent/migrations/V015__learning_project.sql"),
+                new ClassPathResource("agent/migrations/V016__profile_facts.sql"),
+                new ClassPathResource("agent/migrations/V017__source_pages.sql"),
+                new ClassPathResource("agent/migrations/V018__teaching.sql"),
+                new ClassPathResource("agent/migrations/V019__practice.sql"),
+                new ClassPathResource("agent/migrations/V020__generation.sql"),
+                new ClassPathResource("agent/migrations/V021__project_turns.sql"),
+                new ClassPathResource("agent/migrations/V022__record_links.sql"));
         new JdbcTemplate(dataSource).execute((ConnectionCallback<Void>) connection -> {
             try (var statement = connection.createStatement()) {
                 try (var lock = statement.executeQuery("SELECT GET_LOCK(" + SCHEMA_LOCK + ", 30)")) {

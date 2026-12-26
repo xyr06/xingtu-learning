@@ -9,7 +9,7 @@
 			<view v-if="!isLoggedIn" class="panel auth-panel"><view class="empty-icon"><up-icon name="lock" size="30" color="#4f7df3"></up-icon></view><text class="panel-title">登录后管理资料</text><text class="muted">资料与处理记录仅对当前账号可见。</text><button class="button primary" @click="goLogin">去登录</button><button class="button ghost" @click="goAddress">修改后端地址</button></view>
 			<template v-else>
 				<section class="panel upload-panel">
-					<view class="upload-copy"><view class="upload-icon"><up-icon name="plus-circle" size="29" color="var(--a3-primary)"></up-icon></view><view><text class="panel-title">添加课程资料</text><text class="upload-description">PDF、DOCX、TXT、Markdown、图片 · 单文件不超过 {{ maxFileSize }}</text></view></view>
+					<view class="upload-copy"><view class="upload-icon"><up-icon name="plus-circle" size="29" color="var(--a3-primary)"></up-icon></view><view><text class="panel-title">添加课程资料</text><text class="upload-description">PDF、PPTX、DOCX、TXT、Markdown、图片 · 单文件不超过 {{ maxFileSize }}</text></view></view>
 					<text v-if="capabilities && !capabilities.ocrSupported" class="ocr-note">当前资料解析模型不支持 OCR。扫描版 PDF 请转换为可提取文本的文件；如需识别扫描件，请由部署者更换支持视觉的模型。</text>
 					<button class="button upload-button" :loading="uploading" :disabled="uploading" @click="chooseMaterial">{{ uploading ? '正在上传' : '选择文件并上传' }}</button>
 					<view v-if="uploadError" class="inline-error"><text>{{ uploadError }}</text><text class="retry-link" @click="chooseMaterial">重新选择</text></view>
@@ -83,12 +83,12 @@ const chooseMaterial = () => {
 	uploadError.value = '';
 	// #ifdef H5
 	const input = document.createElement('input');
-	input.type = 'file'; input.accept = '.pdf,.docx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp';
+	input.type = 'file'; input.accept = '.pdf,.pptx,.docx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp';
 	input.onchange = async () => {
 		const file = input.files?.[0];
 		if (!file) return;
 		const extension = file.name.split('.').pop()?.toLowerCase();
-		if (!['pdf', 'docx', 'txt', 'md', 'markdown', 'png','jpg','jpeg','webp'].includes(extension)) { uploadError.value = '支持 PDF、DOCX、TXT、Markdown 或图片文件。'; return; }
+		if (!['pdf', 'pptx', 'docx', 'txt', 'md', 'markdown', 'png','jpg','jpeg','webp'].includes(extension)) { uploadError.value = '支持 PDF、PPTX、DOCX、TXT、Markdown 或图片文件。'; return; }
 		if (!file.size || file.size > Number(capabilities.value?.maxBytes || 10485760)) { uploadError.value = `文件为空或超过 ${maxFileSize.value}，请重新选择。`; return; }
 		uploading.value = true;
 		try {
@@ -119,7 +119,7 @@ const retryItem = async (item) => {
 	finally { retryingId.value = ''; }
 };
 const openDetail = (item) => uni.navigateTo({ url: `/pages/profile/developer-material-detail?id=${encodeURIComponent(item.id)}${fixtureMode.value ? '&fixture=1' : ''}` });
-const goBack = () => uni.navigateBack({ fail: () => uni.navigateTo({ url: '/pages/profile/developer' }) });
+const goBack = () => uni.navigateBack({ fail: () => uni.switchTab({ url: '/pages/profile/profile' }) });
 const goAddress = () => uni.navigateTo({ url: '/pages/profile/developer' });
 const goLogin = () => uni.reLaunch({ url: '/pages/login/login' });
 </script>

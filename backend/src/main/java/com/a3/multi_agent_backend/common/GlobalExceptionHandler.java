@@ -13,7 +13,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public BaseResponse<?> businessExceptionHandler(BusinessException e) {
         log.warn("BusinessException: code={}", e.getCode());
-        return ResultUtils.error(e.getCode(), e.getMessage());
+        return new BaseResponse<>(e.getCode(), e.getData(), e.getMessage());
     }
 
     // 处理运行时异常

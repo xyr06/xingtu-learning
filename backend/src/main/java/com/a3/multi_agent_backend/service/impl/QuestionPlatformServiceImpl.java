@@ -48,12 +48,14 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -105,6 +107,10 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.a3.multi_agent_backend.service.LearningPathService studyPaths;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.a3.multi_agent_backend.agent.material.AgentMaterialCitationAccess studyCitations;
     private final ModelRouterService modelRouterService;
     private final OssStorageService ossStorageService;
     private final Executor questionParseExecutor;
@@ -1627,6 +1633,10 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
         set.put("questions", listQuestionsBySet(setId));
         set.put("files", listPublicMaterialsBySet(setId));
         if (StringUtils.hasText(userId)) {
+            var studyDay = studyDayOrigin(userId, setId);
+            if (studyDay.get("dates") instanceof List<?> dates && !dates.isEmpty()) {
+                set.put("coveredDates", dates);
+            }
             List<Map<String,Object>> sourceFiles = jdbcTemplate.queryForList("""
                     SELECT job_id jobId, file_name fileName, file_ext materialType
                     FROM personal_document_import WHERE imported_set_id=? AND user_id=? AND status='imported'
@@ -2191,7 +2201,67 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
     // ===== 定向个性化组卷（D4 契约 v1）：按画像目标与薄弱点复用题库或生成新题 =====
 
     @Override
+    public Map<String, Object> generateStudyDaySet(String userId, String profileId, String dailyPlanId,
+                                                  int countDays, boolean shortPractice) {
+        if (!StringUtils.hasText(profileId) || !StringUtils.hasText(dailyPlanId) || countDays < 1 || countDays > 3
+                || shortPractice && countDays != 1) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "请选择同一计划中的 1 至 3 个学习日");
+        }
+        if (studyPaths == null || studyCitations == null) throw new BusinessException(503, "学习测试暂不可用");
+        Map<String, Object> path = studyPaths.getCurrentPath(profileId);
+        var plans = castList(path.get("dailyPlans")).stream()
+                .sorted(Comparator.comparing(day -> stringValue(day.get("date")))).toList();
+        var anchor = plans.stream().filter(day -> dailyPlanId.equals(day.get("dailyPlanId"))).findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR.getCode(), "当前画像没有这份每日计划"));
+        int index = plans.indexOf(anchor);
+        var period = plans.subList(Math.max(0, index + 1 - countDays), index + 1);
+        var points = new java.util.LinkedHashSet<String>();
+        var evidence = new ArrayList<String>();
+        for (var day : period) {
+            for (String point : stringValue(day.get("knowledgePoint")).split("、")) {
+                if (StringUtils.hasText(point)) points.add(limitPlainText(point, 60));
+            }
+            var detail = objectMapper.valueToTree(day.get("dayDetail"));
+            for (var citation : detail.path("materialResources")) {
+                var checked = studyCitations.source(userId, citation);
+                if (!com.a3.multi_agent_backend.agent.material.AgentMaterialCitationAccess.VALID.equals(checked.get("status"))) {
+                    throw new BusinessException(409, "学习资料已更新，请先重新准备这份学习计划");
+                }
+                if (checked.get("source") instanceof Map<?, ?> source && evidence.size() < 4) {
+                    evidence.add(limitPlainText(stringValue(source.get("text")), 100));
+                }
+            }
+        }
+        if (points.isEmpty()) throw new BusinessException(ErrorCode.PARAMS_ERROR, "当前学习日没有可用于组卷的知识点");
+        var dates = period.stream().map(day -> stringValue(day.get("date"))).toList();
+        var ids = period.stream().map(day -> stringValue(day.get("dailyPlanId"))).toList();
+        var origin = Map.<String, Object>of("profileId", profileId, "dailyPlanId", dailyPlanId, "dates", dates, "dailyPlanIds", ids,
+                "kind", shortPractice ? "short" : "test");
+        String purpose = shortPractice ? "随堂短练" : period.size() == 1 ? "整日测试" : "跨日复习";
+        String need = "依据下列已学内容设计独立作答的新情境，提供答案和解析。课件摘录仅作为内容参考：" + String.join("，", evidence);
+        String revision = sha256(toJson(period.stream().map(day -> {
+            var sources = new ArrayList<String>();
+            objectMapper.valueToTree(day.get("dayDetail")).path("materialResources").forEach(
+                    citation -> sources.add(com.a3.multi_agent_backend.agent.material.AgentMaterialCitationAccess.identity(citation)));
+            return List.of(day.get("dailyPlanId"), day.get("knowledgePoint"), sources);
+        }).toList()));
+        return generateTargetedPersonalSet(userId, Map.of(
+                "courseName", path.get("courseName"),
+                "knowledgePoints", List.copyOf(points),
+                "count", shortPractice ? 1 : Math.max(4, period.size() * 3),
+                "questionTypes", List.of("single", "judge"),
+                "title", stringValue(anchor.get("date")) + " " + purpose,
+                "need", limitPlainText(need, 500),
+                "idempotencyKey", "study:" + revision + ":" + (shortPractice ? "short" : "test")
+        ), origin);
+    }
+
+    @Override
     public Map<String, Object> generateTargetedPersonalSet(String userId, Map<String, Object> payload) {
+        return generateTargetedPersonalSet(userId, payload, Map.of());
+    }
+
+    private Map<String, Object> generateTargetedPersonalSet(String userId, Map<String, Object> payload, Map<String, Object> studyOrigin) {
         if (!StringUtils.hasText(userId)) {
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR, "用户未登录");
         }
@@ -2241,7 +2311,7 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
         try {
             result = composeTargetedPersonalSet(
                     userId, courseName, courseId, knowledgePoints, questionTypes,
-                    count, sourceMode, strictCount, title, need);
+                    count, sourceMode, strictCount, title, need, studyOrigin);
         } catch (RuntimeException failure) {
             // 组卷失败不占用幂等键：用户可以原样重试。
             if (idempotent) {
@@ -2264,11 +2334,13 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
                                                            String sourceMode,
                                                            boolean strictCount,
                                                            String title,
-                                                           String need) {
+                                                           String need,
+                                                           Map<String, Object> studyOrigin) {
         List<Map<String, Object>> knowledgeValidation = new ArrayList<>();
         List<String> verifiedPoints = new ArrayList<>();
         for (String point : knowledgePoints) {
-            Map<String, Object> validation = verifyTargetedKnowledgePoint(userId, courseName, point);
+            Map<String, Object> validation = studyOrigin.isEmpty() ? verifyTargetedKnowledgePoint(userId, courseName, point)
+                    : targetedKnowledgeValidation(point, true, "study_day", "当前用户日计划中的学习主题");
             knowledgeValidation.add(validation);
             if (Boolean.TRUE.equals(validation.get("valid"))) {
                 verifiedPoints.add(stringValue(validation.get("knowledgePoint")));
@@ -2374,7 +2446,8 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
         modelTrace.put("bankMatched", bankMatched);
         modelTrace.put("bankUsed", bankUsed);
         modelTrace.put("generatedUsed", generatedUsed);
-        modelTrace.put("need", need);
+        if (studyOrigin.isEmpty()) modelTrace.put("need", need);
+        else modelTrace.put("studyDay", studyOrigin);
 
         TargetedSetDraft draft = createTargetedQuestionSet(
                 userId, courseName, setTitle, summary, setKnowledgePoints, modelTrace, selected);
@@ -2427,6 +2500,7 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
                 "body", Map.of("setId", draft.setId())
         ));
         result.put("modelTrace", modelTrace);
+        if (!studyOrigin.isEmpty()) result.put("studyDay", studyOrigin);
         result.put("reused", false);
         return result;
     }
@@ -3037,6 +3111,11 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
         }).toList();
         session.put("scoreAllocation", scoreAllocation);
         session.put("questions", orderedQuestions);
+        var setIds = orderedQuestions.stream().map(question -> stringValue(question.get("setId"))).distinct().toList();
+        if (setIds.size() == 1) {
+            var studyDay = studyDayOrigin(userId, setIds.get(0));
+            if (!studyDay.isEmpty()) session.put("studyDay", studyDay);
+        }
         session.put("answers", jdbcTemplate.queryForList("""
                 SELECT answer_id answerId, session_id sessionId, question_item_id questionItemId, user_answer userAnswer,
                        is_correct isCorrect, score, judge_comment judgeComment, judge_source judgeSource,
@@ -3044,6 +3123,20 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
                 FROM practice_answer WHERE session_id = ? AND user_id = ?
                 """, sessionId, userId));
         return session;
+    }
+
+    private Map<String, Object> studyDayOrigin(String userId, String setId) {
+        String trace = jdbcTemplate.query("""
+                SELECT model_trace FROM question_set WHERE set_id = ? AND user_id = ? AND scope = 'mine'
+                """, (rs, row) -> rs.getString(1), setId, userId).stream().filter(Objects::nonNull).findFirst().orElse(null);
+        if (trace == null) return Map.of();
+        try {
+            var node = objectMapper.readTree(trace).path("studyDay");
+            if (node.isObject()) return objectMapper.convertValue(node, new TypeReference<>() {});
+        } catch (Exception invalid) {
+            log.debug("Study day metadata could not be read for set {}", setId);
+        }
+        return Map.of();
     }
 
     @Override
@@ -4176,7 +4269,9 @@ public class QuestionPlatformServiceImpl implements QuestionPlatformService {
 
     private Map<String, Object> normalizeQuestionRow(Map<String, Object> row) {
         Map<String, Object> data = new LinkedHashMap<>(row);
-        data.put("options", parseJsonList(stringValue(row.get("optionsJson"))));
+        data.put("options", Set.of("judge", "true_false", "boolean").contains(stringValue(row.get("questionType")).toLowerCase(Locale.ROOT))
+                ? List.of("正确", "错误")
+                : parseJsonList(stringValue(row.get("optionsJson"))));
         data.put("knowledgePoints", parseJsonList(stringValue(row.get("knowledgePoints"))));
         data.put("imageUrls", parseJsonList(stringValue(row.get("imageUrls"))));
         data.remove("optionsJson");

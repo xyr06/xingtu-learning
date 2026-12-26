@@ -99,3 +99,9 @@ OSS_ACCESS_KEY_SECRET=
 ## 数据持久化
 
 直接运行时，`UPLOAD_DIR` 的相对路径以项目根目录解析。容器运行时使用上传持久卷。备份应包含数据库、上传目录和运行配置；已有加密数据需要保留对应的内部加密密钥。
+
+## 本机运行观测
+
+需要运行指标时，可在现有 Spring 配置 profile 后加入 `observability`，例如 `local,observability`。Actuator 本机默认地址为 `127.0.0.1:9091`，端口由 `AGENT_METRICS_PORT` 设置。`/actuator/metrics` 列出可用指标，`agent.run.attempt` 统计 Worker 尝试及结果，`agent.model.request` 统计 DeepSeek HTTP 调用及结果，`agent.model.tokens` 统计供应商返回的用量。
+
+单次任务通过运行详情和时间线核对状态、阶段、首阶段时间和重试次数。打开结构化日志后可通过 `runId` 关联 Worker 记录。日志与模型诊断的内容边界见[权限与数据边界](security-and-data-boundaries.md)。

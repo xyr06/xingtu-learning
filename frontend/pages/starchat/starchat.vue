@@ -4,7 +4,7 @@
 		<TimeBackground />
 
 		<view class="chat-header">
-			<view class="header-icon" @click="showDrawer = true">
+			<view class="header-icon" @click="openHistory">
 				<up-icon name="list" size="24" color="#1a1a1a"></up-icon>
 			</view>
 			<text class="header-title">{{ currentSessionTitle }}</text>
@@ -35,6 +35,12 @@
 
 				<text class="guide-text">您好，我是您的专属学习智能体。</text>
 				<text class="guide-sub-text">请在下方输入您的学习现状或目标，我们开始构建画像。</text>
+				<view class="quick-entry-pills">
+					<text class="quick-entry-pill" @click="startQuickShortcut('plan')">制定计划</text>
+					<text class="quick-entry-pill" @click="startQuickShortcut('materials')">分析资料</text>
+					<text class="quick-entry-pill" @click="openPhotoQaCamera">拍照答疑</text>
+					<text class="quick-entry-pill" @click="startQuickShortcut('practice')">专项练习</text>
+				</view>
 			</view>
 
 			<view v-else-if="messageList.length" class="message-list">
@@ -168,54 +174,12 @@
 									<text>{{ msg.artifact.payload.trust.claimCount }} 条声明已核验</text>
 								</view>
 							</template>
-							<template v-else-if="msg.artifact.type === 'profile'">
-								<view class="artifact-head">
-									<text class="artifact-title">{{ msg.artifact.payload.courseName || '待确认课程' }}</text>
-									<text class="artifact-tag">学习画像</text>
-								</view>
-								<view class="artifact-row">
-									<text class="artifact-label">学习目标</text>
-									<text class="artifact-value">{{ msg.artifact.payload.learningGoal || '待补充' }}</text>
-								</view>
-								<view class="artifact-grid">
-									<view class="artifact-mini">
-										<text class="artifact-label">基础水平</text>
-										<text>{{ msg.artifact.payload.foundationLevel || '待补充' }}</text>
-									</view>
-									<view class="artifact-mini">
-										<text class="artifact-label">可投入时间</text>
-										<text>{{ msg.artifact.payload.availableTime || '待补充' }}</text>
-									</view>
-								</view>
-								<view v-if="msg.artifact.payload.weakPoints?.length" class="artifact-row">
-									<text class="artifact-label">薄弱点</text>
-									<text class="artifact-value">{{ formatList(msg.artifact.payload.weakPoints) }}</text>
-								</view>
-                                <view v-for="(answer, key) in msg.artifact.payload.discoveryDetails || {}" :key="key" class="artifact-row">
-                                    <text class="artifact-label">{{ {examScope:'考试与学习范围',weakPoints:'当前难点',materials:'现有学习资料'}[key] || '学习补充' }}</text>
-                                    <text class="artifact-value">{{ answer }}</text>
-                                </view>
-								<view v-for="field in profilePlanningFields" :key="field.key" class="artifact-row"
-									v-show="hasProfileField(msg.artifact.payload, field.key)">
-									<text class="artifact-label">{{ field.label }}</text>
-									<text class="artifact-value">{{ msg.artifact.payload[field.key] || '待补充' }}</text>
-									<text class="artifact-provenance">{{ provenanceLabels[msg.artifact.payload.fieldProvenance?.[field.key]] }}</text>
-								</view>
-							</template>
+						<template v-else-if="msg.artifact.type === 'profile'">
+							<ProfileArtifactCard :profile="msg.artifact.payload" :editable="msg.artifact.status==='draft'" @choose-materials="openProfileMaterials(msg)" />
+						</template>
 							<template v-else-if="msg.artifact.type === 'path'">
-								<view class="artifact-head">
-									<text class="artifact-title">{{ msg.artifact.payload.phaseGoal?.title || '学习路径方案' }}</text>
-									<text class="artifact-tag">学习路径</text>
-								</view>
-								<view class="artifact-row">
-									<text class="artifact-label">路径摘要</text>
-									<text class="artifact-value">{{ msg.artifact.payload.learningPath?.overview || '待补充' }}</text>
-								</view>
-								<LearningPathTimeline :payload="msg.artifact.payload"
+								<PathArtifactCard :payload="msg.artifact.payload"
 									:operation="msg.artifact.operation || msg.artifact.operationType || ''" />
-								<view v-for="note in msg.artifact.payload.personalizationNotes" :key="note" class="artifact-row">
-									<text class="artifact-value">{{ note }}</text>
-								</view>
 							</template>
 							<template v-else-if="msg.artifact.type === 'daily_plan'">
 								<view class="artifact-head">
@@ -267,6 +231,9 @@
 													{{ item.knowledgePoint || item.expectedOutcome }}
 												</text>
 												<StudyDayDetails :detail="item.dayDetail" />
+                                                <button v-if="canOpenArtifactStudyDay(msg.artifact, item)"
+                                                    class="answer-reopen" @click.stop="openArtifactStudyDay(msg.artifact, item)">打开当天学习</button>
+                                                <text v-else-if="msg.artifact.status === 'imported'" class="artifact-legacy-hint">旧计划卡片缺少定位标识，请在首页或学习路径打开</text>
 											</view>
 										</view>
 										<view v-if="segment.plans.length > 3" class="artifact-action secondary"
@@ -282,6 +249,10 @@
 							</template>
 							<view v-if="!['photo_qa', 'source_citations'].includes(msg.artifact.type) && msg.artifact.status !== 'withdrawn'"
 								class="artifact-actions">
+								<view v-if="['profile', 'path', 'daily_plan'].includes(msg.artifact.type)"
+									class="artifact-action secondary" @click.stop="openArtifactReview(msg.artifact)">
+									查看完整详情
+								</view>
 								<view v-if="msg.artifact.type === 'profile' && msg.artifact.status === 'draft'"
 									class="artifact-action secondary" @click.stop="reviseArtifact(msg)">
 									修改或补充（可选）
@@ -297,7 +268,7 @@
 								</view>
 								<view v-if="['path', 'daily_plan'].includes(msg.artifact.type) && msg.artifact.status === 'imported'"
 									class="artifact-action secondary" @click.stop="generateStudyResources(msg)">
-									生成个性化学习资料
+									生成学习资料
 								</view>
 								<view v-if="msg.artifact.type === 'study_resources' && msg.artifact.status === 'imported'"
 									class="artifact-action secondary" @click.stop="openCoursePractice(msg.artifact.payload.courseName)">
@@ -309,7 +280,9 @@
 				</view>
 			</view>
 
-			<view :id="scrollAnchorId" class="scroll-bottom-anchor"></view>
+			<ProjectChat v-if="projectMode" :key="projectEpoch" ref="projectChat" :entry="projectEntry"
+                @messages="restoreProjectMessages" @ready="isLoadingSession=false" @scroll="scrollToBottom()" />
+            <view :id="scrollAnchorId" class="scroll-bottom-anchor"></view>
 		</scroll-view>
 
 		<view v-if="hasUnseenReply && !atChatBottom" :style="{bottom: (inputHeight + 12) + 'px'}" class="latest-message-button"
@@ -328,12 +301,33 @@
                 <button :disabled="isSending" @click="dismissedRelatedSession=currentSessionId">仍然新建</button>
             </view>
 
-			<view v-if="activeRunId || waitingNative || asideSessionId" class="native-task-actions">
-				<text v-if="activeRunId && isSending">答疑或规划处理中</text>
+			<view v-if="activeRunConflict" class="active-run-conflict-banner">
+				<view class="conflict-head">
+					<text class="conflict-title">进行中任务已满（{{ activeRunConflict.activeCount }}/{{ activeRunConflict.activeLimit }}）</text>
+					<text class="conflict-dismiss" @click="activeRunConflict = null">收起</text>
+				</view>
+				<text class="conflict-desc">{{ activeRunConflict.message }}</text>
+				<view v-if="activeRunConflict.activeRuns.length" class="conflict-runs">
+					<view v-for="run in activeRunConflict.activeRuns" :key="run.runId" class="conflict-run-item">
+						<view class="conflict-run-copy">
+							<text class="conflict-run-title">{{ run.title }}</text>
+							<text class="conflict-run-status">{{ conflictRunStatusLabel(run.status) }}</text>
+						</view>
+						<button class="conflict-cancel-btn" :disabled="Boolean(cancellingConflictRunId)"
+							@click="cancelConflictRun(run.runId)">
+							{{ cancellingConflictRunId === run.runId ? '取消中…' : '取消任务' }}
+						</button>
+					</view>
+				</view>
+			</view>
+
+			<view v-if="!projectMode && (activeRunId || waitingNative || asideSessionId || isSending)" class="native-task-actions">
+				<text v-if="isSending">星图正在回复</text>
+				<button v-if="isSending" @click="stopCurrentOutput">停止输出</button>
 				<button v-if="activeRunId" :disabled="cancellingRun" @click="cancelActiveRun">{{ cancellingRun ? '正在取消' : '取消任务' }}</button>
 				<button v-else-if="waitingNative" :disabled="isSending" @click="sendTaskControl('取消当前任务')">取消任务</button>
-				<button v-if="waitingNative && !activeRunId" :disabled="isSending" @click="sendTaskControl('继续')">继续任务</button>
 				<button v-if="waitingProfile && !asideSessionId" :disabled="isSending" @click="startQaAside">暂去答疑</button>
+                <button v-if="waitingProfile && currentEventId && ['materials', 'profileDetail'].includes(pendingAnswerField)" :disabled="isSending" @click="openProfileMaterials()">关联学习资料</button>
                 <button v-if="pendingAnswerField==='profileDetail' && waitingNative" :disabled="isSending" @click="sendTaskControl('跳过这题')">跳过这题</button>
 				<button v-if="asideSessionId" :disabled="isSending" @click="returnToProfile">返回画像</button>
 			</view>
@@ -355,7 +349,7 @@
 					<view class="chat-inline">
 						<textarea class="chat-auto-input" v-model="inputText"
 							:placeholder="canEnterText ? '请输入学习诉求，或点击 + 选择智能体操作' : '请点击右侧 + 选择操作'"
-							:disabled="!canEnterText || isSending" confirm-type="send" :maxlength="-1"
+							:disabled="!canEnterText || isSending" confirm-type="send" @confirm="sendMessage" :maxlength="projectMode ? 12000 : -1"
 							:show-confirm-bar="false" auto-height />
 
 						<view v-if="!inputText.trim()" class="btn-submit plus-button"
@@ -424,8 +418,20 @@
 					</view>
 				</view>
 				<scroll-view class="task-picker-scroll" scroll-y>
-					<view v-if="selectableTasks.length" class="task-option-grid">
-						<view class="task-option" v-for="task in selectableTasks" :key="task.taskId"
+					<view v-if="taskPickerLoading" class="task-picker-empty">
+						<text class="task-picker-empty-title">正在读取学习画像与项目…</text>
+					</view>
+					<view v-else-if="taskPickerError && !selectableTasks.length" class="task-picker-empty">
+						<text class="task-picker-empty-title">读取失败</text>
+						<text class="task-picker-empty-desc">{{ taskPickerError }}</text>
+						<view class="task-picker-retry" @click="openTaskPicker(pendingMode, { force: true })">重试</view>
+					</view>
+					<view v-else-if="selectableTasks.length" class="task-option-grid">
+						<view v-if="taskPickerError" class="task-picker-warn">
+							<text>{{ taskPickerError }}</text>
+							<text class="task-picker-warn-retry" @click="openTaskPicker(pendingMode, { force: true })">重试</text>
+						</view>
+						<view class="task-option" v-for="task in selectableTasks" :key="task.projectId || task.taskId"
 							hover-class="task-option--pressed" @click="chooseTask(task)">
 							<view class="task-option-icon">
 								<up-icon name="file-text" size="22" color="#4774bd"></up-icon>
@@ -440,7 +446,7 @@
 								</view>
 								<view class="task-option-meta">
 									<up-icon name="clock" size="12" color="#919bab"></up-icon>
-									<text>创建于 {{ formatTaskTime(task.createTime) }}</text>
+									<text>{{ task._source === 'v2' ? '更新于 ' : '创建于 ' }}{{ formatTaskTime(task.updateTime || task.createTime, task.timezone || task.timeZone) }}</text>
 								</view>
 							</view>
 							<view class="task-option-arrow">
@@ -452,13 +458,15 @@
 						<view class="task-picker-empty-icon">
 							<up-icon name="file-text" size="27" color="#7790b4"></up-icon>
 						</view>
-						<text class="task-picker-empty-title">暂无符合条件的阶段任务</text>
-						<text class="task-picker-empty-desc">完成当前步骤后，可在这里继续选择任务</text>
+						<text class="task-picker-empty-title">暂无可选的学习画像或项目</text>
+						<text class="task-picker-empty-desc">你可以先在星图发起一次学习规划对话，生成学习画像后再继续</text>
+						<view class="task-picker-retry" @click="startNewProfileFromPicker">去构建学习画像</view>
 					</view>
 				</scroll-view>
 			</view>
 		</view>
 
+        <ProfileMaterialPicker :open="showProfileMaterials" :course-name="profileMaterialCourse" :selected-ids="profileMaterialIds" @close="closeProfileMaterials" @confirm="submitProfileMaterials" />
 		<ProfileAnswerPicker :open="showAnswerPicker" :field="pendingAnswerField" @close="closeAnswerPicker" @confirm="submitPickerAnswer" />
 		<view v-if="pendingAdaptation" class="adaptation-mask" @touchmove.stop>
 			<view class="adaptation-sheet" @click.stop>
@@ -550,17 +558,20 @@
 					<text class="drawer-title">历史会话</text>
 				</view>
 
-				<view class="new-chat-btn" @click="createNewSession">
+				<view class="new-chat-btn" @click="startProject()">
 					<up-icon name="plus" color="#1a1a1a" size="18"></up-icon>
 					<text class="new-chat-text">开启新对话</text>
 				</view>
 
 				<scroll-view class="session-list" scroll-y="true">
-					<view class="session-item" v-for="session in sessionList" :key="session.id"
-						:class="{ 'active': currentSessionId === session.id }" @click="switchSession(session)">
+					<view class="session-item" v-for="session in allSessions" :key="session.id"
+						:class="{ 'active': currentSessionId === session.id }" @click="openHistoryItem(session)">
 						<up-icon name="chat" :color="currentSessionId === session.id ? '#1a1a1a' : '#888'"
 							size="20"></up-icon>
-						<view class="session-title">{{ session.title }}</view>
+						<view class="session-main">
+							<view class="session-title">{{ session.title }}</view>
+							<text v-if="session.updatedAt || session.updated" class="session-time">{{ formatTaskTime(session.updatedAt || session.updated, session.timezone || session.timeZone) }}</text>
+						</view>
 						<view class="session-delete" @click.stop="confirmDeleteSession(session)">
 							<up-icon name="trash" size="17" color="#a0a0a0"></up-icon>
 						</view>
@@ -589,6 +600,12 @@
 </template>
 
 <script setup>
+import ProjectChat from './ProjectChat.vue';
+import { hasChatHandoff } from '@/utils/chatHandoff.js';
+import { listProjects, getProject } from '@/api/v2/index.js';
+import { openReview, openProject, openReport, consumeChatHandoff } from '@/utils/nav.js';
+import { formatLocalDateTime } from '@/utils/format.js';
+const projectMode=ref(true), projectEntry=ref({}), projectEpoch=ref(0), projectChat=ref(null);
 const openCitation = citation => {
 	const reference = citation.sourceType === 'course_knowledge_point' ? citation : {
 		sourceType: citation.sourceType, materialId: citation.materialId, version: citation.version,
@@ -644,13 +661,21 @@ import {
 		getStageTaskDetailApi
 	} from '@/api/task.js';
 	import { recordProfileVersionPlanningActionApi } from '@/api/profile.js';
-	import LearningPathTimeline from '@/components/LearningPathTimeline.vue';
+	import PathArtifactCard from '@/components/PathArtifactCard.vue';
 	import StudyDayDetails from '@/components/StudyDayDetails.vue';
 	import StudyBundlePreview from '@/components/StudyBundlePreview.vue';
 	import { getQuestionSetsApi } from '@/api/library.js';
 	import ChatPhotoImage from '@/components/ChatPhotoImage.vue';
 	import ProfileAnswerPicker from '@/components/ProfileAnswerPicker.vue';
+    import ProfileArtifactCard from '@/components/ProfileArtifactCard.vue';
+    import ProfileMaterialPicker from '@/components/ProfileMaterialPicker.vue';
 	import TimeBackground from '@/components/TimeBackground.vue';
+	import {
+		openStudyDay as navigateToStudyDay,
+		parseChatSessionQuery,
+		shouldAppendFollowUpMessage,
+		extractActiveRunsConflict
+	} from '@/utils/studyDayNav.js';
 
 	// --- UI 状态控制 ---
 	const showDrawer = ref(false);
@@ -660,6 +685,10 @@ import {
 	const isSending = ref(false);
 	const activeRunId = ref('');
 	const cancellingRun = ref(false);
+	const activeRunConflict = ref(null);
+	const cancellingConflictRunId = ref('');
+	const pendingRouteSessionId = ref('');
+	let lastHandledRouteSessionId = '';
 	const asideSessionId = ref('');
 	const qaSourceLabels = { MATERIAL_LIBRARY: '资料库依据', COURSE_MATERIAL: '课程资料依据', MODEL_UNGROUNDED: '模型回答 · 无资料依据' };
 	const qaStatusLabels = { PARTIAL: '部分支持', INSUFFICIENT: '资料不足', CONFLICT: '资料有冲突', PROCESSING: '资料处理中', WITHDRAWN: '已撤回', CANCELLED: '已取消' };
@@ -671,6 +700,8 @@ import {
 		|| (msg.answerStatus === 'UNAVAILABLE' ? qaErrorLabels[msg.answerErrorCode] || '暂无法答疑' : '');
 	const showOperationPanel = ref(false);
 	const showTaskPicker = ref(false);
+	const taskPickerLoading = ref(false);
+	const taskPickerError = ref('');
 	const showPathDatePicker = ref(false);
 	const pendingAdaptation = ref(null);
 	const pendingAdaptationTaskId = ref('');
@@ -835,11 +866,11 @@ import {
 
 	const taskModes = ['profile_update', 'path_build', 'path_update', 'daily_plan_build', 'daily_plan_update'];
 	const taskPickerHint = computed(() => {
-		if (pendingMode.value === 'path_build') return '仅展示已有画像但尚未生成路径的任务';
-		if (pendingMode.value === 'path_update') return '选择需要重新规划路径的任务';
-		if (pendingMode.value === 'daily_plan_build') return '仅展示已有路径但尚未生成每日计划的任务';
-		if (pendingMode.value === 'daily_plan_update') return '选择需要调整每日计划的任务';
-		return '选择需要补充或修改画像的任务';
+		if (pendingMode.value === 'path_build') return '选择学习画像或项目，继续核对画像、选资料或构建路径';
+		if (pendingMode.value === 'path_update') return '选择需要调整学习路径的项目';
+		if (pendingMode.value === 'daily_plan_build') return '选择已确认路径的项目，生成或核对每日计划';
+		if (pendingMode.value === 'daily_plan_update') return '选择需要调整每日计划的项目';
+		return '选择需要补充或修改画像的项目';
 	});
 	const adaptationActionMap = {
 		path_build: {
@@ -945,17 +976,14 @@ import {
 			return;
 		}
 		const modeValue = option.value;
+        if(modeValue==='profile_build'){
+            startProject();
+            startQuickShortcut('plan');
+            return;
+        }
+        if(projectMode.value)createNewSession();
 		showOperationPanel.value = false;
 		currentEventId.value = null;
-		if (modeValue === 'path_build' && pendingPathDateTask.value) {
-			currentDraftArtifactId.value = '';
-			draftBeingEdited.value = null;
-			openPathDatePicker(pendingPathDateTask.value, { resetDates: false });
-			return;
-		}
-		selectedTask.value = null;
-		currentDraftArtifactId.value = '';
-		draftBeingEdited.value = null;
 		if (modeValue === 'learning_qa') {
 			openCourseQa();
 			return;
@@ -1004,10 +1032,46 @@ import {
     const relatedProfileTasks=ref([]), dismissedRelatedSession=ref('');
     const continueRelatedTask=async task=>{await selectStageTaskApi(task.taskId);uni.navigateTo({url:`/pages/profile/profile-detail?profileId=${encodeURIComponent(task.profileId)}`});};
     const updateRelatedTask=async task=>{if(isSending.value)return;createNewSession();await sendOperationCommand('profile_update',task);};
+    const showProfileMaterials=ref(false), profileMaterialIds=ref([]), profileMaterialCourse=ref(''), profileMaterialArtifact=ref(null);
+    const resetProfileMaterials=()=>{
+        showProfileMaterials.value=false;
+        profileMaterialIds.value=[];
+        profileMaterialCourse.value='';
+        profileMaterialArtifact.value=null;
+    };
+    const closeProfileMaterials=()=>{
+        if(!showProfileMaterials.value)return;
+        showProfileMaterials.value=false;
+        if(!showAnswerPicker.value && !showTaskPicker.value && !pendingAdaptation.value){
+            uni.showTabBar({animation:true,fail:()=>{}});
+        }
+    };
+    const openProfileMaterials=(message=null)=>{
+        if(isSending.value)return;
+        closeAnswerPicker();
+        profileMaterialArtifact.value=message?.artifact?.artifactId || null;
+        if(message?.artifact?.payload){
+            profileMaterialCourse.value=message.artifact.payload.courseName || '';
+            profileMaterialIds.value=(message.artifact.payload.linkedMaterials || []).map(item=>item.materialId);
+        }
+        showProfileMaterials.value=true;
+        uni.hideTabBar({animation:true,fail:()=>{}});
+    };
+    const submitProfileMaterials=async({ids,titles})=>{
+        const sourceArtifactId=profileMaterialArtifact.value;
+        closeProfileMaterials();
+        const content=ids.length?`使用我选的学习资料：${titles.join('、')}`:'暂时不关联资料，先根据我的描述继续。';
+        const mode=sourceArtifactId?'profile_update':currentMode.value;
+        await dispatchMessage({content,mode,startOperation:false,profileMaterialIds:ids,sourceArtifactId});
+        profileMaterialArtifact.value=null;
+    };
 	const pendingAnswerField = ref('');
 	const showAnswerPicker = ref(false);
 	const syncAnswerControl = (context) => {
 		pendingAnswerField.value = context?.field || '';
+        profileMaterialCourse.value=context?.courseName || '';
+        try{profileMaterialIds.value=JSON.parse(context?.linkedMaterialIds || '[]');}catch{profileMaterialIds.value=[];}
+        if(!context?.eventId)showProfileMaterials.value=false;
         try{relatedProfileTasks.value=JSON.parse(context?.relatedTasks || '[]');}catch{relatedProfileTasks.value=[];}
 		showAnswerPicker.value = Boolean(context?.eventId && ['deadline','dailyMinutes','weekendMinutes'].includes(context?.field));
 		if(showAnswerPicker.value) { uni.hideKeyboard(); uni.hideTabBar({fail:()=>{}}); }
@@ -1027,14 +1091,80 @@ import {
 	const pageLoginSession = getChatHandoffSession();
 
 	// 计算当前显示的标题
-	const currentSessionTitle = computed(() => {
+	const projectSessions = ref([]);
+    const allSessions = computed(() => [...projectSessions.value,...sessionList.value]);
+    const projectTitle = ref('');
+    function startProject(entry={}) {
+        if (isSending.value) return;
+        createNewSession();
+        projectTitle.value=entry.projectTitle || entry.title || '';
+        projectMode.value=true;
+        projectEntry.value=entry;
+        projectEpoch.value++;
+        inputText.value=entry.question || '';
+        isLoadingSession.value=Boolean(entry.projectId || entry.sessionId);
+    }
+    function restoreProjectMessages({sid,turns}) {
+        if(!projectMode.value)return;
+        currentSessionId.value=sid;
+        messageList.value=turns.flatMap(t=>[
+            {role:'user',content:t.user},
+            {role:'assistant',content:t.assistant}
+        ]);
+        scrollToBottom({force:true,animated:false});
+    }
+    async function openHistory(){
+        showDrawer.value=true;
+        if(!getChatHandoffSession())return;
+        void fetchSessionList();
+        try{
+            const res=await getChatSessionsApi({}, {v2:true});
+            projectSessions.value=res.data.map(s=>({...s,id:s.sessionId,title:s.title||'学习对话',updatedAt:s.updatedAt||s.updated||'',timezone:s.timezone||'Asia/Shanghai',v2:true}));
+        }catch(e){
+            uni.showToast({title:e.message||'读取学习会话失败',icon:'none'});
+        }
+    }
+    function openHistoryItem(session){
+        if(isSending.value||isLoadingSession.value)return;
+        if(session.v2)startProject(session);
+        else switchSession(session);
+    }
+    async function sendProjectMessage(content){
+        if(!getChatHandoffSession()){uni.navigateTo({url:'/pages/login/login'});return;}
+        if(isLoadingSession.value || !projectChat.value || projectChat.value.busy)return;
+        isSending.value=true;
+        inputText.value='';
+        showOperationPanel.value=false;
+        const pos=messageList.value.length;
+        messageList.value.push({role:'user',content},{role:'assistant',pending:true,content:''});
+        scrollToBottom({force:true});
+        try{
+            const result=await projectChat.value.send(content);
+            if(!result || !projectMode.value)return;
+            currentSessionId.value=result.sessionId;
+            projectTitle.value=result.pending?.projectTitle || projectTitle.value || content.slice(0,18);
+            messageList.value[pos+1]={role:'assistant',content:result.message};
+        }catch(e){
+            messageList.value.splice(pos,2);
+            inputText.value=content;
+            uni.showToast({title:e.message||'消息发送失败，请重试',icon:'none'});
+        }finally{
+            isSending.value=false;
+            scrollToBottom();
+        }
+    }
+    const currentSessionTitle = computed(() => {
+        if(projectMode.value)return projectTitle.value;
 		if (!currentSessionId.value) return '';
 		const session = sessionList.value.find(s => s.id === currentSessionId.value);
 		return session ? session.title : 'Intelli-Agent';
 	});
 
 	// 页面加载
-	onMounted(() => {
+	onMounted(async () => {
+		if(projectMode.value) return;
+        const openedFromRoute = await openRouteSessionIfNeeded();
+		if (openedFromRoute) return;
 		fetchSessionList();
 		void restoreAfterReload();
 	});
@@ -1214,8 +1344,70 @@ import {
 		await switchSession(session);
 	};
 
+	const conflictRunStatusLabel = status => ({
+		RUNNING: '运行中',
+		QUEUED: '排队中',
+		PENDING: '处理中',
+		WAITING_INPUT: '等待输入',
+		WAITING_CONFIRMATION: '待确认',
+		PAUSED: '已暂停'
+	}[String(status || '').toUpperCase()] || '进行中');
+
+	const cancelConflictRun = async (runId) => {
+		if (!runId || cancellingConflictRunId.value) return;
+		cancellingConflictRunId.value = runId;
+		try {
+			await cancelAgentRunApi(runId);
+			if (activeRunConflict.value) {
+				const remaining = activeRunConflict.value.activeRuns.filter(item => item.runId !== runId);
+				const nextCount = Math.max(0, Math.min(remaining.length, (activeRunConflict.value.activeCount || 1) - 1));
+				if (!remaining.length || nextCount < activeRunConflict.value.activeLimit) {
+					activeRunConflict.value = null;
+					uni.showToast({ title: '已取消占用任务，可继续对话', icon: 'none' });
+				} else {
+					activeRunConflict.value = {
+						...activeRunConflict.value,
+						activeCount: nextCount,
+						activeRuns: remaining
+					};
+					uni.showToast({ title: '已取消该任务，请继续释放槽位', icon: 'none' });
+				}
+			}
+		} catch {
+			// request layer handles error toast
+		} finally {
+			cancellingConflictRunId.value = '';
+		}
+	};
+
+	const openRouteSessionIfNeeded = async () => {
+		const targetSessionId = pendingRouteSessionId.value;
+		if (!targetSessionId) return false;
+		pendingRouteSessionId.value = '';
+		lastHandledRouteSessionId = targetSessionId;
+		const loginSession = getChatHandoffSession();
+		const listed = await fetchSessionList();
+		if (loginSession !== getChatHandoffSession()) return true;
+		if (!listed) {
+			createNewSession();
+			uni.showToast({ title: '会话列表读取失败，已为你新建对话', icon: 'none' });
+			return true;
+		}
+		const target = sessionList.value.find(item => item.id === targetSessionId);
+		if (!target) {
+			createNewSession();
+			uni.showToast({ title: '未找到指定会话或无权访问，已为你新建对话', icon: 'none' });
+			return true;
+		}
+		await switchSession(target);
+		return true;
+	};
+
 	onLoad((options) => {
 		if (options?.mode && options?.taskId) putChatHandoff('task', { mode: options.mode, taskId: options.taskId });
+		const href = typeof window !== 'undefined' ? window.location.href : '';
+		const sid = parseChatSessionQuery(options, href);
+		if (sid) { pendingRouteSessionId.value = sid; projectMode.value=false; }
 	});
 
 	onShow(() => {
@@ -1226,10 +1418,29 @@ import {
 			return;
 		}
 		isPageVisible.value = true;
-		clearStarChatBadge();
-		if (pendingAdaptation.value) {
+        clearStarChatBadge();
+        const handoff = consumeChatHandoff();
+        if (handoff) {
+            startProject(handoff);
+        } else if(hasChatHandoff() || pendingRouteSessionId.value) {
+            if(projectMode.value)createNewSession();
+        }
+        if (projectMode.value) {
+            if(!handoff) projectChat.value?.refresh();
+            return;
+        }
+		if (pendingAdaptation.value || showProfileMaterials.value) {
 			uni.hideTabBar({ animation: true, fail: () => {} });
 		}
+		// #ifdef H5
+		if (typeof window !== 'undefined') {
+			const sid = parseChatSessionQuery({}, window.location.href);
+			if (sid && sid !== lastHandledRouteSessionId && sid !== currentSessionId.value) {
+				pendingRouteSessionId.value = sid;
+				void openRouteSessionIfNeeded();
+			}
+		}
+		// #endif
 		applyPendingPhotoQaSubmission();
 		restorePendingAdaptationFromMessages();
 		void applyPendingChatContext();
@@ -1242,7 +1453,7 @@ import {
 
 	onHide(() => {
 		isPageVisible.value = false;
-		if (pendingAdaptation.value) {
+		if (pendingAdaptation.value || showProfileMaterials.value) {
 			uni.showTabBar({ animation: true, fail: () => {} });
 		}
 	});
@@ -1277,6 +1488,7 @@ import {
 
 	// 1. 新建对话
 	const createNewSession = () => {
+        if(!isSending.value){projectMode.value=false;isLoadingSession.value=false;}
 		if (isSending.value) {
 			uni.showToast({
 				title: '智能体正在处理中',
@@ -1293,6 +1505,7 @@ import {
 		currentSourceProfileVersionId.value = '';
 		currentDraftArtifactId.value = '';
 		draftBeingEdited.value = null;
+		resetProfileMaterials();
 		showOperationPanel.value = false;
 		inputText.value = '';
 		autoFollowMessages.value = true;
@@ -1310,13 +1523,16 @@ import {
 			});
 			return;
 		}
-		currentSessionId.value = session.id;
+		projectMode.value=false;
+        currentSessionId.value = session.id;
 		currentEventId.value = null;
 		currentMode.value = '';
 		selectedTask.value = null;
 		pendingPathDateTask.value = null;
 		pendingPathSourceProfileVersionId.value = '';
 		currentSourceProfileVersionId.value = '';
+		activeRunConflict.value = null;
+		resetProfileMaterials();
 		showOperationPanel.value = false;
 		showDrawer.value = false;
 		autoFollowMessages.value = true;
@@ -1356,6 +1572,7 @@ import {
 	const sendMessage = async () => {
 		if (!inputText.value.trim() || isSending.value) return;
 		const userMsg = inputText.value.trim();
+        if(projectMode.value)return sendProjectMessage(userMsg);
 		if (currentMode.value === 'learning_qa' && selectedQaCourse.value) {
 			inputText.value = '';
 			return await dispatchMessage({
@@ -1399,11 +1616,12 @@ import {
 		if (!session || deleteSessionSubmitting.value) return;
 		deleteSessionSubmitting.value = true;
 		try {
-			await deleteChatSessionApi(session.id);
+			await deleteChatSessionApi(session.id,{v2:!!session.v2});
+            projectSessions.value=projectSessions.value.filter(s=>s.id!==session.id);
 			sessionList.value = sessionList.value.filter(item => item.id !== session.id);
 			deleteSessionTarget.value = null;
 			if (currentSessionId.value === session.id) {
-				createNewSession();
+                startProject();
 			}
 			uni.showToast({ title: '已删除', icon: 'success' });
 		} catch (error) {
@@ -1425,6 +1643,7 @@ import {
 		selectedTask.value = task;
 		currentDraftArtifactId.value = '';
 		draftBeingEdited.value = null;
+		resetProfileMaterials();
 		currentSourceProfileVersionId.value = context?.sourceProfileVersionId || '';
 		return await dispatchMessage({
 			content: schedule
@@ -1541,6 +1760,7 @@ import {
 		selectedTask.value = null;
 		currentDraftArtifactId.value = '';
 		draftBeingEdited.value = null;
+		resetProfileMaterials();
 		showOperationPanel.value = false;
 
 		// #ifdef APP-PLUS
@@ -1587,7 +1807,8 @@ import {
 		autoAdjust = false,
 		sourceProfileVersionId = null,
 		courseKnowledgeId = null,
-		planningInput = null
+		planningInput = null,
+        profileMaterialIds = null
 	}) => {
 		if (!content?.trim() || isSending.value) return false;
 		const eventId = startOperation ? null : currentEventId.value;
@@ -1683,6 +1904,7 @@ import {
 				pathStartDate,
 				pathEndDate,
 				planningInput,
+                profileMaterialIds,
 				autoAdjust,
 				sourceProfileVersionId: linkedProfileVersionId
 			}, {
@@ -1704,6 +1926,8 @@ import {
 			await waitForTyping();
 
 			const data = res.data || {};
+			activeRunConflict.value = null;
+			if(inputText.value===content)inputText.value='';
 
 			if (data.sessionId) {
 				currentSessionId.value = data.sessionId;
@@ -1741,7 +1965,7 @@ import {
 				await restoreEventContext(data.eventId);
 			}
 			notifyResultReady();
-			if (revisingDraft && !data.needReply && data.assistantMessage?.artifact) {
+			if ((revisingDraft || profileMaterialIds!==null) && sourceArtifactId && (data.needReply || data.assistantMessage?.artifact)) {
 				const sourceMessage = messageList.value.find(item =>
 					item.artifact?.artifactId === sourceArtifactId
 				);
@@ -1761,7 +1985,11 @@ import {
 				const index = messageList.value.indexOf(userMessage);
 				if (index >= 0) messageList.value.splice(index, 1);
 			}
-			const errorMessage = getErrorMessage(error);
+			const conflict = extractActiveRunsConflict(error);
+			if (conflict) {
+				activeRunConflict.value = conflict;
+			}
+			const errorMessage = conflict?.message || getErrorMessage(error);
 			if (!startOperation) {
 				inputText.value = content;
 			} else {
@@ -1784,29 +2012,136 @@ import {
 		}
 	};
 
+	const V2_PICKER_ACTION_HINTS = {
+		PROFILING: '画像采集中 · 继续对话',
+		PROFILE_REVIEW: '画像待确认 · 去核对',
+		MATERIALS: '画像已确认 · 选资料/生成路径',
+		DESIGNING: '路径生成中 · 查看进度',
+		PATH_REVIEW: '路径待确认 · 去核对',
+		PLANNING: '每日计划生成中 · 查看进度',
+		PLAN_REVIEW: '计划待确认 · 去核对',
+		ACTIVE: '进行中 · 查看或调整',
+		PAUSED: '已暂停 · 去恢复',
+		ARCHIVED: '已归档 · 只读查看',
+		COMPLETED: '已完成 · 查看总结'
+	};
+
+	const V2_MODE_PRIORITY = {
+		path_build: { PROFILE_REVIEW: 1, MATERIALS: 2, PROFILING: 3, DESIGNING: 4, PATH_REVIEW: 5, PLANNING: 6, PLAN_REVIEW: 7, ACTIVE: 8, PAUSED: 9, COMPLETED: 10, ARCHIVED: 11 },
+		profile_update: { PROFILING: 1, PROFILE_REVIEW: 2, MATERIALS: 3, ACTIVE: 4, PATH_REVIEW: 5, PLAN_REVIEW: 6, DESIGNING: 7, PLANNING: 8, PAUSED: 9, COMPLETED: 10, ARCHIVED: 11 },
+		path_update: { PATH_REVIEW: 1, ACTIVE: 2, PLAN_REVIEW: 3, PLANNING: 4, MATERIALS: 5, PROFILE_REVIEW: 6, PROFILING: 7, DESIGNING: 8, PAUSED: 9, COMPLETED: 10, ARCHIVED: 11 },
+		daily_plan_build: { PATH_REVIEW: 1, PLANNING: 2, PLAN_REVIEW: 3, MATERIALS: 4, DESIGNING: 5, PROFILE_REVIEW: 6, PROFILING: 7, ACTIVE: 8, PAUSED: 9, COMPLETED: 10, ARCHIVED: 11 },
+		daily_plan_update: { PLAN_REVIEW: 1, ACTIVE: 2, PLANNING: 3, PATH_REVIEW: 4, MATERIALS: 5, PROFILE_REVIEW: 6, PROFILING: 7, DESIGNING: 8, PAUSED: 9, COMPLETED: 10, ARCHIVED: 11 }
+	};
+
 	const openTaskPicker = async (mode, options = {}) => {
 		if (isSending.value && !options.force) return;
 		pendingMode.value = mode;
 		showTaskPicker.value = true;
+		taskPickerLoading.value = true;
+		taskPickerError.value = '';
 		uni.hideTabBar({ animation: true, fail: () => {} });
 		selectableTasks.value = [];
-		try {
-			const res = await getStageTasksApi({ purpose: mode });
-			selectableTasks.value = res.data || [];
-		} catch (error) {
-			selectableTasks.value = [];
+
+		const [v2Res, legacyRes] = await Promise.allSettled([
+			listProjects(),
+			getStageTasksApi({ purpose: mode })
+		]);
+
+		const items = [];
+		const errors = [];
+
+		if (v2Res.status === 'fulfilled') {
+			const priMap = V2_MODE_PRIORITY[mode] || V2_MODE_PRIORITY.path_build;
+			const v2Items = (v2Res.value?.items || []).map(p => ({
+				...p,
+				_source: 'v2',
+				_priority: priMap[p.status] || 50,
+				actionHint: V2_PICKER_ACTION_HINTS[p.status] || p.statusLabel || '继续学习'
+			}));
+			v2Items.sort((a, b) => a._priority - b._priority);
+			items.push(...v2Items);
+		} else {
+			errors.push('新版学习项目读取失败');
 		}
+
+		if (legacyRes.status === 'fulfilled') {
+			const legacyItems = (legacyRes.value?.data || []).map(t => ({
+				...t,
+				_source: 'legacy'
+			}));
+			items.push(...legacyItems);
+		} else if (v2Res.status !== 'fulfilled') {
+			errors.push('历史任务读取失败');
+		}
+
+		selectableTasks.value = items;
+		if (errors.length) {
+			taskPickerError.value = errors.join('；') + '，请点击重试';
+		}
+		taskPickerLoading.value = false;
 	};
 
 	const closeTaskPicker = () => {
 		showTaskPicker.value = false;
 		pendingMode.value = '';
+		taskPickerError.value = '';
 		uni.showTabBar({ animation: true, fail: () => {} });
 	};
 
-	const chooseTask = (task) => {
+	const startNewProfileFromPicker = () => {
+		closeTaskPicker();
+		startProject();
+		startQuickShortcut('plan');
+	};
+
+	const chooseTask = async (task) => {
 		const mode = pendingMode.value;
 		closeTaskPicker();
+		if (task?._source === 'v2' && task?.projectId) {
+			uni.showLoading({ title: '同步项目状态…', mask: true });
+			try {
+				const latest = await getProject(task.projectId);
+				uni.hideLoading();
+				const status = String(latest.status || '').toUpperCase();
+				if (status === 'PAUSED' || status === 'ARCHIVED') {
+					openProject({ projectId: latest.projectId });
+					return;
+				}
+				if (status === 'COMPLETED') {
+					if (mode === 'profile_update' || mode === 'path_update' || mode === 'daily_plan_update') {
+						openProject({ projectId: latest.projectId });
+					} else {
+						openReport({ projectId: latest.projectId, scope: 'final' });
+					}
+					return;
+				}
+				if (['PROFILE_REVIEW', 'PATH_REVIEW', 'PLAN_REVIEW'].includes(status)) {
+					if (latest.pending?.draftId && latest.pending?.kind) {
+						openReview({
+							projectId: latest.projectId,
+							draftId: latest.pending.draftId,
+							kind: latest.pending.kind
+						});
+						return;
+					}
+				}
+				if (status === 'ACTIVE' && (mode === 'path_build' || mode === 'daily_plan_build')) {
+					openProject({ projectId: latest.projectId });
+					return;
+				}
+				startProject({
+					projectId: latest.projectId,
+					sessionId: latest.sessionId || '',
+					projectTitle: latest.title || task.title || '',
+					intentMode: mode
+				});
+			} catch (err) {
+				uni.hideLoading();
+				uni.showToast({ title: err?.message || '项目状态同步失败，请重试', icon: 'none' });
+			}
+			return;
+		}
 		if (mode === 'path_build') {
 			openPathDatePicker(task);
 			return;
@@ -2209,21 +2544,28 @@ import {
 					artifact.type === 'path' ? 'REPLAN_PATH' : 'REPLAN_DAILY_PLAN'
 				);
 			}
-			if (importData.followUpMessage) {
+			if (shouldAppendFollowUpMessage(messageList.value, importData)) {
 				messageList.value.push(importData.followUpMessage);
 				scrollToBottom();
 			}
-			uni.showToast({
-				title: artifact.type === 'study_resources' ? '已保存到学习路径' : artifact.type === 'profile'
+			const importToastTitle = importData.reused === true
+				? '该内容已导入，已为你复用'
+				: artifact.type === 'study_resources' ? '已保存到学习路径' : artifact.type === 'profile'
 					? '已导入阶段任务'
 					: artifact.type === 'daily_plan'
 						? '已导入每日计划'
-						: '已导入学习路径',
+						: '已导入学习路径';
+			uni.showToast({
+				title: importToastTitle,
 				icon: 'success'
 			});
 		} catch (error) {
 			await hideLoadingIfShown();
-			const errorMessage = getErrorMessage(error);
+			const conflict = extractActiveRunsConflict(error);
+			if (conflict) {
+				activeRunConflict.value = conflict;
+			}
+			const errorMessage = conflict?.message || getErrorMessage(error);
 			appendAssistantErrorMessage(errorMessage || '导入失败，请重新尝试');
 			uni.showToast({
 				title: errorMessage || '导入失败',
@@ -2236,6 +2578,36 @@ import {
 			openAdaptationPanel(adaptationContext.recommendation, adaptationContext.importData, artifact);
 		}
 	};
+
+    const canOpenArtifactStudyDay = (artifact, plan) => {
+        if (!artifact || artifact.status !== 'imported' || !plan) return false;
+        const hasPlanLocator = Boolean(plan.dailyPlanId || plan.id || plan.date || plan.planDate);
+        const hasProfileLocator = Boolean(artifact.payload?.profileId || artifact.targetTaskId);
+        return hasPlanLocator && hasProfileLocator;
+    };
+
+    const openArtifactStudyDay = async (artifact, plan, itemId = '') => {
+        try {
+            const dailyPlanId = plan?.dailyPlanId || plan?.id || '';
+            const date = plan?.date || plan?.planDate || '';
+            let profileId = artifact?.payload?.profileId || '';
+            if (!profileId && artifact?.targetTaskId) {
+                profileId = (await getStageTaskDetailApi(artifact.targetTaskId)).data?.profileId || '';
+            }
+            if (!profileId || (!dailyPlanId && !date)) {
+                uni.showToast({ title: '该计划缺少定位标识，请在学习路径中打开', icon: 'none' });
+                return;
+            }
+            navigateToStudyDay({
+                profileId,
+                dailyPlanId,
+                date,
+                itemId: itemId || plan?.itemId || plan?.learningItemId || ''
+            });
+        } catch (error) {
+            uni.showToast({ title: error?.message || '无法打开该学习日，请检查权限或重试', icon: 'none' });
+        }
+    };
 
 	const confirmGenerateDailyPlan = (message) => {
 		const artifact = message.artifact;
@@ -2308,7 +2680,11 @@ import {
 			fetchSessionList();
 		} catch (error) {
 			removePendingMessage(pendingMessage);
-			const errorMessage = getErrorMessage(error);
+			const conflict = extractActiveRunsConflict(error);
+			if (conflict) {
+				activeRunConflict.value = conflict;
+			}
+			const errorMessage = conflict?.message || getErrorMessage(error);
 			appendAssistantErrorMessage(errorMessage || '每日计划生成失败，请重新尝试');
 			uni.showToast({
 				title: errorMessage || '每日计划生成失败',
@@ -2341,6 +2717,7 @@ import {
 		currentSourceProfileVersionId.value = '';
 		currentDraftArtifactId.value = '';
 		draftBeingEdited.value = null;
+		resetProfileMaterials();
 		currentEventId.value = null;
 		currentMode.value = '';
 		inputText.value = '';
@@ -2358,7 +2735,7 @@ import {
 	const clearStarChatBadge = () => {
 		uni.removeStorageSync('starChatUnreadCount');
 		uni.removeTabBarBadge({
-			index: 1,
+			index: 2,
 			fail: () => {}
 		});
 	};
@@ -2368,7 +2745,7 @@ import {
 		const unread = Number(uni.getStorageSync('starChatUnreadCount') || 0) + 1;
 		uni.setStorageSync('starChatUnreadCount', unread);
 		uni.setTabBarBadge({
-			index: 1,
+			index: 2,
 			text: String(Math.min(unread, 99)),
 			fail: () => {}
 		});
@@ -2377,15 +2754,12 @@ import {
 	const formatList = (items) => Array.isArray(items) ? (items.length ? items.join('、') : '暂未明确') : '尚未填写';
 	const modeLabel = (mode) => operationOptions.find(item => item.value === mode)?.label || '当前任务';
 	const taskStateText = (task) => {
+		if (task?._source === 'v2') return task.actionHint || task.statusLabel || '学习项目';
 		if (task.hasDailyPlan) return '已有每日计划';
 		if (task.hasPath) return '已有路径';
 		return '仅有画像';
 	};
-	const formatTaskTime = (value) => {
-		if (!value) return '时间未知';
-		const text = String(value).replace('T', ' ');
-		return text.length >= 16 ? text.slice(0, 16) : text;
-	};
+	const formatTaskTime = (value, tz) => formatLocalDateTime(value, '时间未知', tz || 'Asia/Shanghai');
 
 	const formatDateValue = (value) => {
 		if (!value) return '';
@@ -2686,6 +3060,44 @@ import {
             scheduleChatGeometry();
 		});
 	};
+
+	const openArtifactReview = (artifact) => {
+		const kind = artifact?.type === 'path' ? 'path' : artifact?.type === 'daily_plan' ? 'plan' : 'profile';
+		const projectId = artifact?.payload?.projectId || artifact?.projectId || '';
+		const draftId = artifact?.draftId || artifact?.artifactId || '';
+		if (!projectId || !draftId) {
+			uni.showToast({ title: '该草稿缺少项目或草稿编号，请先刷新对话', icon: 'none' });
+			return;
+		}
+		openReview({ kind, projectId, draftId });
+	};
+
+	const stopCurrentOutput = () => {
+		isSending.value = false;
+		messageList.value.forEach((m) => {
+			if (m.streaming || m.pending) {
+				m.streaming = false;
+				m.pending = false;
+				if (!m.content) m.content = '已停止本次输出，当前学习项目与草稿未受影响。';
+			}
+		});
+	};
+
+	const startQuickShortcut = (kind) => {
+		if (kind === 'plan') {
+            if(!projectMode.value)startProject();
+			inputText.value = '我想制定一份学习计划，请帮我建立学习画像。';
+			return;
+		}
+		if (kind === 'materials') {
+			inputText.value = '我想上传并分析课程资料，请帮我提炼重点章节。';
+			return;
+		}
+		if (kind === 'practice') {
+			uni.switchTab({ url: '/pages/library/library' });
+		}
+	};
+
 </script>
 
 <style lang="scss" scoped>
@@ -4177,15 +4589,16 @@ import {
 
 		.artifact-action {
 			flex: 1;
-			padding: 20rpx;
+			padding: 16rpx 12rpx;
 			border-radius: 18rpx;
 			background: linear-gradient(135deg, #6678d9 0%, #53b9b1 100%);
 			color: #fff;
 			box-shadow: 0 10rpx 24rpx rgba(85, 112, 190, 0.22);
 			text-align: center;
-			font-size: 25rpx;
+			font-size: 24rpx;
 			font-weight: 700;
 			letter-spacing: .5rpx;
+			white-space: nowrap;
 		}
 
 		.artifact-action.secondary {
@@ -4507,6 +4920,36 @@ import {
 		margin-top: 9rpx;
 		font-size: 22rpx;
 		color: #929cab;
+	}
+
+	.task-picker-retry {
+		margin-top: 20rpx;
+		padding: 12rpx 32rpx;
+		border-radius: 999rpx;
+		background: #4774bd;
+		color: #ffffff;
+		font-size: 24rpx;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.task-picker-warn {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 14rpx 20rpx;
+		border-radius: 16rpx;
+		background: #fff7e6;
+		border: 1rpx solid #f1d8a7;
+		font-size: 22rpx;
+		color: #9a6500;
+	}
+
+	.task-picker-warn-retry {
+		color: #4774bd;
+		font-weight: 600;
+		margin-left: 16rpx;
+		cursor: pointer;
 	}
 
 	@keyframes task-mask-in {
@@ -5339,4 +5782,21 @@ import {
 <style scoped>
 .related-tasks-notice{padding:18rpx 20rpx;margin:12rpx 0;background:#eef2fa;border-radius:20rpx;font-size:24rpx;color:#455671;max-height:240px;overflow:auto}.related-tasks-notice button{display:inline-flex;font-size:22rpx;margin:8rpx;padding:0 16rpx}.answer-reopen{font-size:24rpx;color:#536b9d}
 .profile-skip-button{display:flex;width:fit-content;align-items:center;justify-content:center;min-height:44px;margin:16rpx 0 0;padding:0 18px;border:1px solid #dbe3f4;border-radius:12px;background:#eef2fa;color:#455d8b;font-size:26rpx;line-height:1.4}.profile-skip-button::after{border:none}.profile-skip-button--pressed{background:#dde6f7;transform:scale(.98)}.profile-skip-button[disabled]{opacity:.55}
+.artifact-legacy-hint{display:block;margin-top:8rpx;font-size:22rpx;color:#8794ab;line-height:1.5}
+.active-run-conflict-banner{margin:0 8px 10px;padding:18rpx 20rpx;border-radius:18rpx;background:#fff5f2;border:1px solid #f2cfc6;color:#6c342b;display:flex;flex-direction:column;gap:12rpx}
+.conflict-head{display:flex;align-items:center;justify-content:space-between;gap:12rpx}
+.conflict-title{font-size:25rpx;font-weight:700;color:#9d382a}
+.conflict-dismiss{font-size:22rpx;color:#8c5a52;cursor:pointer}
+.conflict-desc{font-size:23rpx;line-height:1.5;color:#6c342b}
+.conflict-runs{display:flex;flex-direction:column;gap:10rpx}
+.conflict-run-item{display:flex;align-items:center;justify-content:space-between;gap:14rpx;padding:12rpx 14rpx;border-radius:14rpx;background:#ffffff;border:1px solid #f1d9d2}
+.conflict-run-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:4rpx}
+.conflict-run-title{font-size:24rpx;font-weight:600;color:#2b3850;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conflict-run-status{font-size:21rpx;color:#8d6c65}
+.conflict-cancel-btn{flex-shrink:0;margin:0;min-height:32px;padding:4rpx 18rpx;border-radius:12rpx;background:#fae4df;color:#9d382a;font-size:22rpx;font-weight:600;line-height:2.1}
+.conflict-cancel-btn::after{border:0}
+.conflict-cancel-btn[disabled]{opacity:.55}
+.quick-entry-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:14rpx;margin-top:34rpx;padding:0 24rpx}
+.quick-entry-pill{padding:12rpx 24rpx;border-radius:999rpx;background:rgba(255,255,255,.78);border:1rpx solid rgba(57,82,105,.1);color:#3a4a63;font-size:24rpx;font-weight:500;box-shadow:0 6rpx 18rpx rgba(36,55,73,.05);cursor:pointer}
+.quick-entry-pill:active{opacity:.75}
 </style>

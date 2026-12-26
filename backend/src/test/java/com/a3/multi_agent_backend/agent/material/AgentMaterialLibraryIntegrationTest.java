@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.env-imports=optional:file:./src/test/resources/d1-materials-test.env[.properties]",
         "app.upload-dir=target/test-uploads/d1-materials",
         "agent.material.max-materials-per-user=6",
+        "agent.material.model.vision=false",
         "model.qwen-long.api-key=",
         "model.qwen-vl.api-key=",
         "model.deepseek.api-key="
@@ -257,7 +258,7 @@ class AgentMaterialLibraryIntegrationTest {
                         new byte[]{1, 2, 3})).header("Token", ownerToken))
                 .andExpect(jsonPath("$.code").value(40031));
         mvc.perform(multipart(ROOT).file(new MockMultipartFile("file", "big.txt", "text/plain",
-                        new byte[10 * 1024 * 1024 + 1])).header("Token", ownerToken))
+                        new byte[25 * 1024 * 1024 + 1])).header("Token", ownerToken))
                 .andExpect(jsonPath("$.code").value(40032));
         mvc.perform(multipart(ROOT).file(new MockMultipartFile("file", "empty.txt", "text/plain", new byte[0]))
                         .header("Token", ownerToken))
@@ -330,6 +331,7 @@ class AgentMaterialLibraryIntegrationTest {
         mvc.perform(get(ROOT + "/capabilities").header("Token", ownerToken))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.extensions[0]").value("pdf"))
+                .andExpect(jsonPath("$.data.extensions[1]").value("pptx"))
                 .andExpect(jsonPath("$.data.maxBytes").isNumber())
                 .andExpect(jsonPath("$.data.ocrSupported").value(false))
                 .andExpect(jsonPath("$.data.statuses[0]").value("PROCESSING"));

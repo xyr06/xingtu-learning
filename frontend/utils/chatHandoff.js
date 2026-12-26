@@ -8,6 +8,7 @@ export function putChatHandoff(kind, data, session = getChatHandoffSession()) {
 	return true;
 }
 
+export const hasChatHandoff = () => pending.size > 0;
 export function takeChatHandoff(kind) {
 	const handoff = pending.get(kind);
 	pending.delete(kind);

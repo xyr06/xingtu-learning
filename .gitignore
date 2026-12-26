@@ -24,6 +24,7 @@
 **/.hbuilderx/
 *.log
 .agents/
+.agent-tmp/
 .codex_tmp/
 .playwright-cli/
 tmp/
@@ -50,7 +51,9 @@ config/private-backup/
 # Local collaboration records and generated evaluation results
 /AGENTS.md
 /agent开发/
+/agent优化12.14/
 /evals/reports/
+/docs/agent-roadmap.md
 /docs/project-*.md
 /docs/team-*.md
 /docs/*handoff*.md

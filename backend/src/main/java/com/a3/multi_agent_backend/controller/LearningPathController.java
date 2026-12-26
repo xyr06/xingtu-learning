@@ -24,6 +24,10 @@ public class LearningPathController {
     @Autowired
     private LearningPathService learningPathService;
     @Autowired
+    private com.a3.multi_agent_backend.agent.v2.LegacyPathReader legacyPathReader;
+    @Autowired
+    private com.a3.multi_agent_backend.agent.planning.StudyDayGuide studyDayGuide;
+    @Autowired
     private com.a3.multi_agent_backend.agent.credential.AgentModelConfigService modelConfigs;
 
     @PostMapping("/generate")
@@ -37,13 +41,28 @@ public class LearningPathController {
     public BaseResponse<Map<String, Object>> getCurrentPath(
             @RequestParam(required = false) String profileId) {
 
+        var projection=legacyPathReader.read(profileId,false);
+        if(projection!=null) return ResultUtils.success(projection,"只读学习路径");
         return ResultUtils.success(learningPathService.getCurrentPath(profileId), "查询成功");
     }
 
     @GetMapping("/today")
     public BaseResponse<Map<String, Object>> getTodayPlan(
             @RequestParam(required = false) String profileId) {
+        var projection=legacyPathReader.read(profileId,true);
+        if(projection!=null) return ResultUtils.success(projection,"只读今日计划");
         return ResultUtils.success(learningPathService.getTodayPlan(profileId), "查询成功");
+    }
+
+    @PostMapping("/study-day/guide")
+    public BaseResponse<com.fasterxml.jackson.databind.JsonNode> studyDayGuide(@RequestParam String profileId,
+                                                                                @RequestParam String dailyPlanId) {
+        var projection=legacyPathReader.guide(profileId,dailyPlanId);
+        if(projection!=null) return ResultUtils.success(projection,"只读学习内容");
+        modelConfigs.requireEnabled();
+        Map<String,Object> claims = com.a3.multi_agent_backend.utils.ThreadLocalUtil.get();
+        if (claims == null || claims.get("id") == null) throw new com.a3.multi_agent_backend.common.BusinessException(401, "请先登录");
+        return ResultUtils.success(studyDayGuide.prepare(claims.get("id").toString(), profileId, dailyPlanId), "学习内容已准备");
     }
 
     @PostMapping("/daily-feedback")

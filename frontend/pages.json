@@ -82,7 +82,7 @@
     {
       "path": "pages/library/library",
       "style": {
-        "navigationBarTitleText": "知识库",
+        "navigationBarTitleText": "资源",
         "navigationStyle": "custom"
       }
     },
@@ -164,6 +164,13 @@
       }
     },
       {
+        "path": "pages/profile/study-day",
+        "style": {
+          "navigationBarTitleText": "每日学习",
+          "navigationStyle": "custom"
+        }
+      },
+      {
         "path": "pages/profile/profile-detail",
         "style": {
           "navigationBarTitleText": "阶段任务",
@@ -226,7 +233,77 @@
         "navigationStyle": "custom"
       }
     },
-    { "path": "pages/library/import-set", "style": { "navigationBarTitleText": "导入个人题集" } }
+    { "path": "pages/library/import-set", "style": { "navigationBarTitleText": "导入个人题集" } },
+    {
+      "path": "pages/learn/index",
+      "style": {
+        "navigationBarTitleText": "学习",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/project",
+      "style": {
+        "navigationBarTitleText": "学习项目",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/review",
+      "style": {
+        "navigationBarTitleText": "草稿确认",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/path",
+      "style": {
+        "navigationBarTitleText": "学习路径",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/calendar",
+      "style": {
+        "navigationBarTitleText": "逐日计划",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/unit",
+      "style": {
+        "navigationBarTitleText": "学习单元",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/knowledge",
+      "style": {
+        "navigationBarTitleText": "知识目录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/report",
+      "style": {
+        "navigationBarTitleText": "学习总结",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/source",
+      "style": {
+        "navigationBarTitleText": "课件原页",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/learn/type-specimen",
+      "style": {
+        "navigationBarTitleText": "字体样板",
+        "navigationStyle": "custom"
+      }
+    }
   ],
   "tabBar": {
     "color": "#888888",
@@ -241,6 +318,12 @@
 		"selectedIconPath": "/static/home-active.png"
       },
       {
+        "pagePath": "pages/learn/index",
+        "text": "学习",
+		"iconPath": "/static/learn.png",
+		"selectedIconPath": "/static/learn-active.png"
+      },
+      {
         "pagePath": "pages/starchat/starchat",
         "text": "星图",
 		"iconPath": "/static/starchat.png",
@@ -248,7 +331,7 @@
       },
       {
         "pagePath": "pages/library/library",
-        "text": "知识库",
+        "text": "资源",
 		"iconPath": "/static/library.png",
 		"selectedIconPath": "/static/book-active.png"
       },
@@ -262,7 +345,7 @@
   },
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "A3",
+    "navigationBarTitleText": "星图",
     "navigationBarBackgroundColor": "#fafafa",
     "backgroundColor": "#fafafa"
   },

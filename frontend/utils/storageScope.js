@@ -23,6 +23,11 @@ export const ACCOUNT_SCOPED_STORAGE_PREFIXES = [
 	'handledProfileAdaptationArtifacts',
 	'a3_question_set_drafts:',
 	'avatarResourceVersion',
+	'xingtu.theme',
+	'xingtu.reader',
+	'xingtu.dataSource',
+	'xt:anchor:',
+	'xt:draft:',
 	// 旧版交接数据（utils/chatHandoff.clearLegacyChatHandoffs 的另一条路径）
 	'pendingChatContext',
 	'pendingPhotoQaSubmission',

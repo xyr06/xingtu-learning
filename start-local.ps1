@@ -410,7 +410,9 @@ $h5ReadyDir = Test-Path -LiteralPath (Join-Path $h5Dir 'index.html')
 $script:launcherStage = 'backend'
 Write-Host '== 4) 启动后端 =='
 # 端口被别的进程占着时不「假装启动成功」：新手最容易踩的坑是上次没停干净或另有一个旧后端。
-foreach ($port in @($BackendPort, $H5Port)) {
+$startPorts = @($BackendPort)
+if (-not $NoServeH5) { $startPorts += $H5Port }
+foreach ($port in $startPorts) {
     $occupied = Describe-PortOwner $port
     if ($occupied) {
         Write-Host "  端口 $port 已被占用：$($occupied.name) (PID $($occupied.pid))"

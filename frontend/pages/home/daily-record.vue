@@ -105,6 +105,10 @@
 				<view class="progress-track">
 					<view class="progress-fill" :style="{ width: `${selectedCompletionRate}%` }"></view>
 				</view>
+
+				<button v-if="selectedPlan.dailyPlanId" class="study-day-entry-btn" @click="openSelectedStudyDay()">
+					打开当天学习
+				</button>
 			</view>
 
 			<view v-if="selectedPlan" class="content-section task-section">
@@ -123,6 +127,8 @@
 						<text v-if="task.description" class="task-desc">{{ task.description }}</text>
 					</view>
 					<text v-if="task.estimatedMinutes" class="task-time">{{ task.estimatedMinutes }}m</text>
+					<text v-if="selectedPlan.dailyPlanId" class="task-study-link"
+						@click.stop="openSelectedStudyDay(task.itemId || String(index))">学习</text>
 					<view v-if="isTaskCompleted(index) || isPastDate" class="task-result"
 						:class="{ done: isTaskCompleted(index), missed: isPastDate && !isTaskCompleted(index) }">
 						<up-icon v-if="isTaskCompleted(index)" name="checkmark" size="12" color="#fff"></up-icon>
@@ -337,6 +343,7 @@
 		getStudyNotesApi
 	} from '@/api/learning-record.js';
 	import TimeBackground from '@/components/TimeBackground.vue';
+	import { openStudyDay } from '@/utils/studyDayNav.js';
 
 	const loading = ref(false);
 	const submitting = ref(false);
@@ -388,11 +395,12 @@
 	const normalizeTasks = (tasks = []) => {
 		if (!Array.isArray(tasks)) return [];
 		return tasks.map((task, index) => typeof task === 'string'
-			? { title: task, description: '', estimatedMinutes: 0 }
+			? { title: task, description: '', estimatedMinutes: 0, itemId: '' }
 			: {
 				title: task.title || `任务 ${index + 1}`,
 				description: task.description || '',
-				estimatedMinutes: Number(task.estimatedMinutes || 0)
+				estimatedMinutes: Number(task.estimatedMinutes || 0),
+				itemId: String(task.itemId || task.learningItemId || task.id || '')
 			});
 	};
 
@@ -424,6 +432,17 @@
 	const selectedPlan = computed(() => {
 		return dailyPlans.value.find(item => item.date === selectedDate.value) || null;
 	});
+
+	const openSelectedStudyDay = (itemId = '') => {
+		const plan = selectedPlan.value;
+		if (!plan?.dailyPlanId) return;
+		openStudyDay({
+			profileId: pathData.value?.profileId || '',
+			dailyPlanId: plan.dailyPlanId,
+			date: plan.date || selectedDate.value || '',
+			itemId
+		});
+	};
 
 	const calendarDays = computed(() => {
 		const days = [];
@@ -1833,4 +1852,9 @@
 /* 电脑与平板：内容列居中 */
 .custom-nav { @include a3-desktop-block($a3-reading-max); }
 .state-card, .loading-state, .record-day, .record-day-card, .record-list, .summary-card { @include a3-desktop($a3-reading-max); }
+</style>
+<style scoped>
+.study-day-entry-btn{margin:20rpx 0 0;width:fit-content;min-height:40px;padding:8rpx 26rpx;border-radius:16rpx;background:#4f68c8;color:#ffffff;font-size:25rpx;font-weight:600}
+.study-day-entry-btn::after{border:0}
+.task-study-link{flex-shrink:0;padding:4rpx 14rpx;border-radius:999rpx;background:#edf2fb;color:#3d58a8;font-size:21rpx;font-weight:600}
 </style>

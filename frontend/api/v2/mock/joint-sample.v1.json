@@ -1,0 +1,212 @@
+{
+  "profileCase": {
+    "projectId": "acct",
+    "sessionId": "s1",
+    "draftId": "p1",
+    "expectedVersion": 3,
+    "timezone": "Asia/Shanghai",
+    "action": "draft",
+    "facts": [
+      {
+        "factId": "f1",
+        "label": "课程",
+        "typedValue": "会计学",
+        "kind": "stated",
+        "sourceRef": "msg3",
+        "impact": "选择案例范围"
+      },
+      {
+        "factId": "f2",
+        "label": "目标",
+        "typedValue": "通过期末考试",
+        "kind": "stated",
+        "sourceRef": "msg3",
+        "impact": "优先考核任务"
+      },
+      {
+        "factId": "f3",
+        "label": "学习起点",
+        "typedValue": "零基础",
+        "kind": "stated",
+        "sourceRef": "msg3",
+        "impact": "先解释术语"
+      },
+      {
+        "factId": "f4",
+        "label": "考前时间",
+        "typedValue": "这周工作日半小时，周末各三小时，下周起每天两小时，25号不学",
+        "kind": "stated",
+        "sourceRef": "msg3",
+        "impact": "分段排期"
+      }
+    ],
+    "examDate": "2026-12-30",
+    "calendar": {
+      "rules": [
+        {
+          "from": "2026-12-14",
+          "to": "2026-12-18",
+          "minutes": 30,
+          "sourceFactId": "f4"
+        },
+        {
+          "from": "2026-12-19",
+          "to": "2026-12-20",
+          "minutes": 180,
+          "sourceFactId": "f4"
+        },
+        {
+          "from": "2026-12-21",
+          "to": "2026-12-29",
+          "minutes": 120,
+          "sourceFactId": "f4"
+        }
+      ],
+      "off": [
+        "2026-12-25"
+      ]
+    },
+    "expected": {
+      "days": 15,
+      "minutes": 1470
+    }
+  },
+  "lessonCase": {
+    "projectId": "metrics",
+    "dayId": "d4",
+    "planRev": 2,
+    "title": "普通最小二乘法",
+    "minutes": 180,
+    "completed": 2,
+    "units": [
+      {
+        "unitId": "u1",
+        "title": "普通最小二乘法的原理",
+        "minutes": 15,
+        "criterion": "独立计算残差平方和",
+        "status": "COMPLETED"
+      },
+      {
+        "unitId": "u2",
+        "title": "一元回归模型与计算",
+        "minutes": 25,
+        "criterion": "根据方程计算预测值",
+        "status": "COMPLETED"
+      },
+      {
+        "unitId": "u3",
+        "title": "多元回归模型",
+        "minutes": 25,
+        "criterion": "正确解释其他变量保持不变",
+        "status": "IN_PROGRESS"
+      },
+      {
+        "unitId": "u4",
+        "title": "OLS基本假设与估计量性质",
+        "minutes": 35,
+        "criterion": "区分无偏性和有效性",
+        "status": "NOT_STARTED"
+      },
+      {
+        "unitId": "u5",
+        "title": "肯德基餐厅选址案例",
+        "minutes": 20,
+        "criterion": "解释收入系数及因果限制",
+        "status": "NOT_STARTED"
+      },
+      {
+        "unitId": "u6",
+        "title": "回归模型的拟合优度",
+        "minutes": 20,
+        "criterion": "说明判定系数的局限",
+        "status": "NOT_STARTED"
+      }
+    ],
+    "assessment": {
+      "minutes": 30,
+      "status": "PENDING"
+    },
+    "reviewMinutes": 10,
+    "sampleBlock": {
+      "schemaVersion": 1,
+      "id": "blk5",
+      "type": "table",
+      "nodeId": "partialCoefficient",
+      "origin": "original",
+      "evidenceIds": [
+        "m1-v1-p40-coefs"
+      ],
+      "body": {
+        "columns": [
+          "变量",
+          "系数"
+        ],
+        "rows": [
+          [
+            "C",
+            102192.4
+          ],
+          [
+            "N",
+            -9074.674
+          ],
+          [
+            "P",
+            0.354668
+          ],
+          [
+            "I",
+            1.287923
+          ]
+        ]
+      }
+    },
+    "practice": {
+      "unitId": "u5",
+      "nodeIds": [
+        "partialCoefficient"
+      ],
+      "intent": "target_error",
+      "requestId": "rq-new-2",
+      "previousId": "q1",
+      "exclude": [
+        "q1"
+      ],
+      "scope": "unit",
+      "dayId": "d4",
+      "projectId": "metrics"
+    },
+    "anchor": {
+      "unitId": "u5",
+      "revision": 1,
+      "blockId": "blk5",
+      "offset": 14,
+      "selectedCell": "N"
+    }
+  },
+  "demoCase": {
+    "component": "scatterRegression",
+    "x": [
+      1,
+      2,
+      3
+    ],
+    "y": [
+      2,
+      4,
+      5
+    ],
+    "vectors": [
+      {
+        "a": 0,
+        "b": 2,
+        "SSE": 1
+      },
+      {
+        "a": 0.6666666666666666,
+        "b": 1.5,
+        "SSE": 0.16666666666666666
+      }
+    ]
+  }
+}

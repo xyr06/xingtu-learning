@@ -25,6 +25,8 @@ import java.util.Map;
 public class LearningRecordController {
 
     private final LearningRecordService learningRecordService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.a3.multi_agent_backend.agent.v2.RecordScope scope;
 
     public LearningRecordController(LearningRecordService learningRecordService) {
         this.learningRecordService = learningRecordService;
@@ -33,9 +35,11 @@ public class LearningRecordController {
     @GetMapping("/notes")
     public BaseResponse<List<Map<String, Object>>> listNotes(
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required=false) String projectId,@RequestParam(required=false) Boolean archived
     ) {
-        return ResultUtils.success(learningRecordService.listStudyNotes(date), "查询成功");
+        var rows=learningRecordService.listStudyNotes(date);
+        return ResultUtils.success(scope.select("note",projectId,archived,rows),"查询成功");
     }
 
     @PostMapping("/notes")
@@ -52,9 +56,11 @@ public class LearningRecordController {
     @GetMapping("/mistakes")
     public BaseResponse<List<Map<String, Object>>> listMistakes(
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required=false) String projectId,@RequestParam(required=false) Boolean archived
     ) {
-        return ResultUtils.success(learningRecordService.listMistakeRecords(date), "查询成功");
+        var rows=learningRecordService.listMistakeRecords(date);
+        return ResultUtils.success(scope.select("mistake",projectId,archived,rows),"查询成功");
     }
 
     @PostMapping("/mistakes")

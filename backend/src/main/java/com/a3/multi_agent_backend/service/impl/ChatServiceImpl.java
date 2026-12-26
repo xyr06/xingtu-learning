@@ -177,7 +177,8 @@ public class ChatServiceImpl implements ChatService {
             throw new BusinessException(ErrorCode.FORBIDDEN_ERROR.getCode(), inputSafety.message());
         }
         content = inputSafety.safeText();
-        if (!engine.nativeEngine() || !NativeChatAgent.permitsWithoutModel(chatSendDTO, content)) {
+        boolean shortPractice = engine.nativeEngine() && nativeChatAgent.acceptsTcpPractice(userId, chatSendDTO, content);
+        if (!engine.nativeEngine() || !shortPractice && !NativeChatAgent.permitsWithoutModel(chatSendDTO, content)) {
             modelConfigs.requireEnabled(userId);
         }
         String mode = normalizeMode(chatSendDTO.getMode());
@@ -1350,6 +1351,7 @@ public class ChatServiceImpl implements ChatService {
     }
 
     private String buildProfileSummary(String mode, Map<String, Object> profile) {
+        if (profile.get("profileSummary") instanceof String narrative && !narrative.isBlank()) return narrative;
         StringBuilder summary = new StringBuilder(
                 MODE_PROFILE_UPDATE.equals(mode) ? "学习画像更新方案已生成，请确认后导入。" : "学习画像已构建完成，请确认后导入。"
         );
@@ -1481,7 +1483,9 @@ public class ChatServiceImpl implements ChatService {
         Object phaseGoal = path.get("phaseGoal");
         if (phaseGoal instanceof Map<?, ?> goal) {
             appendSummaryField(summary, "阶段目标", goal.get("goal"));
-            appendSummaryField(summary, "计划天数", goal.get("plannedDays"));
+            appendSummaryField(summary, "日历跨度", goal.get("plannedDays"));
+            appendSummaryField(summary, "有安排的学习日", path.get("learningDays"));
+            appendSummaryField(summary, "总预算（分钟）", path.get("totalBudgetMinutes"));
         }
         Object learningPath = path.get("learningPath");
         if (learningPath instanceof Map<?, ?> data) {

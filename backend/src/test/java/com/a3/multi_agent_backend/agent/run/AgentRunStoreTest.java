@@ -70,7 +70,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ActiveProfiles("demo")
 @AutoConfigureMockMvc
-@SpringBootTest(properties = {"app.env-imports=optional:file:./.env.m3-unused[.properties]",
+// Reproduce the legacy rule-based deployment. Model-specific tests supply their own clients.
+@org.junit.jupiter.api.Tag("legacy")
+@SpringBootTest(properties = {"agent.conversation.model-enabled=false","app.env-imports=optional:file:./.env.m3-unused[.properties]",
         "agent.runtime.worker-enabled=false"})
 class AgentRunStoreTest {
     private static final String QUESTION = "TCP 如何处理未确认的数据？";
@@ -555,15 +557,30 @@ class AgentRunStoreTest {
     }
 
     @Test
-    void activeQuotaRejectsNewRunsAndLetsIdempotentRetriesThrough() {
+    void activeQuotaRejectsNewRunsAndLetsIdempotentRetriesThrough() throws Exception {
         var firstRequest = new AgentRun.Create("quota-a", null, QUESTION, null);
         var first = store.create(owner, firstRequest);
-        store.create(owner, new AgentRun.Create("quota-b", null, QUESTION, null));
-        store.create(owner, new AgentRun.Create("quota-c", null, QUESTION, null));
+        var other = store.create(owner, new AgentRun.Create("quota-b", null, "另一个待答问题", null));
+        var draft = store.create(owner, new AgentRun.Create("quota-c", null, "生成画像草稿", courseId));
+        store.draftReady(store.claim(), new AgentRun.Draft(UUID.randomUUID().toString(), 1, "fresh-base",
+                AgentRun.Mode.PROFILE, courseId, null, Map.of()));
+        var foreign = store.create("other-" + owner, new AgentRun.Create("quota-other", null, "其他账号的问题", null));
         assertThat(store.create(owner, firstRequest).runId()).isEqualTo(first.runId());
 
-        assertThatThrownBy(() -> store.create(owner, new AgentRun.Create("quota-d", null, QUESTION, null)))
-                .isInstanceOfSatisfying(BusinessException.class, exception -> assertThat(exception.getCode()).isEqualTo(429));
+        var next = new AgentRun.Create("quota-d", null, QUESTION, null);
+        var rejected = mvc.perform(post("/agent/runs").header("Token", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(next)))
+                .andExpect(jsonPath("$.code").value(429)).andReturn();
+        var response = json.readTree(rejected.getResponse().getContentAsString());
+        store.cancel("other-" + owner, foreign.runId());
+        assertThat(response.path("message").asText()).contains("3/3", "取消");
+        assertThat(response.at("/data/activeCount").asInt()).isEqualTo(3);
+        assertThat(response.at("/data/activeLimit").asInt()).isEqualTo(3);
+        var active = new java.util.HashMap<String, JsonNode>();
+        response.at("/data/activeRuns").forEach(run -> active.put(run.path("runId").asText(), run));
+        assertThat(active.keySet()).containsExactlyInAnyOrder(first.runId(), other.runId(), draft.runId());
+        assertThat(active.get(first.runId()).path("title").asText()).isEqualTo(QUESTION);
+        assertThat(active.get(draft.runId()).path("status").asText()).isEqualTo("WAITING_CONFIRMATION");
 
         store.cancel(owner, first.runId());
         assertThat(store.create(owner, new AgentRun.Create("quota-d", null, QUESTION, null)).status())

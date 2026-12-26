@@ -4,6 +4,8 @@
 			{{ expanded ? '收起学习安排' : label }}
 		</button>
 		<view v-if="expanded" class="study-blocks">
+            <text v-for="reason in detail.planningReasons || []" :key="reason">{{ reason }}</text>
+            <MaterialSources :resources="detail.materialResources || []" />
 			<text v-if="taskIndex === null">安排 {{ detail.plannedMinutes }} 分钟 · 缓冲 {{ detail.flexMinutes }} 分钟</text>
 			<text v-if="detail.availableSlots">{{ detail.availableSlots }}</text>
 			<view v-for="block in visibleBlocks" :key="block.startMinute" class="study-block">
@@ -18,6 +20,7 @@
 <script setup>
 	import { computed, ref, watch } from 'vue';
 	import StudyResource from '@/components/StudyResource.vue';
+    import MaterialSources from '@/components/MaterialSources.vue';
 
 	const props = defineProps({
 		detail: { type: Object, default: null },

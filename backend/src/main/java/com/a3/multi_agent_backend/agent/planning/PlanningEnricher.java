@@ -35,6 +35,7 @@ public class PlanningEnricher {
     }
 
     public Draft enrich(String owner, Draft draft, BooleanSupplier cancellation) {
+        if("MODEL_ASSISTED".equals(draft.preview().get("generationSource")))return draft;
         boolean path = draft.mode() == Mode.LEARNING_PATH || draft.mode() == Mode.PATH_UPDATE;
         if (!path && draft.mode() != Mode.DAILY_PLAN) return draft;
         var gateway = models.select(owner).gateway();

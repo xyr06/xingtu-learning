@@ -1,5 +1,6 @@
 <template>
-	<view class="page-container a3-state-page">
+	<ProjectPractice v-if="projectExam" :project-id="projectExam.projectId" :day-id="projectExam.dayId"/>
+    <view v-else class="page-container a3-state-page">
 		<AppDialogHost />
 		<TimeBackground />
 
@@ -46,9 +47,10 @@
 			</view>
 			<view v-else-if="loadFailed" class="state-card a3-full-page-state">
 				<view class="state-icon"><up-icon name="warning" size="28" color="#d06955"></up-icon></view>
-				<text class="state-title">题目加载失败</text>
-				<text class="state-desc">网络可能不太稳定，请重新加载本次检测。</text>
-				<view class="state-action" @click="loadPractice">重新加载</view>
+				<text class="state-title">{{ loadErrorTitle }}</text>
+				<text class="state-desc">{{ loadErrorMessage }}</text>
+				<view v-if="canRetryLoad" class="state-action" @click="loadPractice">重新加载</view>
+				<view v-else class="state-action" @click="goBackNow">返回上一页</view>
 			</view>
 			<view v-else-if="questions.length === 0" class="state-card a3-full-page-state">
 				<view class="state-icon neutral"><up-icon name="file-text" size="28" color="#7f8ca1"></up-icon></view>
@@ -58,6 +60,11 @@
 			</view>
 
 			<template v-else>
+				<view v-if="isMockDayExam" class="mock-exam-bar">
+					<text class="mock-exam-meta">覆盖第 2 讲单元 1–6 · 预计 30 分钟 · 已自动保存作答</text>
+					<text class="mock-exam-skip" @click="skipDayExam">暂不测试，先看总结 ›</text>
+				</view>
+
 				<view class="session-card">
 					<view class="session-icon"><up-icon name="bookmark" size="21" color="#557bd7"></up-icon></view>
 					<view class="session-copy">
@@ -173,12 +180,71 @@ import { showAppModal } from '@/utils/appModal.js';
 import { computed, ref } from 'vue';
 import { onBackPress, onLoad } from '@dcloudio/uni-app';
 import { buildQuestionImageUrl, getPracticeApi, submitPracticeApi } from '@/api/library.js';
+import ProjectPractice from '@/components/reader/ProjectPractice.vue';
+const projectExam=ref(null);
+import { isDevMockMode } from '@/utils/dataSource.js';
 import { hydrateQuestionImages, questionImageSrc, questionImageError } from '@/utils/questionImages.js';
 import AppLoadingState from '@/components/AppLoadingState.vue';
 import TimeBackground from '@/components/TimeBackground.vue';
 
 const sessionId = ref('');
+const routeOptions = ref({});
+const isMockDayExam = ref(false);
+const mockProjectId = ref('');
+const mockDayId = ref('');
+const loadErrorTitle = ref('题目加载失败');
+const loadErrorMessage = ref('网络可能不太稳定，请重新加载本次检测。');
+const canRetryLoad = ref(true);
 const practice = ref(null);
+
+const MOCK_DAY_EXAM = {
+	title: '第 4 天综合测试 · 普通最小二乘法',
+	courseName: '计量经济学 · 预计 30 分钟 · 单元 1–6',
+	questions: [
+		{
+			questionItemId: 'dq-1',
+			questionType: 'single',
+			questionScore: 20,
+			stem: '1. 普通最小二乘法（OLS）确定样本回归直线的核心准则是使下列哪一项达到最小？',
+			options: ['A. 残差之和 Σeᵢ', 'B. 残差平方和 Σeᵢ²', 'C. 预测值之和 ΣŶᵢ', 'D. 解释变量平方和 ΣXᵢ²']
+		},
+		{
+			questionItemId: 'dq-2',
+			questionType: 'single',
+			questionScore: 20,
+			stem: '2. 在多元线性回归模型 Y = β₀ + β₁X₁ + β₂X₂ + ε 中，矩阵估计公式 β̂ = (XᵀX)⁻¹XᵀY 存在唯一解的前提是？',
+			options: ['A. 样本量 n ≥ 100', 'B. 设计矩阵 X 列满秩（无完全多重共线性）', 'C. 所有解释变量均服从正态分布', 'D. 拟合优度 R² > 0.5']
+		},
+		{
+			questionItemId: 'dq-3',
+			questionType: 'judge',
+			questionScore: 15,
+			stem: '3. 若回归模型中出现异方差，但零条件均值 E(ε|X)=0 等前四条经典假定仍成立，则 OLS 估计量仍然无偏，但不再是最优线性无偏估计量（BLUE）。',
+			options: ['正确', '错误']
+		},
+		{
+			questionItemId: 'dq-4',
+			questionType: 'fill',
+			questionScore: 20,
+			stem: '4. 已知某次样本回归得到三个观测点的残差分别为 2、−3、1，请计算该样本的残差平方和 SSE（填写数字）。'
+		},
+		{
+			questionItemId: 'dq-5',
+			questionType: 'subjective',
+			questionScore: 25,
+			stem: '5. 结合课件 P40 肯德基餐厅选址回归结果（N = −9074.674，P = 0.354668，I = 1.287923，R² = 0.618154），请规范解释竞争对手数量 N 的偏回归系数含义，并说明为何不能直接断言“收入提高必然导致销售额增加”。'
+		}
+	]
+};
+
+const currentUserScope = () => {
+	try {
+		return String(uni.getStorageSync('userId') || '').trim() || 'guest';
+	} catch (e) {
+		return 'guest';
+	}
+};
+const mockDraftKey = () => `xt:draft:day-exam:${currentUserScope()}:${mockProjectId.value}:${mockDayId.value}`;
 const questions = ref([]);
 const answers = ref({});
 const touchedQuestions = ref({});
@@ -221,16 +287,46 @@ const answerInstruction = computed(() => ({
 	subjective: '请写出完整作答'
 }[currentQuestion.value?.questionType] || '请作答'));
 
-onLoad((options = {}) => {
+onLoad(async (options = {}) => {
+	routeOptions.value = options;
 	sessionId.value = options.sessionId || '';
-	if (!sessionId.value) {
+	if (!sessionId.value && isDevMockMode(options)) {
+		isMockDayExam.value = true;
+		mockProjectId.value = options.projectId || 'metrics';
+		mockDayId.value = options.dayId || 'd4';
+		practice.value = { title: MOCK_DAY_EXAM.title, courseName: MOCK_DAY_EXAM.courseName };
+		questions.value = MOCK_DAY_EXAM.questions;
+		try {
+			const saved = uni.getStorageSync(mockDraftKey());
+			if (saved && typeof saved === 'object') {
+				answers.value = { ...saved };
+			}
+		} catch (e) {}
+		return;
+	}
+	if (!sessionId.value && options.projectId && options.dayId) {
+        projectExam.value = options;
+        return;
+    }
+    if (!sessionId.value) {
 		loadFailed.value = true;
+		canRetryLoad.value = false;
+		loadErrorTitle.value = '缺少测验编号';
+		loadErrorMessage.value = '请从题库或学习日重新进入在线检测。';
 		return;
 	}
 	loadPractice();
 });
 
+const skipDayExam = () => {
+	bypassNextBackPress.value = true;
+	const pid = encodeURIComponent(mockProjectId.value || routeOptions.value.projectId || '');
+	const did = encodeURIComponent(mockDayId.value || routeOptions.value.dayId || '');
+	uni.navigateTo({ url: `/pages/learn/report?projectId=${pid}&dayId=${did}&state=skipped` });
+};
+
 onBackPress(() => {
+    if(projectExam.value)return false;
 	if (bypassNextBackPress.value) {
 		bypassNextBackPress.value = false;
 		return false;
@@ -310,6 +406,11 @@ const setCurrentAnswer = (value) => {
 	if (!currentQuestionId.value) return;
 	answers.value = { ...answers.value, [currentQuestionId.value]: value };
 	touchedQuestions.value = { ...touchedQuestions.value, [currentQuestionId.value]: true };
+	if (isMockDayExam.value) {
+		try {
+			uni.setStorageSync(mockDraftKey(), answers.value);
+		} catch (e) {}
+	}
 };
 
 const setMultipleAnswer = (values) => {
@@ -379,6 +480,20 @@ const submitPractice = async () => {
 	}
 	submitting.value = true;
 	submitFailure.value = '';
+	if (isMockDayExam.value) {
+		try {
+			uni.removeStorageSync(mockDraftKey());
+		} catch (e) {}
+		submitted.value = true;
+		submitting.value = false;
+		uni.showToast({ title: '已完成交卷，正在生成今日总结', icon: 'none' });
+		const pid = encodeURIComponent(mockProjectId.value);
+		const did = encodeURIComponent(mockDayId.value);
+		setTimeout(() => {
+			uni.redirectTo({ url: `/pages/learn/report?projectId=${pid}&dayId=${did}` });
+		}, 350);
+		return;
+	}
 	uni.showLoading({ title: '正在判分...', mask: true });
 	try {
 		const serializedAnswers = {};
@@ -565,6 +680,21 @@ const goBack = () => {
 	.question-card { animation: none; }
 	.progress-fill,.question-number,.option-row,.judge-option { transition: none; }
 }
+
+.mock-exam-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12rpx;
+	flex-wrap: wrap;
+	margin-bottom: 18rpx;
+	padding: 16rpx 22rpx;
+	border-radius: 20rpx;
+	background: rgba(255, 255, 255, 0.88);
+	border: 1rpx solid rgba(79, 125, 243, 0.16);
+}
+.mock-exam-meta { font-size: 21rpx; color: #5b6980; }
+.mock-exam-skip { font-size: 21rpx; font-weight: 600; color: #4f7df3; flex-shrink: 0; }
 
 /* 电脑与平板：内容列居中，吸顶栏保持通栏 */
 .content { @include a3-desktop(880px); }

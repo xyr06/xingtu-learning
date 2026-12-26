@@ -529,11 +529,12 @@ public class LearningPathServiceImpl implements LearningPathService {
         );
 
         String courseName = resolveCourseName(task.getCourseName(), profile.getCourseName());
-        boolean custom = "MODEL_SUGGESTED".equals(payload.get("knowledgeSource")) && agentJdbc!=null
-                && Integer.valueOf(1).equals(agentJdbc.queryForObject("""
+        String knowledgeSource = metadataText(payload, "knowledgeSource");
+        boolean custom = ("MODEL_SUGGESTED".equals(knowledgeSource) || "MATERIAL_CHAPTERS".equals(knowledgeSource))
+                && agentJdbc != null && Integer.valueOf(1).equals(agentJdbc.queryForObject("""
                     SELECT COUNT(*) FROM agent_profile_plan_settings WHERE profile_id=? AND course_id IS NULL
-                    AND JSON_UNQUOTE(JSON_EXTRACT(slots_json,'$.topicOrigin'))='MODEL_SUGGESTED'
-                    """,Integer.class,profile.getProfileId()));
+                    AND JSON_UNQUOTE(JSON_EXTRACT(slots_json,'$.topicOrigin'))=?
+                    """,Integer.class,profile.getProfileId(),knowledgeSource));
         if(!custom) {
             CourseKnowledgeGraph graph = findCurrentCourseKnowledge(courseName);
             courseName = resolveCourseNameFromGraph(courseName, graph);
@@ -778,7 +779,7 @@ public class LearningPathServiceImpl implements LearningPathService {
         payload.put("taskId", task.getTaskId());
         payload.put("courseName", path.getCourseName());
         payload.put("startDate", toDateString(path.getStartDate()));
-        LocalDate proposedEndDate = resolveDailyPlanEndDate(task, path, result, updateMode);
+        LocalDate proposedEndDate = resolveDailyPlanEndDate(task, path, result, updateMode, Set.of());
         int proposedPlannedDays = calculateInclusiveDays(path.getStartDate(), proposedEndDate);
         payload.put("endDate", toDateString(proposedEndDate));
         payload.put("plannedDays", proposedPlannedDays);
@@ -917,6 +918,12 @@ public class LearningPathServiceImpl implements LearningPathService {
     @Override
     @Transactional
     public Map<String, Object> importDailyPlanDraft(String taskId, Map<String, Object> payload) {
+        return importDailyPlanDraft(taskId, payload, Set.of());
+    }
+
+    @Override
+    @Transactional
+    public Map<String, Object> importDailyPlanDraft(String taskId, Map<String, Object> payload, Set<LocalDate> restDates) {
         String userId = getCurrentUserId();
         if (payload == null || payload.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "每日计划草稿不能为空");
@@ -967,9 +974,8 @@ public class LearningPathServiceImpl implements LearningPathService {
                         .eq(LearningPathMilestone::getPathId, path.getPathId())
                         .orderByAsc(LearningPathMilestone::getSortOrder)
         );
-        DailyPlanSaveResult saveResult = validateAndSaveDailyPlans(
-                task, path, milestones, result, updateMode
-        );
+        LocalDate endDate = validateDailyPlanAgentResult(task, path, milestones, result, updateMode, restDates);
+        DailyPlanSaveResult saveResult = saveDailyPlans(path, milestones, result.getDailyPlans(), updateMode, endDate);
         applyDailyPlanScheduleChange(task, path, currentMilestones, saveResult.endDate());
         persistDailyPlanAdjustment(path, saveResult, updateMode, payload);
         return getCurrentPath(path.getProfileId());
@@ -1034,11 +1040,13 @@ public class LearningPathServiceImpl implements LearningPathService {
                         plan, feedbackByPlanId.get(plan.getDailyPlanId()), path
                 ))
                 .toList();
-        dailyPlanTimeline.forEach(plan -> applyLifecycleDayNumber(plan, lifecycle.startDate()));
+        for (int index = 0; index < dailyPlanTimeline.size(); index++) {
+            applyLifecycleDayNumber(dailyPlanTimeline.get(index), index + 1);
+        }
         Map<String, Object> todayPlanData = todayPlan == null
                 ? null
                 : toTimelineDailyPlanMap(todayPlan, feedback, path);
-        applyLifecycleDayNumber(todayPlanData, lifecycle.startDate());
+        applyLifecycleDayNumber(todayPlanData, dailyPlans.indexOf(todayPlan) + 1);
         Map<String, Object> timelineContract = buildTimelineContract(
                 path, lineage, milestoneTimeline, dailyPlanTimeline
         );
@@ -1046,6 +1054,7 @@ public class LearningPathServiceImpl implements LearningPathService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("pathId", path.getPathId());
         data.put("profileId", path.getProfileId());
+        data.put("courseName", path.getCourseName());
         data.put("status", path.getStatus());
         data.put("overview", path.getOverview());
         data.put("startDate", toDateString(path.getStartDate()));
@@ -1138,7 +1147,7 @@ public class LearningPathServiceImpl implements LearningPathService {
         Map<String, Object> todayPlanData = todayPlan == null
                 ? null
                 : toTimelineDailyPlanMap(todayPlan, feedback, path);
-        applyLifecycleDayNumber(todayPlanData, lifecycle.startDate());
+        applyLifecycleDayNumber(todayPlanData, visiblePlans.indexOf(todayPlan) + 1);
         data.put("todayPlan", todayPlanData);
         return data;
     }
@@ -1258,13 +1267,11 @@ public class LearningPathServiceImpl implements LearningPathService {
 
     private Map<String, Object> toTimelineMilestoneMap(LearningPathMilestone milestone,
                                                        LearningPath currentPath) {
-        String segmentType = currentPath != null
-                && currentPath.getPathId().equals(milestone.getPathId())
-                ? (hasDailyPlanUpdateAudit(currentPath)
-                        && !StringUtils.hasText(predecessorPathId(currentPath))
-                        ? "retained"
-                        : "replanned")
-                : "retained";
+        String segmentType = "retained";
+        if (currentPath != null && currentPath.getPathId().equals(milestone.getPathId())) {
+            if (StringUtils.hasText(predecessorPathId(currentPath))) segmentType = "replanned";
+            else if (!hasDailyPlanUpdateAudit(currentPath)) segmentType = "initial";
+        }
         return toTimelineMilestoneMap(milestone, segmentType);
     }
 
@@ -1298,28 +1305,10 @@ public class LearningPathServiceImpl implements LearningPathService {
         return data;
     }
 
-    private void applyLifecycleDayNumber(Map<String, Object> dailyPlan, LocalDate lifecycleStart) {
-        if (dailyPlan == null || lifecycleStart == null) {
-            return;
-        }
-        String dateText = String.valueOf(dailyPlan.getOrDefault("date", ""));
-        if (!StringUtils.hasText(dateText)) {
-            return;
-        }
-        try {
-            LocalDate planDate = LocalDate.parse(dateText);
-            int dayIndex = Math.max(
-                    1,
-                    (int) ChronoUnit.DAYS.between(lifecycleStart, planDate) + 1
-            );
-            String titleBody = stripDayTitlePrefix(String.valueOf(dailyPlan.getOrDefault("title", "")));
-            dailyPlan.put(
-                    "title",
-                    "第 " + dayIndex + " 天：" + (StringUtils.hasText(titleBody) ? titleBody : "今日学习计划")
-            );
-        } catch (Exception ignored) {
-            // Keep the persisted title when a legacy date cannot be normalized.
-        }
+    private void applyLifecycleDayNumber(Map<String, Object> dailyPlan, int dayIndex) {
+        if (dailyPlan == null || dayIndex < 1) return;
+        String titleBody = stripDayTitlePrefix(String.valueOf(dailyPlan.getOrDefault("title", "")));
+        dailyPlan.put("title", "第 " + dayIndex + " 天：" + (StringUtils.hasText(titleBody) ? titleBody : "今日学习计划"));
     }
 
     private String dailyPlanSegmentType(DailyPlan plan, LearningPath currentPath) {
@@ -1328,6 +1317,9 @@ public class LearningPathServiceImpl implements LearningPathService {
         }
         Map<String, Object> audit = readPathAudit(currentPath.getRawAgentResult());
         Map<String, Object> adjustment = mapValue(audit.get("lastDailyPlanAdjustment"));
+        if (!"update".equals(adjustment.get("operation"))) {
+            return StringUtils.hasText(predecessorPathId(currentPath)) ? "replanned" : "initial";
+        }
         Set<String> retainedIds = stringSetValue(adjustment.get("retainedPlanIds"));
         return retainedIds.contains(plan.getDailyPlanId()) ? "retained" : "replanned";
     }
@@ -1412,6 +1404,7 @@ public class LearningPathServiceImpl implements LearningPathService {
         LocalDate retainedEnd = latestTimelineDate(retainedMilestones, retainedPlans);
         LocalDate replannedStart = earliestTimelineDate(replannedMilestones, replannedPlans);
         LocalDate replannedEnd = latestTimelineDate(replannedMilestones, replannedPlans);
+        boolean hasReplanning = StringUtils.hasText(predecessorPathId(currentPath)) || hasDailyPlanUpdateAudit(currentPath);
 
         Map<String, Object> retained = new LinkedHashMap<>();
         retained.put("pathIds", retainedPathIds);
@@ -1422,11 +1415,11 @@ public class LearningPathServiceImpl implements LearningPathService {
         retained.put("dailyPlans", retainedPlans);
 
         Map<String, Object> replanned = new LinkedHashMap<>();
-        replanned.put("pathId", currentPath.getPathId());
-        replanned.put("startDate", toDateString(replannedStart == null
-                ? changeBoundaryDate : replannedStart));
-        replanned.put("endDate", toDateString(replannedEnd == null
-                ? currentPath.getEndDate() : replannedEnd));
+        replanned.put("pathId", hasReplanning ? currentPath.getPathId() : null);
+        replanned.put("startDate", hasReplanning ? toDateString(replannedStart == null
+                ? changeBoundaryDate : replannedStart) : null);
+        replanned.put("endDate", hasReplanning ? toDateString(replannedEnd == null
+                ? currentPath.getEndDate() : replannedEnd) : null);
         replanned.put("milestones", replannedMilestones);
         replanned.put("dailyPlans", replannedPlans);
 
@@ -2510,8 +2503,9 @@ public class LearningPathServiceImpl implements LearningPathService {
                                     List<PathAgentResultVO.Milestone> milestones,
                                     LocalDate startDate,
                                     LocalDate endDate,
-                                    int naturalDays) {
-        if (dailyPlans == null || dailyPlans.size() != naturalDays) {
+                                    Set<LocalDate> restDates) {
+        var expectedDates = startDate.datesUntil(endDate.plusDays(1)).filter(date -> !restDates.contains(date)).toList();
+        if (dailyPlans == null || dailyPlans.isEmpty() || dailyPlans.size() != expectedDates.size()) {
             throw new BusinessException(ErrorCode.AGENT_RESPONSE_ERROR.getCode(), "每日计划数量与计划天数不一致");
         }
 
@@ -2535,7 +2529,7 @@ public class LearningPathServiceImpl implements LearningPathService {
             PathAgentResultVO.DailyPlanItem dailyPlan = sortedDailyPlans.get(i);
             validateDailyPlanItem(dailyPlan, milestoneKeys, startDate, endDate);
 
-            LocalDate expectedDate = startDate.plusDays(i);
+            LocalDate expectedDate = expectedDates.get(i);
             if (!expectedDate.equals(dailyPlan.getDate())) {
                 throw new BusinessException(ErrorCode.AGENT_RESPONSE_ERROR.getCode(), "每日计划日期不连续");
             }
@@ -3237,7 +3231,7 @@ public class LearningPathServiceImpl implements LearningPathService {
     private LocalDate resolveDailyPlanEndDate(StageTask task,
                                               LearningPath path,
                                               DailyPlanAgentResultVO result,
-                                              boolean updateMode) {
+                                              boolean updateMode, Set<LocalDate> restDates) {
         if (result == null || result.getDailyPlans() == null || result.getDailyPlans().isEmpty()) {
             throw new BusinessException(ErrorCode.AGENT_RESPONSE_ERROR.getCode(), "每日计划不能为空");
         }
@@ -3249,13 +3243,15 @@ public class LearningPathServiceImpl implements LearningPathService {
                 .orElseThrow(() -> new BusinessException(
                         ErrorCode.AGENT_RESPONSE_ERROR.getCode(), "每日计划缺少有效日期"
                 ));
-        if (result.getEndDate() != null && !result.getEndDate().equals(inferredEndDate)) {
+        LocalDate endDate = result.getEndDate() == null ? inferredEndDate : result.getEndDate();
+        if (endDate.isBefore(inferredEndDate) || inferredEndDate.plusDays(1).datesUntil(endDate.plusDays(1))
+                .anyMatch(date -> !restDates.contains(date))) {
             throw new BusinessException(
                     ErrorCode.AGENT_RESPONSE_ERROR.getCode(),
                     "每日计划 endDate 必须与最后一天计划日期一致"
             );
         }
-        if (!updateMode && !inferredEndDate.equals(path.getEndDate())) {
+        if (!updateMode && !endDate.equals(path.getEndDate())) {
             throw new BusinessException(
                     ErrorCode.AGENT_RESPONSE_ERROR.getCode(),
                     "首次生成每日计划时不能修改学习路径周期"
@@ -3268,7 +3264,7 @@ public class LearningPathServiceImpl implements LearningPathService {
         LocalDate lifecycleStart = task != null && task.getPathStartDate() != null
                 ? task.getPathStartDate()
                 : path.getStartDate();
-        int lifecycleDays = calculateInclusiveDays(lifecycleStart, inferredEndDate);
+        int lifecycleDays = calculateInclusiveDays(lifecycleStart, endDate);
         if (lifecycleDays < 1 || lifecycleDays > 90) {
             throw new BusinessException(
                     ErrorCode.AGENT_RESPONSE_ERROR.getCode(),
@@ -3276,9 +3272,9 @@ public class LearningPathServiceImpl implements LearningPathService {
             );
         }
 
-        result.setEndDate(inferredEndDate);
-        result.setPlannedDays(calculateInclusiveDays(path.getStartDate(), inferredEndDate));
-        return inferredEndDate;
+        result.setEndDate(endDate);
+        result.setPlannedDays(calculateInclusiveDays(path.getStartDate(), endDate));
+        return endDate;
     }
 
     private void applyDailyPlanScheduleChange(StageTask task,
@@ -3332,6 +3328,12 @@ public class LearningPathServiceImpl implements LearningPathService {
                                                    List<LearningPathMilestone> milestones,
                                                    DailyPlanAgentResultVO result,
                                                    boolean updateMode) {
+        return validateDailyPlanAgentResult(task, path, milestones, result, updateMode, Set.of());
+    }
+
+    private LocalDate validateDailyPlanAgentResult(StageTask task, LearningPath path,
+                                                   List<LearningPathMilestone> milestones, DailyPlanAgentResultVO result,
+                                                   boolean updateMode, Set<LocalDate> restDates) {
         if (result == null) {
             throw new BusinessException(ErrorCode.AGENT_RESPONSE_ERROR.getCode(), "每日计划智能体结果为空");
         }
@@ -3351,14 +3353,13 @@ public class LearningPathServiceImpl implements LearningPathService {
             item.setPlanDate(milestone.getPlanDate());
             return item;
         }).toList();
-        LocalDate endDate = resolveDailyPlanEndDate(task, path, result, updateMode);
-        int plannedDays = calculateInclusiveDays(path.getStartDate(), endDate);
+        LocalDate endDate = resolveDailyPlanEndDate(task, path, result, updateMode, restDates);
         validateDailyPlans(
                 result.getDailyPlans(),
                 validationMilestones,
                 path.getStartDate(),
                 endDate,
-                plannedDays
+                restDates
         );
         return endDate;
     }
@@ -3668,7 +3669,11 @@ public class LearningPathServiceImpl implements LearningPathService {
         data.put("estimatedMinutes", dailyPlan.getEstimatedMinutes());
         data.put("expectedOutcome", nullToEmpty(dailyPlan.getExpectedOutcome()));
         data.put("resourceSuggestions", parseJsonArray(dailyPlan.getResourceSuggestions()));
-        if (dailyPlan.getDetailsJson() != null) data.put("dayDetail", readPathAudit(dailyPlan.getDetailsJson()));
+        if (dailyPlan.getDetailsJson() != null) {
+            var detail = new LinkedHashMap<>(readPathAudit(dailyPlan.getDetailsJson()));
+            if (detail.remove("studyGuide") != null) detail.put("studyGuideReady", true);
+            data.put("dayDetail", detail);
+        }
         data.put("status", dailyPlan.getStatus());
         data.put("completionRate", resolveCompletionRate(dailyPlan, feedback));
         data.put("completedTaskIndexes", feedback == null

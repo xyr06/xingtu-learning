@@ -16,6 +16,10 @@
 		</view>
 
 		<view class="content a3-state-content">
+            <view v-if="hasStudyOrigin" class="study-origin">
+                <text>本次覆盖 {{ (practice.studyDay.dates || []).join('、') || practice.studyDay.date || '当前学习日' }}</text>
+                <button class="study-return" @click="returnToStudyDay">回到所属学习页</button>
+            </view>
 			<view v-if="loading" class="state-card a3-full-page-state">
 				<AppLoadingState title="正在生成报告" description="整理得分、答案与知识点表现" />
 			</view>
@@ -74,14 +78,24 @@
 					</view>
 				</view>
 
+				<view v-if="knowledgeStats.length" class="kp-breakdown-card">
+					<text class="kp-breakdown-title">各知识点表现</text>
+					<view v-for="kp in knowledgeStats" :key="kp.name" class="kp-row">
+						<text class="kp-name">{{ kp.name }}</text>
+						<text class="kp-stat" :class="{ weak: kp.needsReview > 0 }">
+							满分 {{ kp.correct }}/{{ kp.total }} 题（{{ kp.rate }}%）{{ kp.needsReview ? ' · 建议复盘' : '' }}
+						</text>
+					</view>
+				</view>
+
 				<view class="section-heading">
 					<view>
 						<text class="section-title">逐题复盘</text>
 						<text class="section-subtitle">点击题目展开答案与解析</text>
 					</view>
 					<view class="review-progress-group">
-						<text class="review-progress-copy">{{ reviewCount ? `已读 ${reviewedReviewCount}/${reviewCount}` : '复盘完成' }}</text>
-						<view class="review-progress"><view class="review-progress-fill" :style="{ width: `${reviewCompletion}%` }"></view></view>
+						<text class="review-progress-copy">{{ reviewProgress.label }}</text>
+						<view class="review-progress"><view class="review-progress-fill" :style="{ width: `${reviewProgress.percent}%` }"></view></view>
 					</view>
 				</view>
 
@@ -161,7 +175,15 @@
 
 				<view class="report-footer">
 					<view class="footer-icon"><up-icon name="clock" size="16" color="#6f7e94"></up-icon></view>
-					<text>错题已保留在本次报告中，也可以一键加入错题本继续复习。</text>
+					<text class="footer-text">错题已保留在本次报告中，也可以一键加入错题本或重新练习（保留历史记录）。</text>
+					<view class="footer-actions">
+						<button v-if="practice?.setId" class="footer-retry-btn" :disabled="retryingPractice" @click="retryPractice">
+							{{ retryingPractice ? '创建中…' : '再练一次' }}
+						</button>
+						<button v-if="hasStudyOrigin" class="footer-return-btn" @click="returnToStudyDay">
+							返回学习页
+						</button>
+					</view>
 				</view>
 			</template>
 		</view>
@@ -171,8 +193,9 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { buildQuestionImageUrl, getPracticeApi, importPracticeAnswerToMistakeApi } from '@/api/library.js';
+import { buildQuestionImageUrl, createPracticeApi, getPracticeApi, importPracticeAnswerToMistakeApi } from '@/api/library.js';
 import { hydrateQuestionImages, questionImageSrc, questionImageError } from '@/utils/questionImages.js';
+import { openStudyDay, summarizeKnowledgePerformance, computePracticeReviewProgress } from '@/utils/studyDayNav.js';
 import AppLoadingState from '@/components/AppLoadingState.vue';
 import TimeBackground from '@/components/TimeBackground.vue';
 
@@ -182,6 +205,7 @@ const loading = ref(false);
 const judging = ref(false);
 const loadFailed = ref(false);
 const importingAnswerId = ref('');
+const retryingPractice = ref(false);
 const resultFilter = ref('all');
 const expandedItems = ref({});
 const reviewedItems = ref({});
@@ -203,17 +227,51 @@ const maximumScore = computed(() => {
 const scorePercent = computed(() => Math.max(0, Math.min(100, Math.round(earnedScore.value * 100 / maximumScore.value))));
 const correctCount = computed(() => resultItems.value.filter(isFullyCorrect).length);
 const reviewCount = computed(() => resultItems.value.filter(isReviewCandidate).length);
-const reviewedReviewCount = computed(() => resultItems.value
-	.filter(item => isReviewCandidate(item) && reviewedItems.value[itemKey(item)]).length);
-const reviewCompletion = computed(() => reviewCount.value
-	? Math.round(reviewedReviewCount.value * 100 / reviewCount.value)
-	: 100);
+const reviewProgress = computed(() => computePracticeReviewProgress({
+	resultItems: resultItems.value,
+	reviewedMap: reviewedItems.value,
+	filter: resultFilter.value,
+	isReviewCandidate,
+	itemKey
+}));
 const filteredResultItems = computed(() => resultFilter.value === 'review'
 	? resultItems.value.filter(isReviewCandidate)
 	: resultItems.value);
 const scoreRingStyle = computed(() => ({
 	background: `conic-gradient(#53a98a 0deg, #5e88df ${scorePercent.value * 3.6}deg, rgba(121, 141, 173, 0.14) ${scorePercent.value * 3.6}deg, rgba(121, 141, 173, 0.14) 360deg)`
 }));
+const hasStudyOrigin = computed(() => Boolean(practice.value?.studyDay?.profileId && practice.value?.studyDay?.dailyPlanId));
+const knowledgeStats = computed(() => summarizeKnowledgePerformance(resultItems.value));
+const returnToStudyDay = () => {
+    const source = practice.value?.studyDay;
+    if (!source?.profileId || !source?.dailyPlanId) return;
+    openStudyDay({
+        profileId: source.profileId,
+        dailyPlanId: source.dailyPlanId,
+        date: source.date || (Array.isArray(source.dates) ? source.dates[source.dates.length - 1] : '') || '',
+        itemId: source.itemId || source.learningItemId || ''
+    });
+};
+const retryPractice = async () => {
+    if (retryingPractice.value || !practice.value?.setId) return;
+    retryingPractice.value = true;
+    try {
+        const res = await createPracticeApi({
+            setId: practice.value.setId,
+            title: practice.value.title || '再次练习'
+        });
+        const newSessionId = res?.data?.sessionId;
+        if (newSessionId) {
+            uni.navigateTo({ url: `/pages/library/practice?sessionId=${encodeURIComponent(newSessionId)}` });
+        } else {
+            uni.showToast({ title: '暂时无法创建新练习', icon: 'none' });
+        }
+    } catch (error) {
+        uni.showToast({ title: error?.message || '创建新练习失败，请重试', icon: 'none' });
+    } finally {
+        retryingPractice.value = false;
+    }
+};
 const performanceTitle = computed(() => {
 	if (scorePercent.value >= 90) return '掌握得非常扎实';
 	if (scorePercent.value >= 75) return '整体表现很不错';
@@ -251,7 +309,7 @@ const loadResult = async () => {
 		if (firstItem) {
 			const key = itemKey(firstItem);
 			expandedItems.value = { [key]: true };
-			if (firstReviewItem) reviewedItems.value = { [key]: true };
+			reviewedItems.value = { [key]: true };
 		}
 	} catch (error) {
 		loadFailed.value = true;
@@ -282,7 +340,7 @@ const toggleExpanded = (item) => {
 	const key = itemKey(item);
 	const willExpand = !expandedItems.value[key];
 	expandedItems.value = { ...expandedItems.value, [key]: willExpand };
-	if (willExpand && isReviewCandidate(item)) {
+	if (willExpand) {
 		reviewedItems.value = { ...reviewedItems.value, [key]: true };
 	}
 };
@@ -481,4 +539,19 @@ const goBack = () => uni.navigateBack({ fail: () => uni.redirectTo({ url: '/page
 /* 电脑与平板：内容列居中，吸顶栏保持通栏 */
 .content { @include a3-desktop(880px); }
 .sticky-header .top-bar { @include a3-desktop-inset(880px); }
+.study-origin { display: flex; flex-wrap: wrap; align-items: center; gap: 14rpx; margin-bottom: 20rpx; font-size: 24rpx; }
+.study-return { margin: 0; width: fit-content; color: #354f9c; background: #eaf0fd; font-size: 25rpx; }
+.kp-breakdown-card { display: flex; flex-direction: column; gap: 12rpx; margin: 20rpx 0 8rpx; padding: 22rpx; border-radius: 22rpx; background: rgba(255,255,255,.86); border: 1rpx solid rgba(83,109,153,.1); }
+.kp-breakdown-title { font-size: 26rpx; font-weight: 700; color: #2d3c56; }
+.kp-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; flex-wrap: wrap; padding-top: 8rpx; border-top: 1rpx solid rgba(83,109,153,.08); font-size: 23rpx; }
+.kp-name { font-weight: 600; color: #33435d; }
+.kp-stat { color: #2b867d; font-weight: 600; }
+.kp-stat.weak { color: #c4673f; }
+.report-footer { flex-wrap: wrap; }
+.footer-text { flex: 1; min-width: 240rpx; }
+.footer-actions { display: flex; flex-wrap: wrap; gap: 12rpx; width: 100%; margin-top: 8rpx; }
+.footer-retry-btn, .footer-return-btn { margin: 0; min-height: 36px; padding: 6rpx 20rpx; border-radius: 14rpx; font-size: 23rpx; font-weight: 600; }
+.footer-retry-btn { background: #4f68c8; color: #ffffff; }
+.footer-return-btn { background: #eaf0fd; color: #354f9c; }
+.footer-retry-btn::after, .footer-return-btn::after { border: 0; }
 </style>

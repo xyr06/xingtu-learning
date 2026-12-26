@@ -2,7 +2,7 @@
   <view v-if="open" class="answer-mask" @click="$emit('close')" @touchmove.stop>
     <view class="answer-sheet" @click.stop>
       <view class="answer-head"><text>{{ isPeriod ? '选择学习周期' : field === 'weekendMinutes' ? '周末每天可学习时间' : '每天可学习时间' }}</text><button @click="$emit('close')">关闭</button></view>
-      <text class="answer-help">{{ isPeriod ? '在画像中确认一次，学习路径直接沿用。最长 90 天。' : '滑动选择小时和分钟，每天 5–240 分钟。' }}</text>
+      <text class="answer-help">{{ isPeriod ? '在画像中确认一次，学习路径直接沿用。最长 90 天。' : field === 'weekendMinutes' ? '选择 0 分钟表示周末不学习。' : '滑动选择小时和分钟，每天 5–240 分钟。' }}</text>
       <template v-if="isPeriod">
         <view class="answer-columns"><text>开始日期</text><text>结束日期</text></view>
         <picker-view class="answer-wheel" :value="dateValue" indicator-style="height:48px;background:rgba(117,121,220,.08);border-radius:14px" @change="dateChanged">
@@ -16,9 +16,9 @@
           <picker-view-column><view v-for="hour in hours" :key="hour" class="answer-option">{{ hour }} 小时</view></picker-view-column>
           <picker-view-column><view v-for="minute in minutes" :key="minute" class="answer-option">{{ minute }} 分钟</view></picker-view-column>
         </picker-view>
-        <text class="answer-selected">每天 {{ totalMinutes }} 分钟</text>
+        <text class="answer-selected">{{ selectedTimeLabel }}</text>
       </template>
-      <button class="answer-confirm" :disabled="!isPeriod && (totalMinutes < 5 || totalMinutes > 240)" @click="confirm">确认并继续</button>
+      <button class="answer-confirm" :disabled="!isPeriod && !validMinutes" @click="confirm">确认并继续</button>
     </view>
   </view>
 </template>
@@ -34,11 +34,15 @@ const endDates=computed(()=>Array.from({length:90},(_,i)=>{const d=new Date();d.
 const hours=[0,1,2,3,4];const minutes=Array.from({length:60},(_,i)=>i);
 const timeValue=ref([0,45]);
 const totalMinutes=computed(()=>timeValue.value[0]*60+timeValue.value[1]);
+const selectedTimeLabel=computed(()=>props.field==='weekendMinutes'
+  ? (totalMinutes.value===0 ? '周末不学习（0 分钟）' : `周末每天 ${totalMinutes.value} 分钟`)
+  : `每天 ${totalMinutes.value} 分钟`);
+const validMinutes=computed(()=>totalMinutes.value <= 240 && (totalMinutes.value >= 5 || props.field === "weekendMinutes" && totalMinutes.value === 0));
 watch(()=>props.open,open=>{if(open){dateValue.value=[0,13];timeValue.value=[0,45];}});
 const dateChanged=event=>{const [start,end]=event.detail.value;dateValue.value=[start,Math.min(end,89)];};
 const confirm=()=>{
   if(isPeriod.value){const startDate=dates[dateValue.value[0]],deadline=endDates.value[dateValue.value[1]];emit('confirm',{content:`学习周期：${startDate} 至 ${deadline}`,planningInput:{startDate,deadline}});}
-  else if(totalMinutes.value>=5 && totalMinutes.value<=240) emit('confirm',{content:`${props.field==='weekendMinutes'?'周末':''}每天 ${totalMinutes.value} 分钟`,planningInput:{[props.field]:totalMinutes.value}});
+  else if(validMinutes.value) emit('confirm',{content:selectedTimeLabel.value,planningInput:{[props.field]:totalMinutes.value}});
 };
 </script>
 <style scoped>

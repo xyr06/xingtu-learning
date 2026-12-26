@@ -118,7 +118,8 @@ public class AgentRunController {
                 input.deadline(), input.dailyMinutes(), input.startDate(), input.weekendMinutes(),
                 input.weakPoints() == null ? null : input.weakPoints().stream().map(this::safeText).toList(),
                 input.preferences() == null ? null : input.preferences().stream().map(this::safeText).toList(),
-                input.reviewMove(), safeText(input.learningHistory()), safeText(input.availableSlots()), safeText(input.courseName()));
+                input.reviewMove(), safeText(input.learningHistory()), safeText(input.availableSlots()), safeText(input.courseName()))
+                .withSchedule(input.examDate(), input.weekdaysOnly());
     }
 
     private String safeText(String text) {

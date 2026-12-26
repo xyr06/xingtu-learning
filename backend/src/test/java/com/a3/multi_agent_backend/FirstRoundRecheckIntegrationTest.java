@@ -38,6 +38,16 @@ class FirstRoundRecheckIntegrationTest {
     @Autowired ObjectMapper json;
 
     @Test
+    void publicDemoCoverWorksInLocalProfileAndPrivateRoutesStillRequireAuthentication() throws Exception {
+        mvc.perform(get("/demo/media/network-cover.svg"))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/svg+xml"));
+        mvc.perform(get("/api/demo/media/network-cover.svg").contextPath("/api"))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/svg+xml"));
+        mvc.perform(get("/demo/media/unknown.svg")).andExpect(status().isNotFound());
+        mvc.perform(get("/path/current")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void loginAndAuthorizationStillBehaveAsAgreed() throws Exception {
         String mobile = randomMobile();
         String password = "D1-recheck-" + UUID.randomUUID().toString().substring(0, 8);

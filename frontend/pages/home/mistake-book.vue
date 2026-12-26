@@ -35,6 +35,11 @@
 			</view>
 		</view>
 
+		<view v-if="filterProjectId" class="project-filter-bar">
+			<text class="project-filter-text">当前按项目筛选：{{ filterProjectTitle || filterProjectId }}</text>
+			<text class="project-filter-clear" @click="clearProjectFilter">查看全部</text>
+		</view>
+
 		<view v-if="!isHistoryMode" class="history-link" @click="goToHistory">
 			<text>查看历史错题</text>
 			<up-icon name="arrow-right" size="14" color="#8c6f62"></up-icon>
@@ -130,11 +135,42 @@
 		reviewMistakeRecordApi,
 		uploadLearningImageApi
 	} from '@/api/learning-record.js';
+	import { isDevMockMode } from '@/utils/dataSource.js';
 
 	const date = ref('');
 	const displayDate = ref('全部历史');
 	const dailyPlanId = ref('');
+	const filterProjectId = ref('');
+	const filterProjectTitle = ref('');
+	const isMockMode = ref(false);
 	const allMistakes = ref([]);
+
+	const SAMPLE_PROJECT_MISTAKES = [
+		{
+			id: 'mock-m-1',
+			date: '2026-12-14',
+			time: '20:18',
+			knowledgePoint: 'OLS 基本假设 · 异方差对无偏性的影响（示例）',
+			question: '当多元线性回归模型存在异方差（误差项方差随 X 变化）但仍满足零条件均值假设时，OLS 估计量是否仍然无偏？',
+			answer: '仍然无偏、一致，但不再有效（不再满足 BLUE），且常规标准误与 t 检验失效。',
+			analysis: '无偏性仅依赖线性模型、随机抽样、无完全共线性与零条件均值 E(ε|X)=0；同方差性影响的是方差最小性（有效性）与标准误计算。',
+			errorPoint: '容易把“不再 BLUE / t 检验失效”误记为“估计量有偏”。',
+			reviewCount: 1,
+			images: []
+		},
+		{
+			id: 'mock-m-2',
+			date: '2026-12-14',
+			time: '20:35',
+			knowledgePoint: '偏回归系数 · 控制变量前提（示例）',
+			question: '在肯德基选址回归（P40）中，如何规范解读 N 的系数 −9074.674？',
+			answer: '在保持周边居住人口 P 和居民平均收入 I 不变的条件下，周边直接竞争对手数量 N 每增加 1 家，餐厅预测销售额平均减少 9074.674 个单位。',
+			analysis: '多元回归系数描述的是控制其他解释变量后的条件平均关联，不可省略“保持其他变量不变”前提，也不应直接表述为必然因果。',
+			errorPoint: '作答时遗漏了控制变量前提（P 与 I 保持不变）。',
+			reviewCount: 0,
+			images: []
+		}
+	];
 	const saving = ref(false);
 	const uploading = ref(false);
 	const reviewingIds = reactive(new Set());
@@ -179,30 +215,48 @@
 	onLoad((options = {}) => {
 		date.value = options.date || '';
 		dailyPlanId.value = options.dailyPlanId || '';
+		filterProjectId.value = safeDecode(options.projectId || '');
+		filterProjectTitle.value = safeDecode(options.projectTitle || '');
+		isMockMode.value = isDevMockMode(options);
 		displayDate.value = date.value ? formatChineseDate(date.value) : '全部历史';
 		form.knowledgePoint = safeDecode(options.knowledgePoint || '');
 		loadMistakes();
 	});
+
+	const clearProjectFilter = () => {
+		filterProjectId.value = '';
+		filterProjectTitle.value = '';
+		loadMistakes({ force: true });
+	};
 
 	onShow(() => {
 		loadMistakes({ force: true });
 	});
 
 	const loadMistakes = async ({ force = false } = {}) => {
+		if (isMockMode.value && filterProjectId.value) {
+			allMistakes.value = SAMPLE_PROJECT_MISTAKES.map(item => ({ ...item }));
+			return Promise.resolve();
+		}
 		if (mistakesRequest) return mistakesRequest;
 		if (!force && Date.now() - lastLoadAt < LOAD_DEDUP_MS) return Promise.resolve();
 		lastLoadAt = Date.now();
-		mistakesRequest = getMistakeRecordsApi(date.value ? { date: date.value } : {})
+		const params = {};
+		if (date.value) params.date = date.value;
+		if (filterProjectId.value) params.projectId = filterProjectId.value;
+		mistakesRequest = getMistakeRecordsApi(params)
 			.then(result => {
-				allMistakes.value = (result.data || []).map(item => ({
+				const rows = (result.data || []).map(item => ({
 					...item,
 					answer: item.answer || '',
 					reviewCount: Math.max(0, Number(item.reviewCount) || 0),
 					images: Array.isArray(item.images) ? item.images : []
 				}));
+				allMistakes.value = rows;
 			})
-			.catch(() => {
+			.catch((err) => {
 				allMistakes.value = [];
+				uni.showToast({ title: err?.message || '错题记录读取失败，请重试', icon: 'none' });
 			})
 			.finally(() => {
 				mistakesRequest = null;
@@ -212,7 +266,10 @@
 
 	const reloadMistakes = async () => {
 		try {
-			const result = await getMistakeRecordsApi(date.value ? { date: date.value } : {});
+			const params = {};
+			if (date.value) params.date = date.value;
+			if (filterProjectId.value) params.projectId = filterProjectId.value;
+			const result = await getMistakeRecordsApi(params);
 			allMistakes.value = (result.data || []).map(item => ({
 				...item,
 				answer: item.answer || '',
@@ -257,6 +314,11 @@
 
 	const reviewMistake = async (item) => {
 		if (!item?.id || reviewingIds.has(item.id)) return;
+		if (String(item.id).startsWith('mock-')) {
+			item.reviewCount = Math.max(0, Number(item.reviewCount) || 0) + 1;
+			uni.showToast({ title: '已记录示例复盘 +1', icon: 'none' });
+			return;
+		}
 		reviewingIds.add(item.id);
 		try {
 			const result = await reviewMistakeRecordApi(item.id);
@@ -1059,6 +1121,31 @@
 		.mistake-card { transition: none; }
 	}
 
+.project-filter-bar {
+	margin-top: 20rpx;
+	padding: 18rpx 24rpx;
+	border-radius: 22rpx;
+	background: rgba(255, 255, 255, .92);
+	border: 1rpx solid rgba(210, 111, 75, .18);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+}
+
+.project-filter-text {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #5b4338;
+}
+
+.project-filter-clear {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #d26f4b;
+	flex-shrink: 0;
+}
+
 /* 电脑与平板：内容列居中 */
-.hero-card, .mistake-list, .empty-card, .history-link, .create-entry, .summary-row { @include a3-desktop($a3-reading-max); }
+.hero-card, .project-filter-bar, .mistake-list, .empty-card, .history-link, .create-entry, .summary-row { @include a3-desktop($a3-reading-max); }
 </style>

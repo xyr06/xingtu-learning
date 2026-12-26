@@ -31,7 +31,7 @@ import java.util.zip.ZipFile;
  */
 @Service
 public class AgentMaterialExtractor {
-    public static final Set<String> SUPPORTED_EXTENSIONS = Set.of("pdf", "docx", "txt", "md", "markdown", "png", "jpg", "jpeg", "webp");
+    public static final Set<String> SUPPORTED_EXTENSIONS = Set.of("pdf", "pptx", "docx", "txt", "md", "markdown", "png", "jpg", "jpeg", "webp");
     @org.springframework.beans.factory.annotation.Autowired(required=false) private MaterialParsingAgent parsingAgent;
     private static final int MAX_DOCX_XML = 4_000_000;
     private static final int MIN_PIECE = 80;
@@ -44,7 +44,7 @@ public class AgentMaterialExtractor {
     private final int maxSegmentChars;
     private final int maxTotalChars;
 
-    public AgentMaterialExtractor(@Value("${agent.material.max-pages:60}") int maxPages,
+    public AgentMaterialExtractor(@Value("${agent.material.max-pages:120}") int maxPages,
                                   @Value("${agent.material.max-segments:400}") int maxSegments,
                                   @Value("${agent.material.max-segment-chars:1000}") int maxSegmentChars,
                                   @Value("${agent.material.max-total-chars:300000}") int maxTotalChars) {
@@ -76,11 +76,19 @@ public class AgentMaterialExtractor {
         }
         List<Unit> units = switch (ext) {
             case "pdf" -> pdfUnits(file);
+            case "pptx" -> slideUnits(file);
             case "docx" -> docxUnits(file);
             case "png", "jpg", "jpeg", "webp" -> imageUnits(file, ext);
             default -> plainUnits(file, "md".equals(ext) || "markdown".equals(ext));
         };
-        return segment(units);
+        return segment(units, "pptx".equals(ext));
+    }
+
+    private List<Unit> slideUnits(Path file) {
+        var slides = PptxSlides.read(file, maxPages);
+        List<Unit> units = new ArrayList<>();
+        for (int slide = 0; slide < slides.size(); slide++) units.add(new Unit(slide + 1, null, clean(slides.get(slide))));
+        return units;
     }
 
     private List<Unit> pdfUnits(Path file) {
@@ -106,9 +114,7 @@ public class AgentMaterialExtractor {
                     javax.imageio.ImageIO.write(image,"png",bytes);
                     text=clean(parsingAgent.readImage(bytes.toByteArray(),"image/png"));
                 }
-                if (!text.isBlank()) {
-                    units.add(new Unit(page, null, text));
-                }
+                units.add(new Unit(page, null, text));
             }
             if (units.isEmpty()) {
                 throw new MaterialException(MaterialFailure.NO_TEXT_FOUND);
@@ -249,11 +255,12 @@ public class AgentMaterialExtractor {
         }
     }
 
-    private Extraction segment(List<Unit> units) {
+    Extraction segment(List<Unit> units, boolean slides) {
         List<Segment> segments = new ArrayList<>();
         int totalChars = 0;
         int pageCount = 0;
         for (Unit unit : units) {
+            if (unit.pageNo() != null) pageCount = Math.max(pageCount, unit.pageNo());
             if (unit.text().isBlank()) {
                 continue;
             }
@@ -261,16 +268,13 @@ public class AgentMaterialExtractor {
             if (totalChars > maxTotalChars) {
                 throw new MaterialException(MaterialFailure.TEXT_TOO_LONG);
             }
-            if (unit.pageNo() != null) {
-                pageCount = Math.max(pageCount, unit.pageNo());
-            }
             for (String chunk : chunks(unit.text())) {
                 if (segments.size() >= maxSegments) {
                     throw new MaterialException(MaterialFailure.SEGMENT_LIMIT);
                 }
                 int seq = segments.size() + 1;
                 String heading = trim(unit.heading(), 120);
-                segments.add(new Segment(seq, unit.pageNo(), heading, locator(unit.pageNo(), heading, seq), chunk));
+                segments.add(new Segment(seq, unit.pageNo(), heading, locator(unit.pageNo(), heading, seq, slides), chunk));
             }
         }
         if (segments.isEmpty()) {
@@ -327,9 +331,9 @@ public class AgentMaterialExtractor {
         return merged;
     }
 
-    private static String locator(Integer pageNo, String heading, int seq) {
+    private static String locator(Integer pageNo, String heading, int seq, boolean slides) {
         if (pageNo != null) {
-            return "第 " + pageNo + " 页 · 片段 " + seq;
+            return (slides ? "第 " + pageNo + " 张幻灯片" : "第 " + pageNo + " 页") + " · 片段 " + seq;
         }
         if (heading != null && !heading.isBlank()) {
             return "《" + trim(heading, 60) + "》 · 片段 " + seq;

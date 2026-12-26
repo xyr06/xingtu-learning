@@ -5,7 +5,7 @@
 
 		<view class="page-header">
 			<view class="headline-row">
-				<text class="page-title">题库中心</text>
+				<text class="page-title">资源</text>
 			</view>
 
 			<view class="mode-tabs">
@@ -24,7 +24,11 @@
 			</view>
 		</view>
 
-		<view class="content a3-state-content">
+		<view v-if="!signedIn" class="state-panel a3-full-page-state">
+            <text class="state-title">登录后查看题库和学习资源</text>
+            <view class="state-button" @click="goPage('/pages/login/login')">去登录</view>
+        </view>
+        <view v-else class="content a3-state-content">
 			<view class="generation-card manual-card" hover-class="card-pressed" @click="goPage('/pages/library/import-set')">
 				<view class="generation-copy">
 					<text class="generation-title">导入个人题集 / 体验示例</text>
@@ -547,6 +551,7 @@ const keyword = ref('');
 const publicSets = ref([]);
 const loading = ref(false);
 const publicLoadFailed = ref(false);
+const signedIn = ref(false);
 const initialLoaded = ref(false);
 const activeSheet = ref('');
 const submittingPersonal = ref(false);
@@ -628,7 +633,7 @@ const mapLearningResources = (resources) => (Array.isArray(resources) ? resource
 });
 
 const loadPublicSets = async (force = false) => {
-	if (loading.value) return;
+	if (!signedIn.value || loading.value) return;
 	const cacheKey = userScopedCacheKey('publicSets:v5') + ':' + currentSetType.value + ':' + keyword.value.trim();
 	const cached = !force ? getCachedData(cacheKey) : null;
 	if (cached) {
@@ -676,6 +681,7 @@ const loadPublicSets = async (force = false) => {
 };
 
 const loadAutoContext = async (force = false) => {
+    if (!signedIn.value) return;
 	if (autoContextLoading.value || (autoContextLoaded.value && !force)) return;
 	autoContextLoading.value = true;
 	autoContextFailed.value = false;
@@ -696,12 +702,15 @@ const refreshDrafts = () => {
 
 onLoad((options = {}) => {
 	if (options.scope === 'mine') currentScope.value = 'mine';
-	if (currentScope.value === 'public') loadPublicSets();
-	else loadAutoContext();
 });
-
 onShow(() => {
-	refreshDrafts();
+    signedIn.value=Boolean(uni.getStorageSync('token'));
+    if(!signedIn.value){
+        publicSets.value=[];
+        initialLoaded.value=false;
+        return;
+    }
+    refreshDrafts();
 	const preferredScope = uni.getStorageSync('libraryPreferredScope');
 	if (preferredScope === 'mine' || preferredScope === 'public') {
 		currentScope.value = preferredScope;

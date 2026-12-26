@@ -35,7 +35,17 @@ public class AgentMaterialRetrieval {
         return search(owner, question, courseName, topK, true);
     }
 
+    public MaterialSearchResult searchSelected(String owner, String question, List<String> materialIds, int topK) {
+        if (materialIds == null || materialIds.isEmpty() || materialIds.size() > com.a3.multi_agent_backend.agent.run.AgentRun.MAX_PROFILE_MATERIALS)
+            throw new BusinessException(400, "请选择最多 " + com.a3.multi_agent_backend.agent.run.AgentRun.MAX_PROFILE_MATERIALS + " 份资料");
+        return search(owner, question, null, topK, false, materialIds);
+    }
+
     private MaterialSearchResult search(String owner, String question, String courseName, int topK, boolean includeUntagged) {
+        return search(owner, question, courseName, topK, includeUntagged, List.of());
+    }
+    private MaterialSearchResult search(String owner, String question, String courseName, int topK, boolean includeUntagged,
+                                         List<String> materialIds) {
         if (!StringUtils.hasText(owner)) {
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR, "请先登录");
         }
@@ -51,6 +61,10 @@ public class AgentMaterialRetrieval {
         if (course != null) {
             courseFilter = includeUntagged ? " AND (m.course_name=? OR m.course_name IS NULL OR m.course_name='')" : " AND m.course_name=?";
             scope.add(course);
+        }
+        if (!materialIds.isEmpty()) {
+            courseFilter += " AND m.id IN (" + String.join(",", Collections.nCopies(materialIds.size(), "?")) + ")";
+            scope.addAll(materialIds);
         }
 
         Counts counts = counts(scope, courseFilter);

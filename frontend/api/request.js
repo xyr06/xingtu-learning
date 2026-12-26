@@ -1,6 +1,7 @@
 // 接口地址集中配置，开源演示默认连接本机。
 export { BASE_URL } from '@/config/runtime.js';
 import { BASE_URL } from '@/config/runtime.js';
+import { resetAccountScopeState } from '@/utils/accountScope.js';
 
 const DEFAULT_TIMEOUT = 10000;
 const DEFAULT_GET_CACHE_TTL = 30000;
@@ -70,6 +71,7 @@ const handleUnauthorized = (data, reject, backend) => {
 	clearRequestCache();
 	uni.removeStorageSync('token');
 	uni.removeStorageSync('userId');
+	resetAccountScopeState();
 	if (!redirectingToLogin) {
 		redirectingToLogin = true;
 		uni.showToast({

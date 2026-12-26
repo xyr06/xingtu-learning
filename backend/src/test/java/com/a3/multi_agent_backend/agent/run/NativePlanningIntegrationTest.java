@@ -40,7 +40,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 @ActiveProfiles("demo")
 @AutoConfigureMockMvc
-@SpringBootTest(properties = {"app.env-imports=optional:file:./.env.m4-unused[.properties]",
+// Reproduce the legacy rule-based deployment. Model-specific tests supply their own clients.
+@org.junit.jupiter.api.Tag("legacy")
+@SpringBootTest(properties = {"agent.conversation.model-enabled=false","app.env-imports=optional:file:./.env.m4-unused[.properties]",
         "agent.runtime.worker-enabled=false"})
 class NativePlanningIntegrationTest {
     // Isolate orchestration from server configuration admission; model execution remains real or locally stubbed.
@@ -73,6 +75,136 @@ class NativePlanningIntegrationTest {
         course = catalog.list().stream().filter(c -> c.courseName().equals("计算机网络")).findFirst().orElseThrow().id();
         start = DailyPlanProtection.today().plusDays(1);
         worker = new AgentRunWorker(store, catalog, qa, safety, planner, conversationContext);
+    }
+
+    @Test
+    void firstChatTurnBindsReadyMaterialAndRejectsAnotherOwnersMaterial() throws Exception {
+        String material = UUID.randomUUID().toString().replace("-", "");
+        String foreign = UUID.randomUUID().toString().replace("-", "");
+        for (var entry : Map.of(material, user, foreign, "foreign-" + user.substring(0, 12)).entrySet()) {
+            jdbc.update("""
+                    INSERT INTO agent_material(id,user_id,file_name,file_ext,byte_size,checksum,title,version,status,course_name)
+                    VALUES (?,?,'transport.pdf','pdf',100,?,'传输层课件',1,'READY','计算机网络')
+                    """, entry.getKey(), entry.getValue(), "a".repeat(64));
+        }
+        String excerpt = "传输层使用 TCP 进行可靠传输，使用确认与重传处理丢包。";
+        jdbc.update("""
+                INSERT INTO agent_material_segment(material_id,user_id,version,seq,locator,text,char_count,content_hash)
+                VALUES(?,?,1,1,'第 1 页',?,?,?)
+                """, material, user, excerpt, excerpt.length(),
+                com.a3.multi_agent_backend.agent.retrieval.Bm25CourseRetrieval.sha256(excerpt));
+        var opening = new java.util.LinkedHashMap<String, Object>(Map.of("mode", "profile_build",
+                "content", "构建画像：学计算机网络，目标是理解 TCP，只学传输层，已会 IP 子网划分，从 "
+                        + start + " 开始，" + start.plusDays(14) + " 考试，工作日每天90分钟，周末每天120分钟",
+                "profileMaterialIds", List.of(material)));
+        var turn = chatTurn(opening);
+        opening.put("profileMaterialIds", List.of(foreign));
+        var rejected = postJson("/chat/send", opening, token);
+        org.assertj.core.api.SoftAssertions.assertSoftly(softly -> {
+            softly.assertThat(turn.at("/assistantMessage/artifact/payload/linkedMaterials/0/materialId").asText())
+                    .isEqualTo(material);
+            softly.assertThat(rejected.path("code").asInt()).isNotEqualTo(200);
+            softly.assertThat(turn.at("/assistantMessage/artifact/payload/startDate").asText()).isEqualTo(start.toString());
+            softly.assertThat(turn.at("/assistantMessage/artifact/payload/dailyMinutes").asInt()).isEqualTo(90);
+            softly.assertThat(turn.at("/assistantMessage/artifact/payload/weekendMinutes").asInt()).isEqualTo(120);
+            softly.assertThat(turn.at("/assistantMessage/artifact/payload/weekdaysOnly").asBoolean(true)).isFalse();
+        });
+        String task = importChatArtifact(turn).path("taskId").asText();
+        String session = turn.path("sessionId").asText();
+        var path = chatTurn(Map.of("sessionId", session, "mode", "path_build", "startOperation", true,
+                "targetTaskId", task, "content", "生成学习路径"));
+        assertThat(path.at("/assistantMessage/artifact/payload/learningPath/milestones/1/detail/materialResources/0/materialId")
+                .asText()).isEqualTo(material);
+        importChatArtifact(path);
+        var days = chatTurn(Map.of("sessionId", session, "mode", "daily_plan_build", "startOperation", true,
+                "targetTaskId", task, "content", "生成每日计划"));
+        assertThat(days.at("/assistantMessage/artifact/payload/dailyPlans/0/dayDetail/blocks/0/resources")
+                .findValuesAsText("materialId")).contains(material);
+    }
+
+    @Test
+    void weekdayOnlyExamBudgetSurvivesConfirmationAndProducesTwelveDays() throws Exception {
+        LocalDate first = start.with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate last = first.plusDays(15);
+        var profile = process(create(Map.of("mode", "profile", "courseId", course,
+                "planning", Map.of("goal", "通过期末", "foundation", "零基础", "dailyMinutes", 120,
+                        "weekendMinutes", 0, "examDate", last.plusDays(1).toString(),
+                        "startDate", first.toString(), "deadline", last.toString()))));
+        assertThat(profile.at("/result/draft/preview/totalBudgetMinutes").asInt()).isEqualTo(1440);
+        assertThat(count("SELECT COUNT(*) FROM learning_profile WHERE user_id = ?", user)).isZero();
+        var committed = approved(profile).at("/result/committed");
+        assertThat(approved(profile).at("/result/committed/profileId").asText()).isEqualTo(committed.path("profileId").asText());
+        var task = committed.path("taskId").asText();
+        var path = process(create(Map.of("mode", "learning_path", "targetTaskId", task)));
+        assertThat(path.at("/result/draft/preview/learningDays").asInt()).isEqualTo(12);
+        assertThat(path.at("/result/draft/preview/totalBudgetMinutes").asInt()).isEqualTo(1440);
+        approved(path);
+        var daily = process(create(Map.of("mode", "daily_plan", "targetTaskId", task)));
+        var days = daily.at("/result/draft/preview/dailyPlans");
+        assertThat(days).hasSize(12);
+        for (var day : days) {
+            var date = LocalDate.parse(day.path("date").asText());
+            assertThat(date).isBetween(first, last);
+            assertThat(date.getDayOfWeek().getValue()).isLessThanOrEqualTo(5);
+            assertDayMinutes(day, 120);
+        }
+        approved(daily);
+        var adjusted = process(create(Map.of("mode", "feedback_adjustment", "targetTaskId", task,
+                "planning", Map.of("dailyMinutes", 90))));
+        assertThat(adjusted.at("/result/draft/preview/dailyPlans")).hasSize(12);
+    }
+
+    @Test
+    void initialPathAndAllDaysAgreeWithScheduleAndMaterialAvailability() throws Exception {
+        var profile = approved(process(create(Map.of("mode", "profile", "courseId", course, "planning",
+                Map.of("goal", "解释网络协议的基本工作过程", "foundation", "零基础",
+                        "dailyMinutes", 45, "weekendMinutes", 35, "startDate", start.toString(),
+                        "deadline", start.plusDays(13).toString()))))).at("/result/committed");
+        String task = profile.path("taskId").asText();
+        approved(process(create(Map.of("mode", "learning_path", "targetTaskId", task))));
+        var daily = process(create(Map.of("mode", "daily_plan", "targetTaskId", task)));
+        var draftDays = daily.at("/result/draft/preview/dailyPlans");
+        approved(daily);
+        var saved = ok(json.readTree(mvc.perform(get("/path/current").header("Token", token)
+                        .param("profileId", profile.path("profileId").asText()))
+                .andReturn().getResponse().getContentAsString()));
+        var persistedDays = saved.path("dailyPlans");
+        assertThat(draftDays).hasSize(14);
+        assertThat(persistedDays).hasSize(14);
+        org.assertj.core.api.SoftAssertions.assertSoftly(softly -> {
+            softly.assertThat(saved.at("/milestones/0/title").asText()).isNotEqualTo("续学起点");
+            softly.assertThat(saved.at("/milestones/0/segmentType").asText()).isNotEqualTo("replanned");
+            for (var schedule : List.of(draftDays, persistedDays)) {
+                for (var day : schedule) {
+                    var date = LocalDate.parse(day.path("date").asText());
+                    int budget = date.getDayOfWeek().getValue() >= 6 ? 35 : 45;
+                    var tasks = day.path("tasks");
+                    var blocks = day.at("/dayDetail/blocks");
+                    int taskMinutes = 0;
+                    int blockMinutes = 0;
+                    for (var block : blocks) {
+                        int index = block.path("taskIndex").asInt();
+                        int minutes = block.path("estimatedMinutes").asInt();
+                        softly.assertThat(block.path("startMinute").asInt()).as("%s offset", date).isEqualTo(blockMinutes);
+                        if (index >= 0) {
+                            softly.assertThat(tasks.get(index).path("estimatedMinutes").asInt())
+                                    .as("%s task %s", date, index).isEqualTo(minutes);
+                        }
+                        blockMinutes += minutes;
+                    }
+                    for (var item : tasks) {
+                        int minutes = item.path("estimatedMinutes").asInt();
+                        taskMinutes += minutes;
+                        var stated = java.util.regex.Pattern.compile("(\\d+)\\s*分钟").matcher(item.path("description").asText());
+                        while (stated.find()) softly.assertThat(Integer.parseInt(stated.group(1))).isEqualTo(minutes);
+                        softly.assertThat(item.path("title").asText()).as("%s title without material", date)
+                                .isNotEqualTo("阅读课程资料");
+                    }
+                    softly.assertThat(taskMinutes).as("%s tasks total", date).isEqualTo(budget);
+                    softly.assertThat(blockMinutes).as("%s blocks total", date).isEqualTo(taskMinutes);
+                }
+            }
+        });
     }
 
     @Test
@@ -133,12 +265,14 @@ class NativePlanningIntegrationTest {
                 "pathEndDate", start.plusDays(5).toString()));
         assertThat(path.at("/assistantMessage/artifact/type").asText()).isEqualTo("path");
         assertThat(path.at("/assistantMessage/artifact/payload/learningPath/endDate").asText()).isEqualTo(start.plusDays(5).toString());
-        importChatArtifact(path);
+        var savedPath = importChatArtifact(path);
+        assertReusedReceipt(path, savedPath);
 
         var daily = chatTurn(Map.of("sessionId", sessionId, "content", "生成每日计划"));
         assertThat(daily.at("/assistantMessage/artifact/type").asText()).isEqualTo("daily_plan");
         assertThat(daily.at("/assistantMessage/artifact/payload/dailyPlans").size()).isEqualTo(6);
-        importChatArtifact(daily);
+        var savedDaily = importChatArtifact(daily);
+        assertReusedReceipt(daily, savedDaily);
 
         assertThat(planner.prepare(user, AgentRun.Mode.PROFILE_UPDATE, null, taskId,
                 new AgentRun.Planning(null, null, null, 40, null, null, null, null)).preview())
@@ -225,8 +359,10 @@ class NativePlanningIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM stage_task WHERE user_id = ?", Integer.class, user)).isZero();
         var a = CompletableFuture.supplyAsync(() -> confirmChatCode(replacement));
         var b = CompletableFuture.supplyAsync(() -> confirmChatCode(replacement));
-        assertThat(List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS))).containsOnlyOnce(200);
-        assertThat(confirmChatCode(replacement)).isNotEqualTo(200);
+        assertThat(List.of(a.get(10, TimeUnit.SECONDS), b.get(10, TimeUnit.SECONDS))).containsExactly(200, 200);
+        var saved = ok(postJson("/chat/artifacts/" + replacement + "/import", Map.of(), token));
+        assertThat(saved.path("profileId").asText()).isNotBlank();
+        assertThat(saved.path("artifactStatus").asText()).isEqualTo("imported");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM stage_task WHERE user_id = ?", Integer.class, user)).isEqualTo(1);
     }
 
@@ -377,7 +513,9 @@ class NativePlanningIntegrationTest {
                 assertThat(updated.get(i).get("estimated_minutes")).isEqualTo(25);
             }
         }
-        assertThat(confirmChatCode(profileArtifact)).isNotEqualTo(200);
+        var repeated = ok(postJson("/chat/artifacts/" + profileArtifact + "/import", Map.of(), token));
+        assertThat(repeated.path("profileId").asText()).isEqualTo(saved.path("profileId").asText());
+        assertThat(repeated.path("taskId").asText()).isEqualTo(task);
     }
 
     @Test
@@ -454,6 +592,83 @@ class NativePlanningIntegrationTest {
         return day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY;
     }
 
+    @Test
+    void multiDayTopicsAdvanceActionsAndCompletionCriteria() throws Exception {
+        var profile = approved(finish(create(Map.of("mode", "profile", "courseId", course, "planning",
+                Map.of("goal", "复习计算机网络", "foundation", "基础一般", "dailyMinutes", 60,
+                        "deadline", start.plusDays(34).toString())))));
+        String task = profile.at("/result/committed/taskId").asText();
+        approved(finish(create(Map.of("mode", "learning_path", "targetTaskId", task))));
+        var days = finish(create(Map.of("mode", "daily_plan", "targetTaskId", task))).at("/result/draft/preview/dailyPlans");
+        var actions = new java.util.HashSet<String>();
+        var checks = new java.util.HashSet<String>();
+        var descriptions = new java.util.HashSet<String>();
+        int repeatedTopics = 0;
+        for (int i = 0; i < days.size(); i++) {
+            var day = days.get(i);
+            for (var block : day.at("/dayDetail/blocks")) {
+                actions.add(block.path("action").asText());
+                checks.add(block.at("/completionCriteria/0").asText());
+            }
+            day.path("tasks").forEach(item -> descriptions.add(item.path("description").asText()));
+            if (i > 0 && day.path("milestoneKey").equals(days.get(i - 1).path("milestoneKey"))) {
+                repeatedTopics++;
+                assertThat(day.path("expectedOutcome")).isNotEqualTo(days.get(i - 1).path("expectedOutcome"));
+            }
+        }
+        assertThat(repeatedTopics).isPositive();
+        assertThat(actions).hasSizeGreaterThan(days.size());
+        assertThat(checks).hasSizeGreaterThan(days.size());
+        assertThat(descriptions).hasSizeGreaterThan(days.size());
+    }
+
+    @Test
+    void spokenFeedbackRequestPreviewsAndConfirmsTwentyMinuteReviewWithoutChangingHistory() throws Exception {
+        var schedule = scheduleForChat(5);
+        String source = planId(schedule.get("pathId"), start);
+        ok(postJson("/path/daily-feedback", Map.of("dailyPlanId", source, "completionRate", 60,
+                "completedTaskIndexes", List.of(0), "difficulty", "hard", "feedback", "偏难，等式还需复练"), token));
+        var first = chatTurn(Map.of("mode", "daily_plan_update", "startOperation", true,
+                "targetTaskId", schedule.get("taskId"), "content", "根据第1天偏难、仅完成60%的反馈预览后续调整"));
+        assertThat(first.at("/pendingContext/field").asText()).isEqualTo("feedbackChange");
+        var second = replyTo(first, "把第1天未完成项安排到第3天前20分钟复练，其余安排顺延。");
+        var preview = second.at("/assistantMessage/artifact/payload");
+        assertThat(preview.path("changes")).anySatisfy(change -> {
+            assertThat(change.path("targetDate").asText()).isEqualTo(start.plusDays(2).toString());
+            assertThat(change.path("movedMinutes").asInt()).isEqualTo(20);
+        });
+        importChatArtifact(second);
+        assertThat(count("SELECT COUNT(*) FROM daily_plan_feedback WHERE daily_plan_id=? AND completion_rate=60", source)).isEqualTo(1);
+        assertThat(dailySnapshot(schedule.get("pathId")).toString()).contains("20", "复练");
+    }
+
+    @Test
+    void standaloneTcpPracticeSupportsHintGradingAndFollowUpWithoutAStageTask() throws Exception {
+        var start = chatTurn(Map.of("content", "我下周考计网。TCP 的例题跟着老师能看懂，自己一做就不会，今天只有半小时。"));
+        assertThat(start.at("/assistantMessage/content").asText()).contains("卡在哪");
+        String session = start.path("sessionId").asText();
+        var difficulty = chatTurn(Map.of("sessionId", session, "content", "我知道会重传，但题里序号和确认号一起出现，我不知道第一步写什么。"));
+        assertThat(difficulty.at("/assistantMessage/content").asText()).contains("10 分钟", "开始练");
+        var exercise = chatTurn(Map.of("sessionId", session, "content", "开始练，请给我出一道 TCP 序号与确认的 10 分钟短练题。"));
+        assertThat(exercise.at("/assistantMessage/content").asText()).contains("1000", "100 字节").doesNotContain("1100");
+        var hint = chatTurn(Map.of("sessionId", session, "content", "卡在这儿了，我取了 1000，但不知道加 99 还是 100。"));
+        assertThat(hint.at("/assistantMessage/content").asText()).contains("最后", "下一个").doesNotContain("1100");
+        var result = chatTurn(Map.of("sessionId", session, "content", "我算出来是 1099，对吗？"));
+        assertThat(result.at("/assistantMessage/content").asText()).contains("1099", "1100", "0 分");
+        var followup = chatTurn(Map.of("sessionId", session, "content", "明白了，正确答案是 1100。请问可以把这道题存错题或存笔记，并安排下次 10 分钟复练吗？"));
+        assertThat(followup.at("/assistantMessage/content").asText()).contains("存错题", "存笔记", "安排复练");
+        var correct = chatTurn(Map.of("sessionId", session, "content", "我算出来是 1100。"));
+        assertThat(correct.at("/assistantMessage/content").asText()).contains("答对了", "10/10 分");
+        for (String action : List.of("存错题", "存笔记", "存笔记", "安排复练")) {
+            assertThat(chatTurn(Map.of("sessionId", session, "content", action))
+                    .at("/assistantMessage/content").asText()).contains("已");
+        }
+        assertThat(count("SELECT COUNT(*) FROM study_note WHERE user_id=? AND daily_plan_id IS NULL", user)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM mistake_record WHERE user_id=? AND daily_plan_id IS NULL", user)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM chat_tcp_practice WHERE session_id=? AND review_date IS NOT NULL", session)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM stage_task WHERE user_id=?", user)).isZero();
+    }
+
     private Map<String, String> scheduleForChat(int endOffset) throws Exception {
         var profile = approved(finish(create(Map.of("mode", "profile", "courseId", course, "planning",
                 Map.of("goal", "复习计算机网络", "foundation", "基础一般", "dailyMinutes", 60,
@@ -491,6 +706,12 @@ class NativePlanningIntegrationTest {
     private JsonNode importChatArtifact(JsonNode turn) throws Exception {
         return ok(postJson("/chat/artifacts/" + turn.at("/assistantMessage/artifact/artifactId").asText() + "/import",
                 Map.of(), token));
+    }
+
+    private void assertReusedReceipt(JsonNode turn, JsonNode original) throws Exception {
+        var replay = (com.fasterxml.jackson.databind.node.ObjectNode) importChatArtifact(turn);
+        assertThat(replay.remove("reused").asBoolean()).isTrue();
+        assertThat(replay).isEqualTo(original);
     }
 
     private JsonNode chatTurn(Map<String, Object> body) throws Exception {

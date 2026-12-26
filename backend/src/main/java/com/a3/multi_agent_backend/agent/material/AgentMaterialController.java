@@ -64,6 +64,24 @@ public class AgentMaterialController {
         return ResultUtils.success(materials.get(owner(), id));
     }
 
+    @org.springframework.web.bind.annotation.PutMapping("/{id}/pages/{page}")
+    public BaseResponse<?> confirmPage(@PathVariable String id,@PathVariable int page,
+                                       @RequestBody com.fasterxml.jackson.databind.node.ObjectNode input) {
+        return ResultUtils.success(materials.confirmPage(owner(),id,page,input));
+    }
+
+    @GetMapping("/{id}/pages/{page}")
+    public BaseResponse<?> page(@PathVariable String id,@PathVariable int page,
+                                @RequestParam(required=false) String fileRev,jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control","private, no-store");
+        var data=materials.page(owner(),id,page);
+        if(fileRev!=null&&!fileRev.equals(data.path("fileRev").asText())) {
+            response.setStatus(409);
+            throw new BusinessException(409,"资料版本已更新，请刷新原页");
+        }
+        return ResultUtils.success(data);
+    }
+
     @GetMapping("/{id}/segments")
     public BaseResponse<Map<String, Object>> segments(@PathVariable String id,
                                                       @RequestParam(defaultValue = "1") int page,

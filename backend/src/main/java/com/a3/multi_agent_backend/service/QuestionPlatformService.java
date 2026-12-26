@@ -63,6 +63,8 @@ public interface QuestionPlatformService {
      */
     Map<String, Object> generateTargetedPersonalSet(String userId, Map<String, Object> payload);
 
+    Map<String, Object> generateStudyDaySet(String userId, String profileId, String dailyPlanId, int days, boolean shortPractice);
+
     Map<String, Object> generatePersonalSet(String userId, Map<String, Object> payload);
 
     void deletePersonalSet(String userId, String setId);

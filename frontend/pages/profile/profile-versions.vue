@@ -73,54 +73,41 @@
 					</view>
 
 					<view v-if="expandedVersionId === item.versionId" class="detail">
-						<view class="field foundation-field">
-							<view class="field-heading">
-								<view class="field-icon"><up-icon name="level" size="14" color="#4f7df3"></up-icon></view>
-								<text class="label">基础水平</text>
-							</view>
-							<text class="field-value">{{ item.profile?.foundationLevel || '待补充' }}</text>
-						</view>
-						<view class="field history-field">
+                        <ProfileContextDetails :profile="item.profile || {}" show-summary />
+						<view v-if="item.profile?.learningHistory" class="field history-field">
 							<view class="field-heading">
 								<view class="field-icon"><up-icon name="file-text" size="14" color="#8b66c9"></up-icon></view>
 								<text class="label">学习经历</text>
 							</view>
 							<text class="field-value">{{ item.profile?.learningHistory || '待补充' }}</text>
 						</view>
-						<view class="field full weak-field">
+						<view v-if="item.profile?.weakPoints?.length" class="field full weak-field">
 							<view class="field-heading">
 								<view class="field-icon"><up-icon name="warning" size="14" color="#c7863c"></up-icon></view>
 								<text class="label">薄弱点</text>
 							</view>
 							<text class="field-value">{{ formatList(item.profile?.weakPoints) }}</text>
 						</view>
-						<view class="field full cognitive-field">
+						<view v-if="item.profile?.cognitiveStyle" class="field full cognitive-field">
 							<view class="field-heading">
 								<view class="field-icon"><up-icon name="eye" size="14" color="#318577"></up-icon></view>
 								<text class="label">认知风格</text>
 							</view>
 							<text class="field-value">{{ item.profile?.cognitiveStyle || '待补充' }}</text>
 						</view>
-						<view class="field error-field">
+						<view v-if="item.profile?.errorPreference?.length" class="field error-field">
 							<view class="field-heading">
 								<view class="field-icon"><up-icon name="error-circle" size="14" color="#c05d68"></up-icon></view>
 								<text class="label">易错偏好</text>
 							</view>
 							<text class="field-value">{{ formatList(item.profile?.errorPreference) }}</text>
 						</view>
-						<view class="field resource-field">
+						<view v-if="item.profile?.resourcePreference?.length" class="field resource-field">
 							<view class="field-heading">
 								<view class="field-icon"><up-icon name="bookmark" size="14" color="#3976b5"></up-icon></view>
 								<text class="label">资源偏好</text>
 							</view>
 							<text class="field-value">{{ formatList(item.profile?.resourcePreference) }}</text>
-						</view>
-						<view class="field full time-field">
-							<view class="field-heading">
-								<view class="field-icon"><up-icon name="clock" size="14" color="#4f7df3"></up-icon></view>
-								<text class="label">可投入时间</text>
-							</view>
-							<text class="field-value">{{ item.profile?.availableTime || '待补充' }}</text>
 						</view>
 					</view>
 
@@ -165,6 +152,7 @@
 </template>
 
 <script setup>
+import ProfileContextDetails from '@/components/ProfileContextDetails.vue';
 	import { ref } from 'vue';
 	import { onLoad } from '@dcloudio/uni-app';
 	import { getProfileVersionsApi } from '@/api/profile.js';

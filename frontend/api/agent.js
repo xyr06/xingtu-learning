@@ -1,6 +1,10 @@
 import request, {
-	BASE_URL
+	BASE_URL,
+	clearRequestCache
 } from '@/api/request.js';
+import { resetAccountScopeState } from '@/utils/accountScope.js';
+
+const v2Header = (useV2) => (useV2 ? { 'X-Xingtu-Version': '2' } : {});
 
 export const getChatCoursesApi = () => request({ url: '/chat/courses', method: 'GET', cache: false });
 export const getAgentCapabilitiesApi = () => request({ url: '/agent/capabilities', method: 'GET', cache: false, silent: true });
@@ -12,24 +16,27 @@ export const getAgentRunApi = (id) => request({ url: runUrl(id), method: 'GET', 
 export const getAgentTimelineApi = (id, after) => request({
 	url: runUrl(id, '/timeline'), method: 'GET', data: { after }, cache: false, silent: true
 });
-export const answerAgentInputApi = (id, data) => request({ url: runUrl(id, '/input'), method: 'POST', data });
-export const confirmAgentDraftApi = (id, data) => request({ url: runUrl(id, '/confirm'), method: 'POST', data });
-export const cancelAgentRunApi = (id) => request({ url: runUrl(id, '/cancel'), method: 'POST' });
+export const answerAgentInputApi = (id, data, options = {}) => request({ url: runUrl(id, '/input'), method: 'POST', data, header: v2Header(options.v2) });
+export const confirmAgentDraftApi = (id, data, options = {}) => request({ url: runUrl(id, '/confirm'), method: 'POST', data, header: v2Header(options.v2) });
+export const cancelAgentRunApi = (id, options = {}) => request({ url: runUrl(id, '/cancel'), method: 'POST', header: v2Header(options.v2) });
 export const deleteAgentRunApi = (id) => request({ url: runUrl(id), method: 'DELETE', silent: true });
 
-export const sendChatMessageApi = (data) => {
+export const sendChatMessageApi = (data, options = {}) => {
 	return request({
 		url: '/chat/send',
 		method: 'POST',
 		data,
+		header: v2Header(options.v2),
 		timeout: 10 * 60 * 1000
 	});
 };
 
-export const getChatSessionsApi = () => {
+export const getChatSessionsApi = (params = {}, options = {}) => {
 	return request({
 		url: '/chat/sessions',
 		method: 'GET',
+		data: params,
+		header: v2Header(options.v2),
 		cache: false
 	});
 };
@@ -38,18 +45,20 @@ export const getChatPendingContextApi = sessionId => request({
 	url: `/chat/sessions/${encodeURIComponent(sessionId)}/pending`, method: 'GET', cache: false, silent: true
 });
 
-export const deleteChatSessionApi = (sessionId) => {
+export const deleteChatSessionApi = (sessionId, options = {}) => {
 	return request({
 		url: `/chat/sessions/${sessionId}`,
-		method: 'DELETE'
+		method: 'DELETE',
+		header: v2Header(options.v2)
 	});
 };
 
-export const getChatMessagesApi = (params) => {
+export const getChatMessagesApi = (params, options = {}) => {
 	return request({
 		url: '/chat/messages',
 		method: 'GET',
 		data: params,
+		header: v2Header(options.v2),
 		cache: false
 	});
 };
@@ -119,11 +128,11 @@ const createSseParser = (onEvent) => {
 	};
 };
 
-export const streamAgentEvents = async (id, after, signal, onEvent) => {
+export const streamAgentEvents = async (id, after, signal, onEvent, options = {}) => {
 	// #ifdef H5
 	if (typeof fetch !== 'function' || typeof TextDecoder !== 'function') return false;
 	const response = await fetch(`${BASE_URL}${runUrl(id, '/events')}`, {
-		headers: { Accept: 'text/event-stream', Token: uni.getStorageSync('token') || '', 'Last-Event-ID': String(after) },
+		headers: { Accept: 'text/event-stream', Token: uni.getStorageSync('token') || '', 'Last-Event-ID': String(after), ...v2Header(options.v2) },
 		signal
 	});
 	if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
@@ -150,7 +159,7 @@ export const streamAgentEvents = async (id, after, signal, onEvent) => {
 
 const replayCompletedResponse = async (response, handlers) => {
 	handlers.onStatus?.({ stage: 'generating', message: '结果已生成，正在组织回复' });
-	const content = response?.data?.assistantMessage?.content || '';
+	const content = response?.data?.assistantMessage?.content || response?.data?.message?.content || '';
 	if (content) handlers.onDelta?.({ content });
 	handlers.onResult?.(response?.data || null);
 	return { ...response, streamed: false };
@@ -161,10 +170,10 @@ const replayCompletedResponse = async (response, handlers) => {
  * stable request path and replay the completed answer progressively because
  * chunked-request support differs between native runtimes.
  */
-export const sendChatMessageStreamApi = async (data, handlers = {}) => {
+export const sendChatMessageStreamApi = async (data, handlers = {}, options = {}) => {
 	// #ifdef H5
 	if (typeof fetch !== 'function') {
-		return replayCompletedResponse(await sendChatMessageApi(data), handlers);
+		return replayCompletedResponse(await sendChatMessageApi(data, options), handlers);
 	}
 
 	const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -172,14 +181,24 @@ export const sendChatMessageStreamApi = async (data, handlers = {}) => {
 	let finalResult = null;
 	let streamError = null;
 	const parser = createSseParser((eventName, payload) => {
-		if (eventName === 'status') handlers.onStatus?.(payload);
+		if (eventName === 'status' || eventName === 'accepted') handlers.onStatus?.(payload);
 		if (eventName === 'run') handlers.onRun?.(payload);
+		if (eventName === 'artifact') handlers.onArtifact?.(payload);
 		if (eventName === 'delta') handlers.onDelta?.(payload);
 		if (eventName === 'result') {
 			finalResult = payload;
 			handlers.onResult?.(payload);
 		}
-		if (eventName === 'done') handlers.onDone?.(payload);
+		if (eventName === 'done') {
+			if (!finalResult && payload && typeof payload === 'object') {
+				const unwrapped = payload.code === 200 && payload.data ? payload.data : payload;
+				if (unwrapped && typeof unwrapped === 'object' && Object.keys(unwrapped).length > 0) {
+					finalResult = unwrapped;
+					handlers.onResult?.(unwrapped);
+				}
+			}
+			handlers.onDone?.(payload);
+		}
 		if (eventName === 'error') {
 			streamError = Object.assign(new Error(payload?.message || '流式回复失败'), {
 				code: payload?.code,
@@ -193,14 +212,17 @@ export const sendChatMessageStreamApi = async (data, handlers = {}) => {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
-				'Token': uni.getStorageSync('token') || ''
+				'Token': uni.getStorageSync('token') || '',
+				...v2Header(options.v2)
 			},
 			body: JSON.stringify(data),
 			signal: controller?.signal
 		});
 		if (response.status === 401) {
+			clearRequestCache();
 			uni.removeStorageSync('token');
 			uni.removeStorageSync('userId');
+			resetAccountScopeState();
 			setTimeout(() => uni.reLaunch({ url: '/pages/login/login' }), 300);
 			throw new Error('登录已失效，请重新登录');
 		}
@@ -213,6 +235,8 @@ export const sendChatMessageStreamApi = async (data, handlers = {}) => {
 				// Keep a concise fallback message for non-JSON proxy responses.
 			}
 			throw Object.assign(new Error(errorBody?.message || `流式接口请求失败（${response.status}）`), {
+				code: errorBody?.code || response.status,
+				status: response.status,
 				data: errorBody
 			});
 		}
@@ -248,7 +272,7 @@ export const sendChatMessageStreamApi = async (data, handlers = {}) => {
 
 	// #ifndef H5
 	handlers.onStatus?.({ stage: 'processing', message: '智能体正在分析并生成结果' });
-	return replayCompletedResponse(await sendChatMessageApi(data), handlers);
+	return replayCompletedResponse(await sendChatMessageApi(data, options), handlers);
 	// #endif
 };
 

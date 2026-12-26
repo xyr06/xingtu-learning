@@ -101,6 +101,43 @@ class AgentMaterialExtractorTest {
     }
 
     @Test
+    void pptxUsesPresentationOrderAndCountsSlidesWithoutExtractableText(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("slides.pptx");
+        try (var zip = new ZipOutputStream(Files.newOutputStream(file))) {
+            put(zip, "ppt/presentation.xml", """
+                <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                    xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                    <p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId1"/></p:sldIdLst>
+                </p:presentation>
+                """);
+            put(zip, "ppt/_rels/presentation.xml.rels", """
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+                  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
+                </Relationships>
+                """);
+            put(zip, "ppt/slides/slide1.xml", "<slide/>");
+            put(zip, "ppt/slides/slide2.xml", """
+                <slide xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <a:p><a:r><a:t>示例流程与证据</a:t></a:r></a:p>
+                </slide>
+                """);
+        }
+        var extraction = extractor.extract(file, "pptx");
+        assertEquals(2, extraction.pageCount());
+        assertEquals(1, extraction.segments().size());
+        assertEquals(1, extraction.segments().get(0).pageNo());
+        assertTrue(extraction.segments().get(0).locator().contains("第 1 张幻灯片"));
+        assertEquals("示例流程与证据", extraction.segments().get(0).text());
+    }
+
+    private static void put(ZipOutputStream zip, String name, String xml) throws Exception {
+        zip.putNextEntry(new ZipEntry(name));
+        zip.write(xml.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+
+    @Test
     void encryptedPdfIsRejectedWithStableCode(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("locked.pdf");
         try (PDDocument pdf = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

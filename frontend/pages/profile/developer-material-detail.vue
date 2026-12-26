@@ -5,7 +5,7 @@
 		<section v-if="reference && !loading" class="panel content-card citation-original" tabindex="-1">
             <template v-if="resolvedSource">
                 <h1 class="source-title">{{ resolvedSource.title || resolvedSource.fileName }}</h1>
-                <text class="location">{{ resolvedSource.courseName || '' }} {{ resolvedSource.courseVersion || '' }} {{ resolvedSource.locator || '' }} {{ resolvedSource.pageNo && !resolvedSource.locator?.includes('页') ? '第 ' + resolvedSource.pageNo + ' 页' : '' }}</text>
+                <text class="location">{{ resolvedSource.courseName || '' }} {{ resolvedSource.courseVersion || '' }} {{ resolvedSource.locator || '' }} {{ resolvedSource.pageNo && !resolvedSource.locator ? '第 ' + resolvedSource.pageNo + ' 页' : '' }}</text>
                 <text v-if="resolvedSource.version" class="body-text">版本 v{{ resolvedSource.version }}</text>
                 <text class="body-text excerpt target-segment">{{ resolvedSource.text }}</text>
             </template>

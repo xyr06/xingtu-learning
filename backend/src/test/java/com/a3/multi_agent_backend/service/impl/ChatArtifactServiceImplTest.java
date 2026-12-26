@@ -87,6 +87,7 @@ class ChatArtifactServiceImplTest {
         ChatArtifact artifact = profileUpdateArtifact();
         when(chatArtifactMapper.selectOne(any())).thenReturn(artifact);
         when(chatArtifactMapper.update(isNull(), any())).thenReturn(1);
+        when(chatArtifactMapper.updateById(artifact)).thenReturn(1);
         when(learningProfileService.importProfileDraft(any(), any(), any())).thenReturn(Map.of(
                 "profileId", "profile-1",
                 "taskId", "task-1",
@@ -102,6 +103,24 @@ class ChatArtifactServiceImplTest {
         assertEquals("imported", artifact.getStatus());
         assertTrue(artifact.getPayloadJson().contains("path_update"));
         assertTrue(artifact.getPayloadJson().contains("adaptationStatus"));
+        verify(chatArtifactMapper).updateById(artifact);
+    }
+
+    @Test
+    void replaysOriginalReceiptWithoutWritingProfileTwice() {
+        ChatArtifact artifact = profileUpdateArtifact();
+        when(chatArtifactMapper.selectOne(any())).thenReturn(artifact);
+        when(chatArtifactMapper.update(isNull(), any())).thenReturn(1);
+        when(chatArtifactMapper.updateById(artifact)).thenReturn(1);
+        when(learningProfileService.importProfileDraft(any(), any(), any())).thenReturn(Map.of(
+                "profileId", "profile-1", "taskId", "task-1",
+                "adaptation", Map.of("recommendedMode", "path_update")));
+
+        var first = service.importArtifact("artifact-1");
+        var replay = new java.util.LinkedHashMap<>(service.importArtifact("artifact-1"));
+        assertEquals(true, replay.remove("reused"));
+        assertEquals(first, replay);
+        verify(learningProfileService).importProfileDraft(any(), any(), any());
         verify(chatArtifactMapper).updateById(artifact);
     }
 

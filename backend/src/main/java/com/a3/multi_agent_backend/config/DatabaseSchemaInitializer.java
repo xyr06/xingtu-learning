@@ -152,6 +152,20 @@ public class DatabaseSchemaInitializer implements ApplicationRunner {
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='历史会话表'
                 """,
                 """
+                CREATE TABLE IF NOT EXISTS `chat_tcp_practice` (
+                    session_id varchar(32) NOT NULL,
+                    user_id varchar(32) NOT NULL,
+                    stage varchar(20) NOT NULL,
+                    answer bigint DEFAULT NULL,
+                    wrong_answer bigint DEFAULT NULL,
+                    hint_used boolean NOT NULL DEFAULT FALSE,
+                    note_id varchar(32) DEFAULT NULL,
+                    mistake_id varchar(32) DEFAULT NULL,
+                    review_date date DEFAULT NULL,
+                    PRIMARY KEY (session_id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """,
+                """
                 CREATE TABLE IF NOT EXISTS `chat_message` (
                     `id` varchar(32) NOT NULL COMMENT '消息ID主键',
                     `session_id` varchar(32) NOT NULL COMMENT '所属会话ID',

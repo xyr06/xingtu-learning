@@ -53,7 +53,7 @@ export const isStarModelRequired = error => Number(error?.code) === 40911;
 export const isAuthenticationError = (error) => Number(error?.code) === 401 || Number(error?.statusCode) === 401;
 export const materialErrorText = (error) => {
 	if (isAuthenticationError(error)) return '登录已失效，请重新登录后查看。';
-	if (['MATERIAL_UNSUPPORTED', 40031].includes(error?.code)) return '该文件格式暂不支持，请选择文本型 PDF、DOCX、TXT 或 Markdown。';
+	if (['MATERIAL_UNSUPPORTED', 40031].includes(error?.code)) return '该文件格式暂不支持，请选择 PDF、PPTX、DOCX、TXT、Markdown 或常见图片格式。';
 	if (['MATERIAL_LIMIT', 40032].includes(error?.code)) return '资料数量或文件大小超过当前账号配额。';
 	return error?.message || '资料服务暂不可用，请检查后端地址或服务状态后重试。';
 };

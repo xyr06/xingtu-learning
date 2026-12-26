@@ -51,15 +51,10 @@ public class AgentModelClients {
                 "modelCalls",calls.get(role).get());
     }
     public String complete(Role role, String system, String user, List<String> images, boolean structured) {
-        for(int attempt=0;;attempt++) {
-            try { return send(role,system,user,images,structured); }
-            catch(BusinessException e) {
-                if(attempt>0 || e.getCode()!=502 || e.getMessage().matches(".*HTTP (400|401|403|404).*")) throw e;
-                try { Thread.sleep(600); } catch(InterruptedException interrupted) {Thread.currentThread().interrupt();throw e;}
-            }
-        }
+        return send(role, system, user, images, structured, Duration.ofSeconds(55));
     }
-    private String send(Role role, String system, String user, List<String> images, boolean structured) {
+
+    private String send(Role role, String system, String user, List<String> images, boolean structured, Duration timeout) {
         if (!configured(role)) throw new BusinessException(50310, role==Role.STAR ? "星图模型尚未配置，请联系部署者。" : "资料解析模型尚未配置，请联系部署者。");
         if (!images.isEmpty() && !vision(role)) throw new BusinessException(400, role==Role.STAR
                 ? "当前星图模型不支持图片识别，请输入文字，或由部署者更换支持视觉的模型。"
@@ -81,11 +76,9 @@ public class AgentModelClients {
             String base=c.baseUrl().replaceAll("/+$","");
             URI endpoint=URI.create(base.endsWith("/chat/completions") ? base : base+"/chat/completions");
             if (!Set.of("http","https").contains(endpoint.getScheme())) throw new IllegalArgumentException();
-            var call=HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(55))
-                    .header("Content-Type","application/json").header("Authorization","Bearer "+c.key())
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(request))).build();
-            calls.get(role).incrementAndGet();
-            var response=http.send(call,HttpResponse.BodyHandlers.ofString());
+            String body = json.writeValueAsString(request);
+            var response = ModelHttpRetry.exchange(timeout, () -> Thread.currentThread().isInterrupted(),
+                    attempt -> exchange(role, endpoint, c.key(), body, attempt), AgentModelClients::retryableTransport);
             if (response.statusCode()!=200) {
                 if (!images.isEmpty() && response.statusCode()==400 && response.body().toLowerCase(Locale.ROOT).matches("(?s).*(image|vision|multimodal).*(unsupported|not support|invalid).*")) rejectedVision.add(role);
                 throw new BusinessException(502, "模型服务调用失败（HTTP "+response.statusCode()+"），请稍后重试或联系部署者。");
@@ -94,15 +87,49 @@ public class AgentModelClients {
             if (text.isEmpty()) throw new BusinessException(502,"模型未返回有效内容，请重试。");
             return text;
         } catch (BusinessException e) { throw e; }
-        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new BusinessException(503,"模型请求已中断，请重试。"); }
         catch (Exception e) {
-            org.slf4j.LoggerFactory.getLogger(AgentModelClients.class).warn("Agent {} transport failure: {}",role,e.getClass().getSimpleName());
+            org.slf4j.LoggerFactory.getLogger(AgentModelClients.class).warn("Agent {} transport failure: {}",role,
+                    e.getCause()==null?e.getClass().getSimpleName():e.getCause().getClass().getSimpleName());
             throw new BusinessException(502,"模型服务暂时不可用，请稍后重试。");
         }
     }
+    private HttpResponse<String> exchange(Role role, URI endpoint, String key, String body, Duration timeout) {
+        var request = HttpRequest.newBuilder(endpoint).timeout(timeout).header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + key).POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        try {
+            calls.get(role).incrementAndGet();
+            return http.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (HttpTimeoutException e) {
+            throw new TransportTimeout();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(503, "模型请求已中断，请重试。");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    static boolean retryableTransport(RuntimeException failure) {
+        if(failure instanceof TransportTimeout) return true;
+        if(!(failure instanceof java.io.UncheckedIOException io)) return false;
+        var cause=io.getCause();
+        return !(cause instanceof javax.net.ssl.SSLException || cause instanceof java.net.ProtocolException
+                ||cause instanceof java.net.UnknownHostException || cause instanceof java.io.InterruptedIOException);
+    }
+
+    private static final class TransportTimeout extends RuntimeException {}
     public JsonNode json(Role role,String system,String user,List<String> images) {
         String value=complete(role,system,user,images,true).replaceFirst("^```(?:json)?\\s*","").replaceFirst("\\s*```$","");
         try { return json.readTree(value); }
-        catch (Exception e) { throw new BusinessException(502,"模型返回格式不正确，请重试。"); }
+        catch (Exception e) { throw new BusinessException(502,"模型返回格式不正确，请重试。",Map.of("stage","invalidJson")); }
+    }
+    /** Decision attempts share the coordinator's original deadline. */
+    public JsonNode decision(String system, String context, Duration remaining) {
+        Duration timeout = remaining.compareTo(Duration.ofSeconds(20)) > 0 ? Duration.ofSeconds(20) : remaining;
+        if (timeout.isNegative() || timeout.isZero()) throw new BusinessException(504, "画像分析超时，已填写信息会保留，请重试。");
+        String value = send(Role.STAR, system, context, List.of(), true, timeout)
+                .replaceFirst("^```(?:json)?\\s*", "").replaceFirst("\\s*```$", "");
+        try { return json.readTree(value); }
+        catch (Exception invalid) { throw new BusinessException(502, "画像分析格式不完整，请重试。",Map.of("stage","decisionFormat")); }
     }
 }

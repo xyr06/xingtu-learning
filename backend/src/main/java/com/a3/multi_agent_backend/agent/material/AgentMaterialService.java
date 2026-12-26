@@ -65,6 +65,9 @@ public class AgentMaterialService {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+    @org.springframework.beans.factory.annotation.Autowired private MaterialPages pages;
+    @org.springframework.beans.factory.annotation.Autowired private OfficePages office;
+    @Value("${agent.v2.ocrV2:false}") private boolean ocrV2;
     private final AgentMaterialExtractor extractor;
     private final AgentMaterialIndex searchIndex;
     private final AgentMaterialKeywords keywords;
@@ -79,7 +82,7 @@ public class AgentMaterialService {
                                 AgentMaterialExtractor extractor, AgentMaterialIndex searchIndex, AgentMaterialKeywords keywords,
                                 @Qualifier("agentMaterialIndexExecutor") Executor executor,
                                 @Value("${app.upload-dir:uploads}") String uploadDir,
-                                @Value("${agent.material.max-bytes:10485760}") long maxBytes,
+                                @Value("${agent.material.max-bytes:26214400}") long maxBytes,
                                 @Value("${agent.material.max-materials-per-user:20}") int maxMaterials) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
@@ -94,7 +97,7 @@ public class AgentMaterialService {
 
     public Map<String, Object> capabilities() {
         Map<String, Object> capabilities = new LinkedHashMap<>();
-        capabilities.put("extensions", List.of("pdf", "docx", "txt", "md", "png", "jpg", "jpeg", "webp"));
+        capabilities.put("extensions", List.of("pdf", "pptx", "docx", "txt", "md", "markdown", "png", "jpg", "jpeg", "webp"));
         capabilities.put("maxBytes", maxBytes);
         capabilities.put("maxMaterialsPerUser", maxMaterials);
         capabilities.put("statuses", List.of(STATUS_PROCESSING, STATUS_READY, STATUS_FAILED, STATUS_SUPERSEDED));
@@ -103,6 +106,12 @@ public class AgentMaterialService {
         capabilities.put("deterministicExtraction", parsingAgent==null || !parsingAgent.supportsVision());
         capabilities.put("extractionStrategy", "LOCAL_TEXT_FIRST_WITH_OPTIONAL_VISION");
         capabilities.put("retrievalIndexRevision", searchIndex.revision());
+        if(ocrV2) {
+            capabilities.put("extensions",List.of("pdf","ppt","pptx","doc","docx","xls","xlsx","txt","md","markdown","png","jpg","jpeg","webp"));
+            capabilities.put("extractionStrategy","DOCUMENT_CLASSIFICATION_AND_PAGE_OCR");
+            capabilities.put("deterministicExtraction",false);
+            capabilities.put("officeRendererConfigured",office.configured());
+        }
         return capabilities;
     }
 
@@ -117,7 +126,7 @@ public class AgentMaterialService {
         }
         String fileName = safeFileName(file.getOriginalFilename());
         String extension = extensionOf(fileName);
-        if (!AgentMaterialExtractor.isSupported(extension)) {
+        if (!AgentMaterialExtractor.isSupported(extension)&&!(ocrV2&&OfficePages.EXT.contains(extension))) {
             throw new BusinessException(ErrorCode.MATERIAL_UNSUPPORTED, MaterialFailure.UNSUPPORTED_TYPE.message());
         }
         String resolvedTitle = StringUtils.hasText(title) ? title.strip() : fileName;
@@ -221,6 +230,22 @@ public class AgentMaterialService {
         return result;
     }
 
+    public com.fasterxml.jackson.databind.node.ObjectNode confirmPage(String owner,String id,int page,
+            com.fasterxml.jackson.databind.JsonNode input) {
+        return pages.confirm(requireOwner(owner),id,page,input);
+    }
+
+    public com.fasterxml.jackson.databind.node.ObjectNode page(String owner,String id,int page) {
+        var result=pages.page(owner,id,page);
+        var row=owned(owner,id);
+        String ext=row.get("fileType").toString();
+        var file=sourcePath(owner,id,ext);
+        try {
+            byte[] png=pages.preview(file,ext,page,String.valueOf(row.get("checksum")));
+            return result.put("preview","data:image/png;base64,"+java.util.Base64.getEncoder().encodeToString(png));
+        } catch(IOException e) {throw new BusinessException(404,"原页不可用");}
+    }
+
     public Map<String, Object> get(String owner, String id) {
         String userId = requireOwner(owner);
         Map<String, Object> row = owned(userId, id);
@@ -229,6 +254,11 @@ public class AgentMaterialService {
         }
         Map<String, Object> view = view(row);
         view.put("replacement", replacementOf(userId, id));
+        if(ocrV2) {
+            String rev=String.valueOf(row.get("checksum"));
+            view.put("fileRev",rev);
+            view.put("pageProgress",pages.progress(id,rev));
+        }
         return view;
     }
 
@@ -361,6 +391,7 @@ public class AgentMaterialService {
                     throw new BusinessException(ErrorCode.MATERIAL_CONFLICT, "资料状态已变化，请刷新后重试");
                 }
                 jdbc.update("DELETE FROM agent_material_segment WHERE user_id=? AND material_id=?", userId, id);
+                // A retry keeps completed pages for the same checksum.
                 searchIndex.removeState(userId, id);
             });
         } catch (RuntimeException failure) {
@@ -393,6 +424,7 @@ public class AgentMaterialService {
                     throw new BusinessException(ErrorCode.MATERIAL_CONFLICT, "资料正在处理，请等待完成后再删除");
                 }
                 jdbc.update("DELETE FROM agent_material_segment WHERE user_id=? AND material_id=?", userId, id);
+                jdbc.update("delete from material_page where material_id=?",id);
                 searchIndex.removeState(userId, id);
                 jdbc.update("""
                         UPDATE agent_material SET status=?, segment_count=0, summary=NULL,
@@ -502,8 +534,11 @@ public class AgentMaterialService {
 
     private void index(String userId, String id, String extension) {
         try {
-            Extraction extraction = extractor.extract(sourcePath(userId, id, extension), extension);
-            var optionalTerms = keywords.extract(extraction);
+            Path file=sourcePath(userId,id,extension);
+            Extraction extraction=ocrV2
+                    ? pages.scan(id,String.valueOf(owned(userId,id).get("checksum")),file,extension).segment(extractor,extension.startsWith("ppt"))
+                    : extractor.extract(file,extension);
+            var optionalTerms = extraction.segments().isEmpty()?Set.<String>of():keywords.extract(extraction);
             transaction.execute(status -> {
                 var source = lockIndexSource(userId, id, STATUS_PROCESSING);
                 if (source.isEmpty()) return null;
@@ -583,6 +618,7 @@ public class AgentMaterialService {
         if (extraction.pageCount() > 0) {
             summary.append("共 ").append(extraction.pageCount()).append(" 页，");
         }
+        if(extraction.segments().isEmpty()) return summary.append("仅作业提醒，无教学片段").toString();
         summary.append("已切分 ").append(extraction.segments().size()).append(" 个片段，")
                 .append(extraction.charCount()).append(" 字");
         return summary.length() > 500 ? summary.substring(0, 500) : summary.toString();
@@ -717,7 +753,7 @@ public class AgentMaterialService {
     }
 
     private Path sourcePath(String userId, String id, String extension) {
-        if (!id.matches(ID_PATTERN) || !AgentMaterialExtractor.isSupported(extension)) {
+        if (!id.matches(ID_PATTERN) || (!AgentMaterialExtractor.isSupported(extension)&&!OfficePages.EXT.contains(extension))) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件标识不合法");
         }
         return root.resolve(userId).resolve(id + "." + extension);

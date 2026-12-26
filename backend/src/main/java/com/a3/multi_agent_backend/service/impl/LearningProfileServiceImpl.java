@@ -66,6 +66,9 @@ public class LearningProfileServiceImpl
     @Autowired
     private LearningPathMapper learningPathMapper;
 
+    @Autowired
+    private com.a3.multi_agent_backend.agent.planning.ProfilePlanningDetails profilePlanningDetails;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     //构建学习画像
@@ -242,7 +245,7 @@ public class LearningProfileServiceImpl
             stageTaskMapper.updateById(task);
             Map<String, Object> adaptation = buildAdaptationRecommendation(previousProfile, profile, task);
             Map<String, Object> changeEvent = buildConfirmedChangeEvent(payload, adaptation);
-            LearningProfileVersion confirmedVersion = saveConfirmedVersion(task, profile, "update", changeEvent);
+            LearningProfileVersion confirmedVersion = saveConfirmedVersion(task, profile, "update", changeEvent, payload);
             Map<String, Object> response = buildTaskImportResponse(task, profile);
             response.put("profileVersionId", confirmedVersion.getVersionId());
             response.put("changeEvent", changeEvent);
@@ -276,7 +279,7 @@ public class LearningProfileServiceImpl
         task.setCreateTime(LocalDateTime.now());
         task.setUpdateTime(LocalDateTime.now());
         stageTaskMapper.insert(task);
-        saveConfirmedVersion(task, profile, "build");
+        saveConfirmedVersion(task, profile, "build", Map.of(), payload);
         return buildTaskImportResponse(task, profile);
     }
 
@@ -653,6 +656,8 @@ public class LearningProfileServiceImpl
         data.put("errorPreference", fromJson(profile.getErrorPreference()));
         data.put("resourcePreference", fromJson(profile.getResourcePreference()));
         data.put("availableTime", profile.getAvailableTime());
+        if(profilePlanningDetails!=null && profile.getUserId()!=null)
+            data.putAll(profilePlanningDetails.confirmed(profile.getUserId(),profile.getProfileId()));
 
         return data;
     }
@@ -708,6 +713,10 @@ public class LearningProfileServiceImpl
                                                          LearningProfile profile,
                                                          String source,
                                                          Map<String, Object> changeEvent) {
+        return saveConfirmedVersion(task,profile,source,changeEvent,Map.of());
+    }
+    private LearningProfileVersion saveConfirmedVersion(StageTask task, LearningProfile profile, String source,
+                                                         Map<String,Object> changeEvent, Map<String,Object> context) {
         List<LearningProfileVersion> latest = learningProfileVersionMapper.selectList(
                 new LambdaQueryWrapper<LearningProfileVersion>()
                         .eq(LearningProfileVersion::getTaskId, task.getTaskId())
@@ -724,7 +733,13 @@ public class LearningProfileServiceImpl
         version.setVersion(nextVersion);
         version.setTitle(buildProfileTitle(task, profile));
         version.setSource(source);
-        version.setSnapshotJson(writeProfileSnapshot(profile, changeEvent));
+        var snapshot = objectMapper.convertValue(buildResponse(profile),new TypeReference<Map<String,Object>>(){});
+        for(String field:List.of("deadline","startDate","dailyMinutes","weekendMinutes","availableSlots", "examDate", "weekdaysOnly", "learningDays", "totalBudgetMinutes", "firstLearningDate", "lastLearningDate",
+                "discoveryDetails","profileSummary","linkedMaterials","fieldProvenance","recordedLearning","learningObservations"))
+            if(context.get(field)!=null)snapshot.put(field,context.get(field));
+        if(!changeEvent.isEmpty())snapshot.put("_changeEvent",new LinkedHashMap<>(changeEvent));
+        try {version.setSnapshotJson(objectMapper.writeValueAsString(snapshot));}
+        catch(JsonProcessingException invalid){throw new BusinessException(500,"画像版本保存失败");}
         LocalDateTime confirmedAt = LocalDateTime.now();
         if (nextVersion == 1 && "build".equals(source)) {
             if (task.getCreateTime() != null) {

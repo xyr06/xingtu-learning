@@ -84,6 +84,11 @@ public class AgentMaterialCitationAccess {
         return new Check(true, VALID, null, materialId, segmentId);
     }
 
+    public static String identity(JsonNode citation) {
+        return citation.path("materialId").asText() + ":" + citation.path("version").asInt() + ":"
+                + citation.path("segmentId").asLong() + ":" + citation.path("contentHash").asText();
+    }
+
     /** Resolve only the exact still-authorized segment; never follow a replacement. */
     public Map<String, Object> source(String owner, JsonNode citation) {
         Integer version = integral(citation, "version");

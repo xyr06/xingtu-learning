@@ -1,0 +1,3 @@
+agent:
+  v2:
+    ocrV2: ${AGENT_V2_OCR_ENABLED:true}

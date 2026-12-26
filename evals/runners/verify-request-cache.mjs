@@ -9,6 +9,9 @@ const runtime = 'data:text/javascript,' + encodeURIComponent(`
 `);
 register('data:text/javascript,' + encodeURIComponent(`
   export function resolve(specifier, context, next) {
+    if (specifier === '@/utils/accountScope.js') {
+      return next(${JSON.stringify(new URL('../../frontend/utils/accountScope.js', import.meta.url).href)}, context);
+    }
     return next(specifier === '@/config/runtime.js' ? ${JSON.stringify(runtime)} : specifier, context);
   }
 `));

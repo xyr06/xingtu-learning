@@ -71,6 +71,7 @@
 	import TimeBackground from '@/components/TimeBackground.vue';
 	import { clearChatHandoffs } from '@/utils/chatHandoff.js';
 	import { startLoginSession } from '@/utils/chatRecovery.js';
+	import { resetAccountScopeState } from '@/utils/accountScope.js';
 
 	const formRef = ref(null);
 	const submitting = ref(false);
@@ -140,6 +141,7 @@
 					});
 
 					clearChatHandoffs();
+					resetAccountScopeState();
 					uni.setStorageSync('token', res.data.token);
 					uni.setStorageSync('userId', res.data.userId);
 					// 新的一次登录：此前保留的会话恢复状态、待办重试队列不再沿用。

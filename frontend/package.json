@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev:h5": "node scripts/uni.cjs --host 127.0.0.1",
-    "build:h5": "node scripts/uni.cjs build",
+    "build:h5": "node scripts/build-h5.cjs",
     "build:app": "node scripts/uni.cjs build -p app"
   },
   "dependencies": {
@@ -15,6 +15,7 @@
     "@dcloudio/uni-app-plus": "3.0.0-5030420261029002",
     "@dcloudio/uni-components": "3.0.0-5030420261029002",
     "@dcloudio/uni-h5": "3.0.0-5030420261029002",
+    "katex": "^0.16.47",
     "vue": "3.4.21",
     "vue-i18n": "9.14.5"
   },

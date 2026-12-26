@@ -248,6 +248,16 @@ class QuestionPlatformTargetedSetIntegrationTest {
         }
 
         @Bean
+        com.a3.multi_agent_backend.service.LearningPathService studyPaths() {
+            return org.mockito.Mockito.mock(com.a3.multi_agent_backend.service.LearningPathService.class);
+        }
+
+        @Bean
+        com.a3.multi_agent_backend.agent.material.AgentMaterialCitationAccess studyCitations(JdbcTemplate jdbc) {
+            return new com.a3.multi_agent_backend.agent.material.AgentMaterialCitationAccess(jdbc);
+        }
+
+        @Bean
         ModelDouble modelDouble() {
             return new ModelDouble();
         }
@@ -469,6 +479,29 @@ class QuestionPlatformTargetedSetIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> composition = (Map<String, Object>) result.get("composition");
         assertEquals(0, composition.get("bankUsed"));
+    }
+
+    @Test
+    void crossDayPracticeKeepsTheActualDatesAndReturnsToTheOwnedDay() {
+        String owner = newUser();
+        String other = newUser();
+        var paths = context.getBean(com.a3.multi_agent_backend.service.LearningPathService.class);
+        org.mockito.Mockito.when(paths.getCurrentPath("PRO-FIXTURE")).thenReturn(Map.of(
+                "courseName", COURSE, "dailyPlans", List.of(
+                Map.of("dailyPlanId", "DAY-A", "date", "2026-12-18", "knowledgePoint", POINT_DNS),
+                Map.of("dailyPlanId", "DAY-B", "date", "2026-12-21", "knowledgePoint", POINT_CONGESTION))));
+        model.generateQuestions(List.of(modelQuestion("single", "跨日复习例题", "A", 1, "stub")));
+        var set = service.generateStudyDaySet(owner, "PRO-FIXTURE", "DAY-B", 3, false);
+        String setId = set.get("setId").toString();
+        assertEquals(setId, service.generateStudyDaySet(owner, "PRO-FIXTURE", "DAY-B", 3, false).get("setId"));
+        var practice = service.createPractice(owner, Map.of("setId", setId));
+        String session = practice.get("sessionId").toString();
+        var persisted = service.getPractice(owner, session);
+        var origin = (Map<?, ?>) persisted.get("studyDay");
+        assertEquals(List.of("2026-12-18", "2026-12-21"), origin.get("dates"));
+        assertEquals("DAY-B", origin.get("dailyPlanId"));
+        assertThrows(BusinessException.class, () -> service.getPractice(other, session));
+        assertThrows(BusinessException.class, () -> service.generateStudyDaySet(owner, "PRO-FIXTURE", "DAY-X", 1, false));
     }
 
     // ------------------------------------------------------------ 失败语义
@@ -808,6 +841,24 @@ class QuestionPlatformTargetedSetIntegrationTest {
                     (knowledge_point_id, course_name, course_version, chapter_no, chapter_title, name, summary)
                 VALUES (?, ?, 'v1', 5, '网络安全基础', ?, '合成知识点，仅用于回归测试')
                 """, "KP" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(), COURSE, point);
+    }
+
+    @Test
+    void studySetDetailReturnsStoredCoverageAndCanonicalJudgeOptions() {
+        String owner = newUser();
+        String set = newPublicSetWithQuestions();
+        jdbc.update("UPDATE question_set SET user_id=?, scope='mine', set_type='generated', model_trace=? WHERE set_id=?",
+                owner, toJson(Map.of("studyDay", Map.of("dates", List.of("2027-01-05", "2027-01-07")))), set);
+        jdbc.update("UPDATE question_item SET options_json='[]' WHERE set_id=? AND question_type='judge'", set);
+        var details = service.getQuestionSetDetail(set, owner);
+        org.junit.jupiter.api.Assertions.assertAll(
+                () -> assertEquals(List.of("2027-01-05", "2027-01-07"), details.get("coveredDates")),
+                () -> {
+                    var questions = (List<?>) details.get("questions");
+                    var judge = questions.stream().map(Map.class::cast).filter(q -> "judge".equals(q.get("questionType")))
+                            .findFirst().orElseThrow();
+                    assertEquals(List.of("正确", "错误"), judge.get("options"));
+                });
     }
 
     /** 公开题集：拥塞控制 2 题 + DNS 2 题。 */

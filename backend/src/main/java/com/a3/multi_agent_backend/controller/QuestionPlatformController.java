@@ -278,6 +278,14 @@ public class QuestionPlatformController {
      * 定向个性化组卷（契约 v1，供画像/路径侧调用）：
      * 按课程 + 可验证薄弱知识点复用题库或生成新题，返回可直接开始练习的私有题集。
      */
+    @PostMapping("/personal-sets/study-day")
+    public BaseResponse<Map<String, Object>> generateStudyDaySet(
+            @RequestParam String profileId, @RequestParam String dailyPlanId,
+            @RequestParam(defaultValue = "1") int days, @RequestParam(defaultValue = "false") boolean shortPractice) {
+        return ResultUtils.success(questionPlatformService.generateStudyDaySet(
+                getCurrentUserId(), profileId, dailyPlanId, days, shortPractice), "学习测试已准备");
+    }
+
     @PostMapping("/personal-sets/targeted")
     public BaseResponse<Map<String, Object>> generateTargetedPersonalSet(
             @RequestBody(required = false) Map<String, Object> payload

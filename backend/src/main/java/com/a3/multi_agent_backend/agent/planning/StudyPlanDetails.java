@@ -77,16 +77,24 @@ public class StudyPlanDetails {
 
     void day(DailyPlanItem item, String foundation, String slots, Map<String, ResourceRef> resources,
              PlanPersonalization signals, String activityReview) {
+        day(item, foundation, slots, resources, signals, activityReview, null, 0);
+    }
+
+    void day(DailyPlanItem item, String foundation, String slots, Map<String, ResourceRef> resources,
+             PlanPersonalization signals, String activityReview, DayObjectives objectives, int topicDay) {
         int budget = item.getEstimatedMinutes();
-        int reserve = budget >= 30 ? 5 : 0;
         var detail = new LinkedHashMap<String, Object>();
         detail.put("date", item.getDate().toString());
         detail.put("budgetMinutes", budget);
-        detail.put("plannedMinutes", budget - reserve);
-        detail.put("flexMinutes", reserve);
+        detail.put("plannedMinutes", budget);
+        detail.put("flexMinutes", 0);
         if (slots != null && !slots.isBlank()) detail.put("availableSlots", slots);
         detail.put("generationSource", "RULE");
         detail.put("validation", "VALIDATED");
+        if (objectives != null) {
+            detail.put("topicStudyDay", topicDay);
+            item.setExpectedOutcome(objectives.studyCheck() + " " + objectives.reviewCheck());
+        }
         var blocks = new ArrayList<Map<String, Object>>();
         String knowledge = item.getKnowledgePoint() == null ? "" : item.getKnowledgePoint();
         var topics = new ArrayList<>(PlanPersonalization.topics(knowledge));
@@ -97,27 +105,73 @@ public class StudyPlanDetails {
         int start = 0;
         for (int index = 0; index < item.getTasks().size(); index++) {
             var task = item.getTasks().get(index);
-            int minutes = task.getEstimatedMinutes() - (index == item.getTasks().size() - 1 ? reserve : 0);
-            if (minutes < 1) {
-                minutes += reserve;
-                reserve = 0;
-                detail.put("plannedMinutes", budget);
-                detail.put("flexMinutes", 0);
-            }
+            int minutes = task.getEstimatedMinutes();
+            if ("reading".equals(task.getType()) && objectives != null) task.setTitle(objectives.title() + " · " + clip(knowledge, 58));
+            else if ("reading".equals(task.getType()) && "阅读课程资料".equals(task.getTitle())) task.setTitle("梳理课程要点");
             boolean review = "review".equals(task.getType());
-            String action = review ? (priority == null ? task.getDescription() : reviewAction(priority, signals))
-                    : studyAction(knowledge, topics, foundation, signals);
-            String criterion = review && priority != null ? criteria(priority, signals)
-                    : review ? "脱稿复述重点并标记一个待巩固问题" : "完成一条可检查的笔记或习题过程";
-            if (review && priority != null) task.setDescription(action);
+            boolean directedReview = review && task.getTitle() != null && task.getTitle().startsWith("复练未完成项");
+            String action;
+            String criterion;
+            if (objectives != null) {
+                action = review ? objectives.reviewAction() : objectives.studyAction();
+                criterion = review ? objectives.reviewCheck() : objectives.studyCheck();
+                if (review && priority != null) action += " " + reviewAction(priority, signals);
+                if (!review && topics.stream().anyMatch(topic -> "FLOW_GUIDE".equals(signals.choose(topic).variant()))) {
+                    action = "打开流程图解核对步骤。 " + action;
+                }
+            } else {
+                action = review ? (priority == null || directedReview ? task.getDescription() : reviewAction(priority, signals))
+                        : studyAction(knowledge, topics, foundation, signals);
+                criterion = directedReview ? "独立重做这项未完成任务，并标出原先卡住的步骤。"
+                        : review && priority != null ? criteria(priority, signals)
+                        : review ? "脱稿复述重点并标记一个待巩固问题" : "完成一条可检查的笔记或习题过程";
+            }
+            if (objectives != null || review && priority != null && !directedReview) task.setDescription(clip(action, 180));
             blocks.add(block(index, task.getType() == null ? "study" : task.getType(), start, minutes, clip(action, 180),
                     criterion, references));
             start += minutes;
         }
-        if (reserve > 0) blocks.add(block(-1, "buffer", start, reserve, "补做遗漏，或用剩余时间回顾易错点",
-                "标记已补做内容或下一次复习主题", List.of()));
         detail.put("blocks", blocks);
         item.setDayDetail(detail);
+    }
+
+    record DayObjectives(String title, String studyAction, String studyCheck, String reviewAction, String reviewCheck) {}
+
+    static DayObjectives objectives(String course, String topic, int ordinal, int total) {
+        String focus = "「" + clip(topic, 65) + "」";
+        boolean first = ordinal == 1;
+        String exercise = total == ordinal ? "综合变式" : "变式 " + (ordinal - 1);
+        String kind = course.toLowerCase(java.util.Locale.ROOT);
+        if (kind.matches(".*(?:编程|程序设计|python|java|javascript|代码|软件开发).*")) {
+            return first ? new DayObjectives("运行最小示例", "运行 " + focus + " 的最小示例，逐步核对变量和输出。",
+                    "给出 " + focus + " 的一组输入和实际输出。", "合上示例，独立写出 " + focus + " 的入口与核心语句。",
+                    "重新运行 " + focus + " 并解释一处关键语句。")
+                    : new DayObjectives("实现" + exercise, "为 " + focus + " 编写" + exercise + "，加入边界输入。",
+                    "提交 " + focus + " 的实现及边界结果（" + exercise + "）。", "用失败用例检查 " + focus + " 的" + exercise + "输出。",
+                    "为 " + focus + " 的" + exercise + "补上一条可重复的断言。");
+        }
+        if (kind.matches(".*(?:英语|法语|外语|日语|德语|俄语|西班牙语|韩语|听说|口语).*")) {
+            return first ? new DayObjectives("辨音与跟读", "围绕 " + focus + " 听辨或跟读一组基础表达，再复述含义。",
+                    "用 " + focus + " 的两组表达准确传达意思。", "盖住范例，朗读并录下自己对 " + focus + " 的一次回答。",
+                    "找出 " + focus + " 中一处发音或用词偏差并重说。")
+                    : new DayObjectives("情景" + exercise, "围绕 " + focus + " 换一个场景，用完整句问答。",
+                    "完成 " + focus + " 的" + exercise + "短对话。", "撤掉脚本，换角色完成 " + focus + " 的" + exercise + "。",
+                    "在 " + focus + " 的" + exercise + "中无提示完成一次回应。");
+        }
+        if (kind.matches(".*(?:会计|财务|记账|簿记).*")) {
+            return first ? new DayObjectives("辨认会计规则", "梳理 " + focus + " 的确认规则，跟做一笔基础交易。",
+                    "列出 " + focus + " 的科目、方向和金额。", "遮住示范分录，根据业务事实重做 " + focus + " 的分录。",
+                    "核平 " + focus + " 的借贷合计并解释方向。")
+                    : new DayObjectives("会计" + exercise, "在 " + focus + " 的" + exercise + "中改动一项条件，再写分录。",
+                    "核平 " + focus + " 的" + exercise + "并解释变动影响。", "对照规则归纳 " + focus + " 的" + exercise + "中的易错口径。",
+                    "重做 " + focus + " 的" + exercise + "，指出纠正了哪一步。");
+        }
+        return first ? new DayObjectives("梳理概念与示范", "梳理 " + focus + " 的定义和适用条件，跟做一个基础示例。",
+                "用 " + focus + " 的一个实例解释适用条件。", "不看示范，说明 " + focus + " 的关键步骤与一个反例。",
+                "独立判断 " + focus + " 的规则何时成立。")
+                : new DayObjectives("独立完成" + exercise, "改变 " + focus + " 示例的一项条件，独立完成" + exercise + "。",
+                "写出 " + focus + " 的" + exercise + "的推理和结论。", "找出 " + focus + " 的" + exercise + "中第一个不满足的条件并改正。",
+                "重做 " + focus + " 的" + exercise + "并说明错因。");
     }
 
     private static Map<String, Object> block(int taskIndex, String type, int offset, int minutes, String action,
@@ -181,7 +235,7 @@ public class StudyPlanDetails {
                 if (!previous.contains(prerequisite.asText())) throw invalid();
             }
             if (!previous.add(key)) throw invalid();
-            validateResources(detail.path("resources"), ids, course.id());
+            validateResources(detail.path("resources"), ids, course.id(), detail.path("materialResources"));
         }
         for (JsonNode day : preview.path("dailyPlans")) {
             if (adjustment && !changedDates.contains(day.path("date").asText())) continue;
@@ -197,14 +251,19 @@ public class StudyPlanDetails {
                 int minutes = block.path("estimatedMinutes").asInt();
                 if (total != block.path("startMinute").asInt(-1) || minutes < 1) throw invalid();
                 total += minutes;
-                validateResources(block.path("resources"), ids, course.id());
+                validateResources(block.path("resources"), ids, course.id(), detail.path("materialResources"));
             }
             if (total != budget) throw invalid();
         }
     }
 
-    private static void validateResources(JsonNode resources, Map<Long, String> ids, long courseId) {
+    private static void validateResources(JsonNode resources, Map<Long, String> ids, long courseId, JsonNode materialResources) {
         for (JsonNode resource : resources) {
+            if ("MATERIAL_SEGMENT".equals(resource.path("resourceType").asText())) {
+                if (!materialResources.isArray() || java.util.stream.StreamSupport.stream(materialResources.spliterator(), false)
+                        .noneMatch(resource::equals)) throw invalid();
+                continue;
+            }
             String variant = resource.path("variant").asText("TEXT_SUMMARY");
             String title = ids.get(resource.path("resourceId").asLong());
             if (!"COURSE_KNOWLEDGE_POINT".equals(resource.path("resourceType").asText())

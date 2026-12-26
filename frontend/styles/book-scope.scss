@@ -1,0 +1,315 @@
+/* 星图沉浸书页排版体系（严格限定在 .xt-book-scope 内，绝不污染全站 :root / page 背景、配色与主字体） */
+
+@font-face {
+	font-family: "XingtuSong";
+	src: url("/static/fonts/xingtu-song-600.woff2") format("woff2");
+	font-weight: 500 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+/* 供原生管理页局部标题复用宋体，不引入整页书页底色或阅读主题覆盖 */
+.xt-font-book {
+	font-family: "XingtuSong", "Songti SC", "STSong", "SimSun", serif;
+}
+
+.xt-book-scope {
+	/* 纸张与层次 */
+	--paper: #fffdf6;
+	--paper-raised: #ffffff;
+	--paper-sunk: #f5f2e7;
+	--chrome-bg: rgba(255, 253, 246, 0.94);
+	--chrome-btn-bg: rgba(255, 255, 255, 0.8);
+	--chrome-btn-border: rgba(32, 56, 48, 0.09);
+
+	/* 墨色与文字层级 */
+	--ink: #203830;
+	--body: #2b3d36;
+	--muted: #58675f;
+	--faint: #8a958e;
+
+	/* 墨绿主色 */
+	--brand: #285f50;
+	--brand-press: #1f4d41;
+	--brand-soft: #e2eee6;
+	--on-brand: #ffffff;
+	--done: #3d7a66;
+
+	/* 线条与轨道 */
+	--line: #dedfd3;
+	--line-soft: #ecebe1;
+	--track: #dddcd1;
+
+	/* 语义色（搭配符号/文字，不单独依赖红绿） */
+	--danger: #9a3f32;
+	--danger-soft: #f7e9e4;
+	--warn: #8a6414;
+	--warn-soft: #f5edd8;
+
+	/* 字体家族：标题书页宋体 vs 正文保留全站原主字体栈 vs 等宽代码 */
+	--font-book: "XingtuSong", "Songti SC", "STSong", "SimSun", serif;
+	--font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+	--font-mono: "SF Mono", Menlo, Consolas, "Ubuntu Mono", "Courier New", var(--font-ui), monospace;
+
+	/* 阅读器可调参数 */
+	--reader-size: 17px;
+	--reader-leading: 1.72;
+
+	/* 圆角与版式 */
+	--r-sm: 6px;
+	--r-btn: 10px;
+	--r-card: 12px;
+	--r-sheet: 16px;
+	--page-max: 520px;
+	--reading-max: 680px;
+	--gutter: 20px;
+	--gutter-mgmt: 16px;
+
+	min-height: 100vh;
+	background-color: var(--paper);
+	color: var(--ink);
+	font-family: var(--font-ui);
+	box-sizing: border-box;
+	-webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 340px) {
+	.xt-book-scope {
+		--gutter: 16px;
+	}
+}
+
+/* 沉浸书页阅读主题覆盖（仅作用于 .xt-book-scope 内部） */
+.xt-book-scope.reader-paper {
+	--paper: #faf2dd;
+	--paper-raised: #fdf8ea;
+	--paper-sunk: #efe5ca;
+	--chrome-bg: rgba(250, 242, 221, 0.94);
+	--chrome-btn-bg: rgba(253, 248, 234, 0.84);
+	--chrome-btn-border: rgba(42, 36, 25, 0.11);
+	--ink: #2a2419;
+	--body: #362f22;
+	--muted: #685e4c;
+	--faint: #8f8470;
+	--line: #dfd4b8;
+	--line-soft: #e9dfc7;
+	--track: #dcd1b4;
+	--brand: #285f50;
+	--brand-press: #1f4d41;
+	--brand-soft: #e6ead8;
+	--on-brand: #ffffff;
+	background-color: var(--paper);
+	color: var(--ink);
+}
+
+.xt-book-scope.reader-eye {
+	--paper: #e8f2e7;
+	--paper-raised: #f1f8f0;
+	--paper-sunk: #dce9da;
+	--chrome-bg: rgba(232, 242, 231, 0.94);
+	--chrome-btn-bg: rgba(241, 248, 240, 0.84);
+	--chrome-btn-border: rgba(30, 52, 43, 0.11);
+	--ink: #1e342b;
+	--body: #284036;
+	--muted: #52685e;
+	--faint: #7c9187;
+	--line: #cad9c8;
+	--line-soft: #d9e6d7;
+	--track: #c9d8c7;
+	--brand: #235849;
+	--brand-press: #1a473a;
+	--brand-soft: #d6e7d8;
+	--on-brand: #ffffff;
+	background-color: var(--paper);
+	color: var(--ink);
+}
+
+.xt-book-scope.reader-dark,
+.xt-book-scope.theme-dark {
+	--paper: #141e1b;
+	--paper-raised: #1a2622;
+	--paper-sunk: #101814;
+	--chrome-bg: rgba(20, 30, 27, 0.94);
+	--chrome-btn-bg: rgba(255, 255, 255, 0.08);
+	--chrome-btn-border: rgba(231, 239, 233, 0.12);
+	--ink: #e7efe9;
+	--body: #d9e4dd;
+	--muted: #b8c9c1;
+	--faint: #7f918a;
+	--brand: #96d9be;
+	--brand-press: #7cc7a9;
+	--brand-soft: #1e3029;
+	--on-brand: #10261f;
+	--done: #7cc7a9;
+	--line: #2a3a34;
+	--line-soft: #21302a;
+	--track: #2a3a34;
+	--danger: #e28477;
+	--danger-soft: #311d1a;
+	--warn: #e0b96a;
+	--warn-soft: #2c2516;
+	background-color: var(--paper);
+	color: var(--ink);
+}
+
+/* 书页列容器 */
+.xt-book-scope .xt-page-column {
+	width: 100%;
+	min-height: 100vh;
+	margin: 0 auto;
+	background-color: var(--paper);
+	box-sizing: border-box;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.xt-book-scope .xt-page-column--reader {
+	max-width: var(--reading-max);
+}
+
+/* #ifdef H5 */
+@media (min-width: 540px) {
+	.xt-book-scope {
+		background-color: var(--paper-sunk);
+	}
+
+	.xt-book-scope .xt-page-column {
+		max-width: var(--page-max);
+		border-left: 1px solid var(--line-soft);
+		border-right: 1px solid var(--line-soft);
+	}
+
+	.xt-book-scope .xt-page-column--reader {
+		max-width: var(--reading-max);
+	}
+}
+/* #endif */
+
+/* 书页字号层级（仅在 .xt-book-scope 内生效） */
+.xt-book-scope .t-display {
+	font-family: var(--font-book);
+	font-size: 28px;
+	line-height: 38px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+.xt-book-scope .t-title {
+	font-family: var(--font-book);
+	font-size: 26px;
+	line-height: 36px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+.xt-book-scope .t-section {
+	font-family: var(--font-book);
+	font-size: 19px;
+	line-height: 28px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+
+.xt-book-scope .t-book-md {
+	font-family: var(--font-book);
+	font-size: 17px;
+	line-height: 26px;
+	font-weight: 600;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+
+.xt-book-scope .t-lead {
+	font-family: var(--font-ui);
+	font-size: 16px;
+	line-height: 27px;
+	font-weight: 400;
+	color: var(--body);
+}
+
+.xt-book-scope .t-body {
+	font-family: var(--font-ui);
+	font-size: var(--reader-size, 17px);
+	line-height: var(--reader-leading, 1.72);
+	font-weight: 400;
+	color: var(--body);
+}
+
+.xt-book-scope .t-row {
+	font-family: var(--font-ui);
+	font-size: 16px;
+	line-height: 24px;
+	font-weight: 400;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+
+.xt-book-scope .t-row--active {
+	font-weight: 600;
+	color: var(--brand-press);
+}
+
+.xt-book-scope .t-action {
+	font-family: var(--font-ui);
+	font-size: 16px;
+	line-height: 24px;
+	font-weight: 600;
+	color: var(--ink);
+}
+
+.xt-book-scope .t-meta {
+	font-family: var(--font-ui);
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 400;
+	color: var(--muted);
+}
+
+.xt-book-scope .t-caption {
+	font-family: var(--font-ui);
+	font-size: 13px;
+	line-height: 20px;
+	font-weight: 400;
+	color: var(--muted);
+}
+
+.xt-book-scope .t-num {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.xt-book-scope .t-mono {
+	font-family: var(--font-mono);
+	font-size: 14px;
+	line-height: 23px;
+	font-weight: 400;
+	color: var(--ink);
+}
+
+.xt-book-scope .xt-divider {
+	height: 1px;
+	background-color: var(--line);
+	width: 100%;
+}
+
+.xt-book-scope .xt-divider--soft {
+	background-color: var(--line-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.xt-book-scope *,
+	.xt-book-scope *::before,
+	.xt-book-scope *::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+	}
+}

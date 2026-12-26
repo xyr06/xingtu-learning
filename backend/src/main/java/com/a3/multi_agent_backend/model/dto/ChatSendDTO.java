@@ -14,6 +14,10 @@ public class ChatSendDTO {
     @jakarta.validation.Valid
     private com.a3.multi_agent_backend.agent.run.AgentRun.Planning planningInput;
 
+    /** Explicitly selected, owner-authorized learning materials; null keeps the prior selection. */
+    @jakarta.validation.constraints.Size(max = com.a3.multi_agent_backend.agent.run.AgentRun.MAX_PROFILE_MATERIALS)
+    private java.util.List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 40) String> profileMaterialIds;
+
     /**
      * 当前会话 ID。
      * 可为空：为空表示这是新对话的第一条消息，后端会自动创建 chat_session。

@@ -81,22 +81,16 @@
 					</view>
 				</view>
 			</view>
-			<view class="profile-field-grid">
-				<view class="profile-field foundation-field">
-					<view class="profile-field-heading">
-						<view class="profile-field-icon"><up-icon name="level" size="15" color="#4f7df3"></up-icon></view>
-						<text class="profile-field-label">基础水平</text>
-					</view>
-					<text class="profile-field-value">{{ profile.foundationLevel || '待补充' }}</text>
-				</view>
-				<view class="profile-field history-field">
+			<ProfileContextDetails :profile="profile" show-summary />
+			<view v-if="hasExtraProfileFields" class="profile-field-grid">
+				<view v-if="profile.learningHistory" class="profile-field history-field">
 					<view class="profile-field-heading">
 						<view class="profile-field-icon"><up-icon name="file-text" size="15" color="#8b66c9"></up-icon></view>
 						<text class="profile-field-label">学习经历</text>
 					</view>
 					<text class="profile-field-value">{{ profile.learningHistory || '待补充' }}</text>
 				</view>
-				<view class="profile-field full weak-field">
+				<view v-if="profile.weakPoints?.length" class="profile-field full weak-field">
 					<view class="profile-field-heading">
 						<view class="profile-field-icon"><up-icon name="warning" size="15" color="#c7863c"></up-icon></view>
 						<text class="profile-field-label">薄弱点</text>
@@ -106,51 +100,59 @@
 						<text v-if="!(profile.weakPoints || []).length" class="profile-field-value">待补充</text>
 					</view>
 				</view>
-				<view class="profile-field full cognitive-field">
+				<view v-if="profile.cognitiveStyle" class="profile-field full cognitive-field">
 					<view class="profile-field-heading">
 						<view class="profile-field-icon"><up-icon name="eye" size="15" color="#318577"></up-icon></view>
 						<text class="profile-field-label">认知风格</text>
 					</view>
 					<text class="profile-field-value">{{ profile.cognitiveStyle || '待补充' }}</text>
 				</view>
-				<view class="profile-field error-field">
+				<view v-if="profile.errorPreference?.length" class="profile-field error-field">
 					<view class="profile-field-heading">
 						<view class="profile-field-icon"><up-icon name="error-circle" size="15" color="#c05d68"></up-icon></view>
 						<text class="profile-field-label">易错偏好</text>
 					</view>
 					<text class="profile-field-value">{{ formatList(profile.errorPreference) }}</text>
 				</view>
-				<view class="profile-field resource-field">
+				<view v-if="profile.resourcePreference?.length" class="profile-field resource-field">
 					<view class="profile-field-heading">
 						<view class="profile-field-icon"><up-icon name="bookmark" size="15" color="#3976b5"></up-icon></view>
 						<text class="profile-field-label">资源偏好</text>
 					</view>
 					<text class="profile-field-value">{{ formatList(profile.resourcePreference) }}</text>
 				</view>
-				<view class="profile-field full time-field">
-					<view class="profile-field-heading">
-						<view class="profile-field-icon"><up-icon name="clock" size="15" color="#4f7df3"></up-icon></view>
-						<text class="profile-field-label">可投入时间</text>
-					</view>
-					<text class="profile-field-value">{{ profile.availableTime || '待补充' }}</text>
-				</view>
 			</view>
 		</view>
 
 		<view v-if="hasLearningPath" class="overview-band">
-			<text class="eyebrow">路线摘要</text>
-			<text class="overview-text">{{ learningPath.overview }}</text>
-			<button v-if="learningPath.milestones.some(item => item.detail)" class="phase-detail-button"
-				@click="showStageDetails = !showStageDetails">
-				{{ showStageDetails ? '收起阶段安排' : '查看阶段安排' }}
-			</button>
-			<LearningPathTimeline v-if="showStageDetails" :payload="{ learningPath }" />
-			<StudyVideoRecommendation v-if="pathProfileId" :profile-id="pathProfileId" />
+			<view class="overview-head">
+				<view class="overview-title-wrap">
+					<view class="overview-icon">
+						<up-icon name="map" size="16" color="#ffffff"></up-icon>
+					</view>
+					<text class="overview-title">路线摘要</text>
+				</view>
+				<text v-if="learningPath.milestones?.length" class="overview-count">
+					共 {{ learningPath.milestones.length }} 个阶段
+				</text>
+			</view>
+			<view class="overview-body">
+				<text class="overview-text">{{ learningPath.overview }}</text>
+			</view>
+			<view v-if="learningPath.milestones.some(item => item.detail)" class="phase-detail-button"
+				hover-class="phase-detail-button--pressed" @click="showStageDetails = !showStageDetails">
+				<text>{{ showStageDetails ? '收起阶段安排' : '查看阶段安排' }}</text>
+				<up-icon :name="showStageDetails ? 'arrow-up' : 'arrow-down'" size="13" color="#405bb0"></up-icon>
+			</view>
+			<LearningPathTimeline v-if="showStageDetails" :payload="{ learningPath }" :study-profile-id="resolvedProfileId" />
+			<StudyVideoRecommendation v-if="resolvedProfileId" :profile-id="resolvedProfileId" />
 			<view v-for="entry in savedStudyResources" :key="entry.bundleId" class="saved-study-resource">
-				<button v-if="entry.status === 'AVAILABLE'" class="phase-detail-button" @click="openStudyBundle(entry)">
-					{{ openedStudyBundleId === entry.bundleId ? '收起' : '打开' }}{{ entry.topic }}学习资料
-				</button>
-				<text v-else>{{ entry.topic }}学习资料已撤回</text>
+				<view v-if="entry.status === 'AVAILABLE'" class="phase-detail-button"
+					hover-class="phase-detail-button--pressed" @click="openStudyBundle(entry)">
+					<text>{{ openedStudyBundleId === entry.bundleId ? '收起' : '打开' }}{{ entry.topic }}学习资料</text>
+					<up-icon :name="openedStudyBundleId === entry.bundleId ? 'arrow-up' : 'arrow-down'" size="13" color="#405bb0"></up-icon>
+				</view>
+				<text v-else class="resource-withdrawn">{{ entry.topic }}学习资料已撤回</text>
 				<StudyBundlePreview v-if="openedStudyBundleId === entry.bundleId && openedStudyBundle"
 					:bundle="openedStudyBundle" :bundle-id="entry.bundleId" />
 			</view>
@@ -355,6 +357,11 @@
 				</view>
 			</view>
 
+            <view class="phase-detail-button phase-detail-button--primary" hover-class="phase-detail-button--pressed"
+                @click="openSelectedStudyDay" v-if="selectedPlan.dailyPlanId">
+                <text>打开当天学习</text>
+                <up-icon name="arrow-right" size="13" color="#ffffff"></up-icon>
+            </view>
 			<view class="plan-metrics">
 				<view class="metric">
 					<text class="metric-value">{{ selectedPlan.estimatedMinutes || 0 }}</text>
@@ -449,6 +456,8 @@ import { putChatHandoff } from '@/utils/chatHandoff.js';
 		deleteStageTaskApi
 	} from '@/api/task.js';
 
+    import ProfileContextDetails from '@/components/ProfileContextDetails.vue';
+    import { openStudyDay } from '@/utils/studyDayNav.js';
 	const task = reactive({});
 	const profile = reactive({});
 	const pathTaskId = ref('');
@@ -690,6 +699,24 @@ import { putChatHandoff } from '@/utils/chatHandoff.js';
 		if (journeyProgress.value >= 100) return '旅程已完成';
 		return '继续向前探索';
 	});
+    const resolvedProfileId = computed(() => (
+        pathProfileId.value || learningPath.value?.profileId || task.profileId || profile.profileId || ''
+    ));
+    const hasExtraProfileFields = computed(() => Boolean(
+        profile.learningHistory
+        || profile.weakPoints?.length
+        || profile.cognitiveStyle
+        || profile.errorPreference?.length
+        || profile.resourcePreference?.length
+    ));
+    const openSelectedStudyDay = () => {
+        if (!selectedPlan.value?.dailyPlanId) return;
+        openStudyDay({
+            profileId: resolvedProfileId.value,
+            dailyPlanId: selectedPlan.value.dailyPlanId,
+            date: selectedPlan.value.date || selectedDate.value || ''
+        });
+    };
 	const selectedPlan = computed(() => {
 		return learningPath.value.dailyPlans?.find(item => item.date === selectedDate.value) || null;
 	});
@@ -984,6 +1011,9 @@ import { putChatHandoff } from '@/utils/chatHandoff.js';
 			const data = res.data || {};
 			Object.assign(task, data);
 			Object.assign(profile, data.profile || {});
+			if (!pathProfileId.value && (data.profileId || data.profile?.profileId)) {
+				pathProfileId.value = data.profileId || data.profile?.profileId;
+			}
 		} catch (error) {}
 	};
 
@@ -1490,24 +1520,104 @@ import { putChatHandoff } from '@/utils/chatHandoff.js';
 	}
 
 	.overview-band {
+		display: flex;
+		flex-direction: column;
+		gap: 18rpx;
 		margin: 24rpx 0;
 		padding: 28rpx 30rpx;
-		background: linear-gradient(135deg, #eef4ff, #f7f4ff 58%, #eefaf6);
-		border-radius: 24rpx;
+		background: linear-gradient(145deg, #ffffff 0%, #f5f8ff 60%, #f1faf7 100%);
+		border: 1rpx solid rgba(82, 107, 199, .12);
+		box-shadow: 0 10rpx 28rpx rgba(41, 61, 107, .06);
+		border-radius: 28rpx;
 	}
 
-	.eyebrow {
-		display: block;
-		margin-bottom: 10rpx;
+	.overview-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12rpx;
+	}
+
+	.overview-title-wrap {
+		display: flex;
+		align-items: center;
+		gap: 14rpx;
+	}
+
+	.overview-icon {
+		width: 52rpx;
+		height: 52rpx;
+		border-radius: 16rpx;
+		background: linear-gradient(135deg, #5a72d4, #4aa39a);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-shadow: 0 6rpx 14rpx rgba(82, 107, 199, .22);
+	}
+
+	.overview-title {
+		font-size: 30rpx;
 		font-weight: 700;
+		color: #22304a;
+	}
+
+	.overview-count {
+		padding: 6rpx 16rpx;
+		border-radius: 999rpx;
+		background: rgba(82, 107, 199, .1);
+		color: #405bb0;
+		font-size: 22rpx;
+		font-weight: 600;
+	}
+
+	.overview-body {
+		padding: 18rpx 22rpx;
+		border-radius: 18rpx;
+		background: rgba(255, 255, 255, .86);
+		border: 1rpx solid rgba(82, 107, 199, .09);
 	}
 
 	.overview-text {
 		display: block;
-		font-size: 30rpx;
-		line-height: 1.55;
-		font-weight: 700;
-		color: #1a1a1a;
+		font-size: 27rpx;
+		line-height: 1.65;
+		font-weight: 500;
+		color: #2f3e58;
+	}
+
+	.phase-detail-button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8rpx;
+		min-height: 44px;
+		padding: 10rpx 24rpx;
+		border-radius: 18rpx;
+		background: #ffffff;
+		border: 1rpx solid rgba(64, 91, 176, .2);
+		box-shadow: 0 4rpx 14rpx rgba(64, 91, 176, .07);
+		color: #405bb0;
+		font-size: 25rpx;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.phase-detail-button--primary {
+		margin: 14rpx 0 18rpx;
+		background: linear-gradient(120deg, #536cd0, #469b96);
+		border-color: transparent;
+		color: #ffffff;
+		box-shadow: 0 8rpx 20rpx rgba(73, 114, 186, .22);
+	}
+
+	.phase-detail-button--pressed {
+		opacity: .85;
+		transform: scale(.99);
+	}
+
+	.resource-withdrawn {
+		font-size: 23rpx;
+		color: #9aa6ba;
 	}
 
 	.route-section {

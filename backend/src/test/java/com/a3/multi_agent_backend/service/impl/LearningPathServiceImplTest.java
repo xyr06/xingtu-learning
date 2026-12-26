@@ -283,7 +283,8 @@ class LearningPathServiceImplTest {
                         task,
                         path,
                         result,
-                        true
+                        true,
+                        java.util.Set.of()
                 )
         );
     }
@@ -372,7 +373,7 @@ class LearningPathServiceImplTest {
                 List.of(),
                 path.getStartDate(),
                 path.getEndDate(),
-                4
+                java.util.Set.of()
         ));
     }
 
@@ -401,7 +402,7 @@ class LearningPathServiceImplTest {
                         List.of(),
                         startDate,
                         startDate.plusDays(1),
-                        2
+                        java.util.Set.of()
                 )
         );
         assertTrue(exception.getMessage().contains("跨日重复任务"));

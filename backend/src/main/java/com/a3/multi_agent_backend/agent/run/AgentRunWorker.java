@@ -99,7 +99,8 @@ public class AgentRunWorker {
             }
             if (input.mode() != Mode.LEARNING_QA) {
                 store.step(lease, "PLANNING");
-                if(input.mode()==Mode.LEARNING_PATH) planner.ensureCustomCourseOutline(lease.owner(),input.taskId());
+                if(java.util.Set.of(Mode.LEARNING_PATH,Mode.PATH_UPDATE,Mode.DAILY_PLAN,Mode.FEEDBACK_ADJUSTMENT).contains(input.mode()))
+                    planner.ensureCustomCourseOutline(lease.owner(),input.taskId(),input.mode());
                 var draft = planner.prepare(lease.owner(), input.mode(), input.courseId(), input.taskId(), input.planning());
                 if (planningEnricher != null) draft = planningEnricher.enrich(lease.owner(), draft, new Cancellation(store, lease));
                 store.draftReady(lease, draft);

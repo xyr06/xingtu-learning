@@ -108,6 +108,11 @@
 						<view class="menu-icon note"><up-icon name="file-text" size="17" color="#8a63d2"></up-icon></view>
 					</template>
 				</up-cell>
+				<up-cell title="资料库" isLink :border="false" :titleStyle="{fontWeight: '700'}" @click="goToMaterials">
+					<template #icon>
+						<view class="menu-icon materials"><up-icon name="folder" size="17" color="#2a85b8"></up-icon></view>
+					</template>
+				</up-cell>
 				<up-cell title="开发者" isLink :border="false" :titleStyle="{fontWeight: '700'}" @click="goToDeveloper">
 					<template #icon>
 						<view class="menu-icon developer"><up-icon name="server-fill" size="17" color="#5573a5"></up-icon></view>
@@ -284,6 +289,7 @@ const goToTaskDetail = (task) => uni.navigateTo({ url: `/pages/profile/profile-d
 const goToProfileHistory = () => uni.navigateTo({ url: '/pages/profile/profile-history' });
 const goToMistakeBook = () => uni.navigateTo({ url: '/pages/home/mistake-book' });
 const goToStudyNotes = () => uni.navigateTo({ url: '/pages/home/study-notes' });
+const goToMaterials = () => uni.navigateTo({ url: '/pages/profile/developer-materials' });
 const goToDeveloper = () => uni.navigateTo({ url: '/pages/profile/developer' });
 const goToSettings = () => uni.navigateTo({ url: '/pages/profile/settings' });
 </script>
@@ -345,6 +351,7 @@ const goToSettings = () => uni.navigateTo({ url: '/pages/profile/settings' });
 .menu-icon.history { background: #edf2ff; }
 .menu-icon.mistake { background: #fff1e8; }
 .menu-icon.note { background: #f3edfc; }
+.menu-icon.materials { background: #e8f4fb; }
 .menu-icon.developer { background: #edf2fa; }
 .menu-icon.settings { background: #e9f7f2; }
 </style>

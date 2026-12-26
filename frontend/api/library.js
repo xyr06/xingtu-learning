@@ -80,6 +80,13 @@ export const deletePersonalSetApi = (setId) => request({
 	method: 'DELETE'
 });
 
+export const generateStudyDaySetApi = ({ profileId, dailyPlanId, days = 1, shortPractice = false }) => request({
+    url: '/question-platform/personal-sets/study-day?profileId=' + encodeURIComponent(profileId)
+        + '&dailyPlanId=' + encodeURIComponent(dailyPlanId) + '&days=' + days + '&shortPractice=' + shortPractice,
+    method: 'POST',
+    timeout: 180000
+});
+
 export const getPracticeListApi = () => request({
 	url: '/question-platform/practices',
 	method: 'GET',

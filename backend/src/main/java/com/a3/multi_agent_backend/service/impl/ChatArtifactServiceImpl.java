@@ -9,10 +9,12 @@ import com.a3.multi_agent_backend.common.ErrorCode;
 import com.a3.multi_agent_backend.mapper.ChatArtifactMapper;
 import com.a3.multi_agent_backend.mapper.ChatMessageMapper;
 import com.a3.multi_agent_backend.mapper.ChatSessionMapper;
+import com.a3.multi_agent_backend.mapper.StageTaskMapper;
 import com.a3.multi_agent_backend.model.dto.ChatSendDTO;
 import com.a3.multi_agent_backend.model.entity.ChatArtifact;
 import com.a3.multi_agent_backend.model.entity.ChatMessage;
 import com.a3.multi_agent_backend.model.entity.ChatSession;
+import com.a3.multi_agent_backend.model.entity.StageTask;
 import com.a3.multi_agent_backend.service.ChatArtifactService;
 import com.a3.multi_agent_backend.service.ChatService;
 import com.a3.multi_agent_backend.service.LearningPathService;
@@ -42,6 +44,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class ChatArtifactServiceImpl implements ChatArtifactService {
+    private static final String IMPORT_RECEIPT = "_importReceipt";
 
     @Autowired
     private NativeChatAgent nativeChatAgent;
@@ -51,6 +54,9 @@ public class ChatArtifactServiceImpl implements ChatArtifactService {
 
     @Autowired
     private StudyResourceBundles studyResources;
+
+    @Autowired
+    private StageTaskMapper stageTasks;
 
     @Autowired
     private ObjectProvider<ChatService> chat;
@@ -126,12 +132,7 @@ public class ChatArtifactServiceImpl implements ChatArtifactService {
         ChatSession session = lockSession(locator.getSessionId(), userId);
         ChatArtifact artifact = findOwnedArtifact(artifactId, userId, true);
         if ("imported".equals(artifact.getStatus())) {
-            if (StudyResourceBundles.ARTIFACT_TYPE.equals(artifact.getArtifactType())) {
-                var saved = studyResources.read(userId, artifact.getImportedEntityId());
-                return Map.of("bundleId", artifact.getImportedEntityId(), "pathId", saved.get("pathId"),
-                        "profileId", saved.get("profileId"), "artifactId", artifactId, "artifactStatus", "imported");
-            }
-            throw new BusinessException(ErrorCode.OPERATION_ERROR.getCode(), "该内容已经导入");
+            return replayImport(artifact);
         }
         if ("superseded".equals(artifact.getStatus())) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR.getCode(), "该草稿已有更新版本");
@@ -162,7 +163,6 @@ public class ChatArtifactServiceImpl implements ChatArtifactService {
             if (result.get("adaptation") instanceof Map<?, ?> adaptation) {
                 payload.put("adaptation", adaptation);
                 payload.put("adaptationStatus", "pending");
-                artifact.setPayloadJson(writeJson(payload));
             }
             if ("path".equals(artifact.getArtifactType())) {
                 followUpMessage = saveMessage(session, "assistant", "学习路径已导入。可以直接回复「生成每日计划」继续。");
@@ -176,7 +176,6 @@ public class ChatArtifactServiceImpl implements ChatArtifactService {
             if (result.get("adaptation") instanceof Map<?, ?> adaptation) {
                 payload.put("adaptation", adaptation);
                 payload.put("adaptationStatus", "pending");
-                artifact.setPayloadJson(writeJson(payload));
             }
         } else if ("path".equals(artifact.getArtifactType())) {
             result = learningPathService.importPathDraft(artifact.getTargetTaskId(), payload);
@@ -198,18 +197,64 @@ public class ChatArtifactServiceImpl implements ChatArtifactService {
             throw new BusinessException(ErrorCode.PARAMS_ERROR.getCode(), "不支持的聊天产物类型");
         }
 
-        artifact.setStatus("imported");
-        artifact.setUpdateTime(LocalDateTime.now());
-        chatArtifactMapper.updateById(artifact);
-        supersedeOtherDrafts(artifact);
-
         Map<String, Object> data = new LinkedHashMap<>(result);
         data.put("artifactId", artifact.getArtifactId());
-        data.put("artifactStatus", artifact.getStatus());
+        data.put("artifactStatus", "imported");
         if (followUpMessage != null) {
             data.put("followUpMessage", followUpMessage);
         }
+        payload.put(IMPORT_RECEIPT, data);
+        artifact.setPayloadJson(writeJson(payload));
+        artifact.setStatus("imported");
+        artifact.setUpdateTime(LocalDateTime.now());
+        if (chatArtifactMapper.updateById(artifact) != 1) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR.getCode(), "保存导入结果失败");
+        }
+        supersedeOtherDrafts(artifact);
         return data;
+    }
+
+    private Map<String, Object> replayImport(ChatArtifact artifact) {
+        var payload = readJson(artifact.getPayloadJson());
+        boolean bundle = StudyResourceBundles.ARTIFACT_TYPE.equals(artifact.getArtifactType());
+        var visibleBundle = bundle ? studyResources.read(artifact.getUserId(), artifact.getImportedEntityId()) : Map.of();
+        var replay = new LinkedHashMap<String, Object>();
+        if (payload.get(IMPORT_RECEIPT) instanceof Map<?, ?> saved) {
+            replay.putAll(objectMapper.convertValue(saved, new TypeReference<Map<String, Object>>() {}));
+        } else if (bundle) {
+            replay.put("bundleId", artifact.getImportedEntityId());
+            replay.put("pathId", visibleBundle.get("pathId"));
+            replay.put("profileId", visibleBundle.get("profileId"));
+        } else {
+            if (nativeChatAgent != null && nativeChatAgent.hasDraft(payload)) {
+                replay.putAll(nativeChatAgent.savedConfirmation(artifact.getUserId(), artifact.getSessionId(), payload));
+            }
+            if (replay.isEmpty()) replay.putAll(legacyImportReceipt(artifact, payload));
+        }
+        replay.put("artifactId", artifact.getArtifactId());
+        replay.put("artifactStatus", "imported");
+        replay.put("reused", true);
+        return replay;
+    }
+
+    private Map<String, Object> legacyImportReceipt(ChatArtifact artifact, Map<String, Object> payload) {
+        var receipt = new LinkedHashMap<String, Object>();
+        String taskId = artifact.getTargetTaskId();
+        if ("profile".equals(artifact.getArtifactType())) {
+            receipt.put("profileId", artifact.getImportedEntityId());
+            if (taskId == null && artifact.getImportedEntityId() != null) {
+                var task = stageTasks.selectOne(new LambdaQueryWrapper<StageTask>()
+                        .eq(StageTask::getUserId, artifact.getUserId())
+                        .eq(StageTask::getProfileId, artifact.getImportedEntityId()).last("LIMIT 1"));
+                if (task != null) taskId = task.getTaskId();
+            }
+            if (payload.containsKey("courseName")) receipt.put("courseName", payload.get("courseName"));
+            if (payload.containsKey("adaptation")) receipt.put("adaptation", payload.get("adaptation"));
+        } else {
+            receipt.put("pathId", artifact.getImportedEntityId());
+        }
+        if (taskId != null) receipt.put("taskId", taskId);
+        return receipt;
     }
 
     private void recordLinkedPlanningAction(ChatArtifact artifact,
@@ -464,6 +509,7 @@ public class ChatArtifactServiceImpl implements ChatArtifactService {
         data.put("targetTaskId", artifact.getTargetTaskId());
         data.put("status", artifact.getStatus());
         Map<String, Object> payload = readJson(artifact.getPayloadJson());
+        payload.remove(IMPORT_RECEIPT);
         if ("photo_qa_image".equals(artifact.getArtifactType()) || "photo_qa".equals(artifact.getArtifactType())) {
             if (payload.remove("imageUrl") != null) {
                 payload.putIfAbsent("imageId", artifact.getArtifactId());

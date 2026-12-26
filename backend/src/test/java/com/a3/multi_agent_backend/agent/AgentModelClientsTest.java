@@ -10,6 +10,67 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
 class AgentModelClientsTest {
+    @Test void retriesAResponseTimeoutWithinTheDecisionDeadline() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var unanswered = new java.util.concurrent.atomic.AtomicReference<com.sun.net.httpserver.HttpExchange>();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/chat/completions", exchange -> {
+            if (calls.incrementAndGet() == 1) {
+                unanswered.set(exchange);
+                return;
+            }
+            byte[] body = "{\"choices\":[{\"message\":{\"content\":\"{\\\"ok\\\":true}\"}}]}".getBytes();
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort();
+            var client = new AgentModelClients(new ObjectMapper(), url, "fixture", "deepseek-flash", "auto",
+                    url, "fixture", "deepseek-flash", "auto");
+            assertThat(client.decision("system", "context", java.time.Duration.ofSeconds(3)).path("ok").asBoolean()).isTrue();
+            assertThat(calls.get()).isEqualTo(2);
+        } finally {
+            if (unanswered.get() != null) unanswered.get().close();
+            server.stop(0);
+        }
+    }
+
+    @Test void boundedDecisionRetriesBadGatewayAndUnavailableBeforeReturningJson() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/chat/completions", exchange -> {
+            int attempt = calls.incrementAndGet();
+            if (attempt <= 2) exchange.sendResponseHeaders(attempt == 1 ? 502 : 503, -1);
+            else {
+                byte[] body = "{\"choices\":[{\"message\":{\"content\":\"{\\\"ok\\\":true}\"}}]}".getBytes();
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort();
+            var client = new AgentModelClients(new ObjectMapper(), url, "fixture", "deepseek-flash", "auto",
+                    url, "fixture", "deepseek-flash", "auto");
+            assertThat(client.decision("system", "context", java.time.Duration.ofSeconds(3)).path("ok").asBoolean()).isTrue();
+            assertThat(calls.get()).isEqualTo(3);
+            calls.set(0);
+            org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(true);
+            try {
+                assertThatThrownBy(() -> client.decision("system", "context", java.time.Duration.ofSeconds(3)))
+                        .isInstanceOf(BusinessException.class).hasMessageContaining("HTTP 502");
+                assertThat(calls.get()).isEqualTo(1);
+            } finally {
+                org.springframework.transaction.support.TransactionSynchronizationManager.setActualTransactionActive(false);
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
+
     @Test void starAndMaterialSendIndependentCredentialsAndImageMessages() throws Exception {
         var requests=new ArrayList<Map<String,Object>>();
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);

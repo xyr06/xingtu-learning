@@ -18,6 +18,12 @@ export const confirmStudyPracticeApi = bundleId => request({
 export const studyResourceDownloadUrl = (bundleId, kind) =>
 	BASE_URL + bundlePath(bundleId) + `/${encodeURIComponent(kind)}/download`;
 
+export const prepareStudyDayGuideApi = (profileId, dailyPlanId) => request({
+    url: '/path/study-day/guide?profileId=' + encodeURIComponent(profileId) + '&dailyPlanId=' + encodeURIComponent(dailyPlanId),
+    method: 'POST',
+    timeout: 100000
+});
+
 export const generateLearningPathApi = (data) => {
 	return request({
 		url: '/path/generate',
@@ -26,12 +32,13 @@ export const generateLearningPathApi = (data) => {
 	});
 };
 
-export const getCurrentLearningPathApi = (params = {}) => {
+export const getCurrentLearningPathApi = (params = {}, options = {}) => {
 	return request({
 		url: '/path/current',
 		method: 'GET',
 		data: params,
-		cacheTtl: 15000
+		cacheTtl: 15000,
+        ...options
 	});
 };
 

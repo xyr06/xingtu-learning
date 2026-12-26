@@ -11,7 +11,7 @@
 			const unread = Number(uni.getStorageSync('starChatUnreadCount') || 0)
 			if (unread > 0) {
 				uni.setTabBarBadge({
-					index: 1,
+					index: 2,
 					text: String(Math.min(unread, 99)),
 					fail: () => {}
 				})
@@ -28,6 +28,9 @@
 @import "@/uni_modules/uview-plus/theme.scss";
 /* 2. 再引入核心样式库 */
 @import "@/uni_modules/uview-plus/index.scss";
+/* 2.5 沉浸书页局部样式（严格限定在 .xt-book-scope 内，不影响全站默认背景与字体） */
+@import "@/styles/book-scope.scss";
+@import "katex/dist/katex.min.css";
 
 /* 3. A3 全站设计令牌：颜色 / 字号 / 间距 / 圆角 / 阴影（页面样式一律引用这些变量） */
 :root,
@@ -140,7 +143,7 @@ page {
 	}
 
 	.uni-tabbar__item {
-		flex: 0 1 200px;
+		flex: 0 1 160px;
 	}
 }
 

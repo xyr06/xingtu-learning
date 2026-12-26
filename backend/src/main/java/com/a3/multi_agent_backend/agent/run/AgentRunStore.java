@@ -202,7 +202,11 @@ public class AgentRunStore {
                     || planning.weekendMinutes() != null || planning.deadline() != null || planning.reviewMove() != null))) {
                 pending = null;
             }
-            State next = new State(previous.message(), input.courseId() == null ? previous.courseId() : input.courseId(),
+            Long nextCourse = input.courseId() == null ? previous.courseId() : input.courseId();
+            if (mode == Mode.PROFILE && input.courseId() == null && input.planning() != null
+                    && input.planning().courseName() != null
+                    && !input.planning().courseName().equals(previous.planning().courseName())) nextCourse = null;
+            State next = new State(previous.message(), nextCourse,
                     input.questionId(), input.expectedVersion(), mode, task, planning, false,
                     chatField == null ? pending : chatField);
             var missing = next.missing();
@@ -392,15 +396,20 @@ public class AgentRunStore {
                     || !draft.baseVersion().equals(saved.baseVersion())) throw conflict("画像草稿已有新版本");
             var merged = mergedPlanning(previous, changes);
             if (merged.equals(previous.planning())) throw new BusinessException(400, "请说明要修改的目标、基础、学习时长、截止日期或资源偏好");
-            checkQueue();
+            Long revisedCourse=previous.courseId();
+            if(changes.courseName()!=null && !Objects.equals(previous.planning().courseName(),changes.courseName()))revisedCourse=null;
+            var next=new State(previous.message(),revisedCourse,previous.answeredQuestion(),previous.answeredVersion(),
+                    previous.mode(),previous.taskId(),merged);
+            Status nextStatus=next.missing().isEmpty()?Status.QUEUED:Status.WAITING_INPUT;
+            String nextQuestion=nextStatus==Status.WAITING_INPUT?UUID.randomUUID().toString():null;
+            if(nextStatus==Status.QUEUED)checkQueue();
             if (jdbc.update("""
-                    UPDATE agent_run SET status = 'QUEUED', version = version + 1, result_json = NULL, attempts = 0
+                    UPDATE agent_run SET status = ?, question_id=?, version = version + 1, result_json = NULL, attempts = 0
                     WHERE run_id = ? AND expires_at > CURRENT_TIMESTAMP(6)
-                    """, id) == 0) throw conflict("画像草稿已过期，请重新发起");
+                    """, nextStatus.name(),nextQuestion,id) == 0) throw conflict("画像草稿已过期，请重新发起");
             long sequence = row.seq() + 1;
-            append(id, sequence, "input.accepted", Map.of("status", Status.QUEUED.name(), "sourceMessageId", sourceMessageId));
-            checkpoint(id, sequence, Status.QUEUED.name(), new State(previous.message(), previous.courseId(),
-                    previous.answeredQuestion(), previous.answeredVersion(), previous.mode(), previous.taskId(), merged));
+            append(id, sequence, "input.accepted", Map.of("status", nextStatus.name(), "sourceMessageId", sourceMessageId));
+            checkpoint(id, sequence, nextStatus.name(),next);
             invalidateChatDrafts(row);
             return view(owned(user, id, false));
         });
@@ -420,9 +429,9 @@ public class AgentRunStore {
                     Objects.equals(merged.foundation(), changes.courseName()) ? null : merged.foundation(),
                     merged.deadline(), merged.dailyMinutes(), merged.startDate(), merged.weekendMinutes(),
                     merged.weakPoints(), merged.preferences(), merged.reviewMove(), merged.learningHistory(),
-                    merged.availableSlots(), changes.courseName(), merged.discovery());
+                    merged.availableSlots(), changes.courseName(), merged.discovery(), merged.examDate(), merged.weekdaysOnly());
         }
-        if (state.mode() == Mode.PROFILE && previous.weekendMinutes() == null
+        if (state.mode() == Mode.PROFILE && !Boolean.TRUE.equals(previous.weekdaysOnly()) && previous.weekendMinutes() == null
                 && previous.dailyMinutes() != null && merged.weekendMinutes() == null
                 && !Objects.equals(previous.dailyMinutes(), merged.dailyMinutes())) {
             return merged.merge(new Planning(null, null, null, null, null, previous.dailyMinutes(), null, null));
@@ -432,13 +441,25 @@ public class AgentRunStore {
 
     private void checkUserQuota(String owner) {
         jdbc.update("DELETE FROM agent_run_usage WHERE created_at <= CURRENT_TIMESTAMP(6) - INTERVAL 24 HOUR");
-        int active = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM agent_run WHERE user_id = ?
-                    AND status IN ('QUEUED','RUNNING','WAITING_INPUT','WAITING_CONFIRMATION')
-                    AND expires_at > CURRENT_TIMESTAMP(6)
-                """, Integer.class, owner);
-        if (active >= maxActivePerUser) {
-            throw new BusinessException(429, "当前活动任务过多，请完成或取消一个任务");
+        var active = jdbc.query("""
+                SELECT r.run_id, r.status,
+                    LEFT(JSON_UNQUOTE(JSON_EXTRACT(c.state_json, '$.message')), 80) AS title
+                FROM agent_run r
+                LEFT JOIN agent_checkpoint c ON c.run_id = r.run_id
+                    AND c.sequence = (SELECT MIN(seed.sequence) FROM agent_checkpoint seed WHERE seed.run_id = r.run_id)
+                WHERE r.user_id = ?
+                    AND r.status IN ('QUEUED','RUNNING','WAITING_INPUT','WAITING_CONFIRMATION')
+                    AND r.expires_at > CURRENT_TIMESTAMP(6)
+                ORDER BY r.created_at DESC, r.run_id
+                """, (row, ignored) -> {
+            String title = row.getString("title");
+            return Map.of("runId", row.getString("run_id"), "status", row.getString("status"),
+                    "title", title == null || title.isBlank() ? "星图任务" : title.replaceAll("\\s+", " ").strip());
+        }, owner);
+        if (active.size() >= maxActivePerUser) {
+            throw new BusinessException(429,
+                    "当前活动任务已占用 %d/%d，请完成或取消一个任务后重试".formatted(active.size(), maxActivePerUser),
+                    Map.of("activeCount", active.size(), "activeLimit", maxActivePerUser, "activeRuns", active));
         }
         int recent = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM agent_run_usage WHERE user_id = ?
@@ -530,6 +551,7 @@ public class AgentRunStore {
     /** The chat deletion transaction holds the session row lock until it deletes the session. */
     public void deleteForSession(String user, String sessionId) {
         jdbc.update("DELETE FROM agent_run WHERE user_id = ? AND session_id = ?", user, sessionId);
+        jdbc.update("DELETE FROM chat_tcp_practice WHERE user_id = ? AND session_id = ?", user, sessionId);
     }
 
     void delete(String user, String id) {
@@ -830,7 +852,16 @@ public class AgentRunStore {
 
         List<String> missing() {
             if (paused) return List.of("continue");
-            return allMissing().stream().limit(mode == Mode.PROFILE ? 1 : 2).toList();
+            var fields = allMissing();
+            if (mode == Mode.PROFILE && chatField == null && planning.discovery() != null
+                    && planning.discovery().dialogue() != null) {
+                String chosen = planning.discovery().dialogue().field();
+                if (List.of("examScope", "weakPoints", "materials").contains(chosen == null ? "" : chosen)
+                        && planning.discovery().next() != null)
+                    return List.of("profileDetail");
+                if (chosen != null && fields.contains(chosen)) return List.of(chosen);
+            }
+            return fields.stream().limit(mode == Mode.PROFILE ? 1 : 2).toList();
         }
 
         List<String> allMissing() {
@@ -849,7 +880,7 @@ public class AgentRunStore {
             if (mode == Mode.PROFILE_UPDATE && planning.goal() == null && planning.foundation() == null
                     && planning.deadline() == null && planning.dailyMinutes() == null && planning.weekendMinutes() == null
                     && planning.learningHistory() == null && planning.availableSlots() == null
-                    && planning.weakPoints() == null && planning.preferences() == null) {
+                    && planning.weakPoints() == null && planning.preferences() == null && planning.discovery() == null) {
                 fields.add("profileChange");
             }
             if (mode == Mode.PATH_UPDATE && planning.startDate() == null && planning.deadline() == null) {

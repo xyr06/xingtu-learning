@@ -27,6 +27,8 @@ public interface LearningPathService {
 
     Map<String, Object> generateDailyPlanUpdateDraft(String taskId, String userRequest);
 
+    Map<String, Object> importDailyPlanDraft(String taskId, Map<String, Object> payload, java.util.Set<java.time.LocalDate> restDates);
+
     Map<String, Object> importDailyPlanDraft(String taskId, Map<String, Object> payload);
 
     Map<String, Object> getCurrentPath(String profileId);

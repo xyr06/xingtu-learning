@@ -1,6 +1,5 @@
 package com.a3.multi_agent_backend.controller;
 
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
@@ -8,7 +7,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Set;
 
 @RestController
-@Profile("demo")
 public class DemoMediaController {
     @GetMapping("/demo/media/{name}")
     public ResponseEntity<Resource> media(@PathVariable String name) {

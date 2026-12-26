@@ -3,6 +3,7 @@ package com.a3.multi_agent_backend.agent.run;
 import com.a3.multi_agent_backend.agent.retrieval.PublicCourseCatalog;
 import com.a3.multi_agent_backend.agent.verification.QaCitationAccess;
 import com.a3.multi_agent_backend.agent.planning.NativeStudyPlanner;
+import com.a3.multi_agent_backend.agent.planning.StudyCalendar;
 import com.a3.multi_agent_backend.agent.verification.VerifiedCourseQa;
 import com.a3.multi_agent_backend.common.BusinessException;
 import com.a3.multi_agent_backend.mapper.ChatArtifactMapper;
@@ -28,23 +29,42 @@ import static com.a3.multi_agent_backend.agent.run.AgentRun.Mode;
 
 @Service
 public class NativeChatAgent {
+    @org.springframework.beans.factory.annotation.Autowired
+    private TcpShortPractice tcpPractice;
     private static final String QUESTION = "native-chat:";
     private static final String WAITING = "native-wait:";
     private static final String BINDING = "_nativeChatRun";
+    private static final Pattern STUDY_DAY_ORDINAL = Pattern.compile(
+            "(?:第\\s*([0-9]{1,2}|[一二两三四五六七八九十]{1,3})\\s*(?:个学习日|天)|\\bday\\s*([0-9]{1,2})\\b)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern REVIEW_DURATION = Pattern.compile("(?:前\\s*)?([0-9]{1,3})\\s*(?:分钟|min(?:ute)?s?\\b)",
+            Pattern.CASE_INSENSITIVE);
     private static final long WAIT_NANOS = TimeUnit.SECONDS.toNanos(115);
     private static final String NUMBER = "([0-9]{1,3}|[零一二两三四五六七八九十百]{1,5})";
     private static final String TIME_UNIT = "(小时|分钟|分|min(?:ute)?s?\\b)";
     private static final Pattern MINUTES = Pattern.compile(NUMBER + "\\s*" + TIME_UNIT + "?", Pattern.CASE_INSENSITIVE);
     private static final Pattern FOUNDATION = Pattern.compile("零基础|有基础但一般|基础(?:很)?一般|有一定基础|入门|熟悉|熟练|基础扎实|初学");
-    private static final Pattern GOAL = Pattern.compile("(?:目标(?:调整|修改|改|更新)?为|目标是|学习目标[：:])\\s*([^，。；]+)");
+    private static final Pattern GOAL = Pattern.compile("(?:目标(?:调整|修改|改|更新)?为|目标是|(?:学习)?目标[：:])\\s*([^，,。；;\\n]+)");
     private static final Pattern HISTORY = Pattern.compile("(?:学习经历(?:是|改为|[：:])|之前(?:学过|学到)|已经学过)\\s*([^，,。；;]+)");
     private static final Pattern SLOTS = Pattern.compile("(?:可用时段|可学习时段)(?:是|改为|[：:])\\s*([^，,。；;]+)");
     private static final Pattern STATED_GOAL = Pattern.compile("(?:^|[，,。；;：:\\n])\\s*(?:(?:我)?(?:想|打算|准备|要)\\s*)?((?:学习|复习|备考|自学)(?!时间|时段|计划|路径|画像|目标|路线|经历|历史|资源|资料)[^，,。；;：:\\n]{1,220})");
     private static final Pattern DAILY_MINUTES = hoursAfter("每天|每日|工作日");
     private static final Pattern WORKDAY_MINUTES = hoursAfter("工作日");
     private static final Pattern WEEKEND_MINUTES = hoursAfter("周末|休息日");
-    private static final Pattern PROFILE_TIME = Pattern.compile("(每天|每日|一天|工作日|周末|休息日)"
-            + "[^0-9零一二两三四五六七八九十百，,。；;]{0,8}" + NUMBER + "\\s*" + TIME_UNIT, Pattern.CASE_INSENSITIVE);
+    private static final Pattern WEEKEND_OFF = Pattern.compile("(?:周末|休息日)\\s*(?:不学(?:习)?|不安排学习|休息|(?:每天\\s*)?[0零]\\s*(?:分钟|小时))");
+    private static final Pattern PROFILE_CREATE = Pattern.compile("(?:^|[，,。；;！!\\n])\\s*(?:请|帮我|给我|我想|想要|我要){0,3}(?:构建|创建|建立|新建|生成|制作|做)(?:一份|一个|个)?(?:新的?)?(?:学习)?画像");
+    private static final Pattern EXPLICIT_COURSE = Pattern.compile("(?:^|[，,。；;：:\\n])\\s*"
+            + "(?:(?:课程(?:名称)?|科目)\\s*(?:为|是|[：:])\\s*"
+            + "|(?:(?:我)?(?:想|要|准备|打算)\\s*)?(?:学习(?!周期|时间|目标|画像|计划|路径|过|了|到|完|得|着|经历|历史|背景|基础|进度|状态|情况)|学(?!习|过|了|到|完|会|得|着|不|起|的)))"
+            + "([^，,。；;：:\\n]+)");
+    private static final Pattern COURSE_CORRECTION = Pattern.compile("(?:不是[^，,。；;\\n]{1,80}[，,\\s]+(?:而)?是"
+            + "|(?:说错了|打错了)[，,\\s]+(?:应该是|是|改成|改为)"
+            + "|(?:课程(?:名称)?|科目)\\s*(?:更正|改|换)(?:为|成|到)|(?:我)?(?:想|要)?改学)"
+            + "\\s*([^，,。；;：:\\n]+)");
+    private static final Pattern EXPLICIT_SCOPE = Pattern.compile("(?:^|[，,。；;：:\\n])\\s*((?:我)?(?:只|仅)(?:想|需要)?(?:学(?:习)?|复习|看|考)[^，,。；;\\n]+)");
+    private static final Pattern KNOWN_FOUNDATION = Pattern.compile("(?:^|[，,。；;：:\\n])\\s*((?:我)?(?:已经|已)(?:会|掌握|学过)[^，,。；;\\n]+)");
+    private static final Pattern EXPLICIT_EXAM_GOAL = Pattern.compile("(?:备战|备考|准备|通过|考过|顺利过|及格|应付)(?:这门课的?|[\\p{L}]{0,10})?(?:期末|考试|测验|考核)|(?:期末|考试|测验|考核)[^。；;\\n]{0,24}(?:通过|考过|及格)");
+    private static final Pattern ZERO_FOUNDATION = Pattern.compile("零基础|从零开始|什么都没学|(?<!不)没学过|从未学过|刚开始(?:接触|学习)");
     private static final Pattern SOLE_STUDY = Pattern.compile("^(?:我)?(?:想|打算|准备|要)(?:学习|复习|备考|自学)");
     private static final Pattern PAUSE = Pattern.compile("(?m)(?:^|[，,。；;！!\\n])\\s*(?:请|先|暂且)?(?:别|不要|暂不|暂停|暂缓)(?:[这本]次|当前)?(?:继续)?(?:生成|创建|构建|安排|更新|执行)?(?:这次|当前|本次|这个|那个)?(?:学习画像|画像|学习路径|每日计划|计划|任务|待办)?(?:了|吧)?\\s*(?=$|[，,。；;！!\\n])");
     private static final String DAILY_OP = "(?:重新)?(?:生成|构建|创建|制定|安排|更新|调整|重做)";
@@ -89,6 +109,8 @@ public class NativeChatAgent {
     private final QaCitationAccess citationAccess;
     @org.springframework.beans.factory.annotation.Autowired
     private StarConversationAgent conversation;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ProfileDialogueCoordinator profileDialogue;
     @org.springframework.beans.factory.annotation.Value("${agent.conversation.model-enabled:true}")
     private boolean modelConversation = true;
 
@@ -108,7 +130,7 @@ public class NativeChatAgent {
                       BooleanSupplier cancelled, Consumer<VerifiedCourseQa.Stage> progress, Consumer<AgentRun.View> activeRun) {
         try {
             return routeReply(owner, session, messageId, request, text, cancelled, progress, activeRun);
-        } catch (ProfileMessage.InvalidPreferences | ProfileConflict | ChatPlanningDate.Invalid invalid) {
+        } catch (ProfileMessage.InvalidPreferences | ProfileTimeBudget.Conflict | ChatPlanningDate.Invalid invalid) {
             return keepPendingQuestion(owner, session, invalid.getMessage());
         }
     }
@@ -124,6 +146,10 @@ public class NativeChatAgent {
             return handleControl(owner, session, messageId, request, text, control, cancelled, progress, activeRun);
         }
         if (NEGATED_CHANGE.matcher(text).find()) return keepPendingQuestion(owner, session, "已保留当前状态。需要处理时，请说明要继续的任务。");
+        if (acceptsTcpPractice(owner, request, text)) {
+            String answer = tcpPractice.reply(owner, session, text);
+            if (answer != null) return new Turn(message(answer), null, null);
+        }
         if (request.getSourceArtifactId() != null && !request.getSourceArtifactId().isBlank()) {
             var artifact = artifacts.selectOne(new LambdaQueryWrapper<ChatArtifact>()
                     .eq(ChatArtifact::getArtifactId, request.getSourceArtifactId())
@@ -138,20 +164,33 @@ public class NativeChatAgent {
             }
             if (binding == null || binding.confirm() == null) throw new BusinessException(409, "请重新生成这份画像草稿");
             var previous = store.chatState(owner, session, binding.runId());
-            var changes = planningWithPreferences(request, previous.mode(), text, List.of(), previous.taskId(),
+            var changes = planningWithPreferences(owner, request, previous.mode(), text, List.of(), previous.taskId(),
                     previous.planning().preferences());
-            if(modelConversation) changes=changes.merge(conversation.initialProfile(text));
+            changes = profileRevision(owner, request, previous, text, changes);
             if (invalidProfileDate(changes, text)) return new Turn(message("请填写有效的学习截止日期，原草稿已保留。"), null, null);
             var run = store.reviseChatProfile(owner, session, binding.runId(), binding.confirm(), changes, messageId);
             return present(owner, session, await(owner, run.runId(), cancelled, progress, activeRun));
         }
         String event = request.getEventId();
         String active = store.chatActiveRun(owner, session);
+        String correctedCourse = request.getPlanningInput() == null ? correctedCourseName(text) : null;
+        if (event == null && active != null && !Boolean.TRUE.equals(request.getStartOperation())
+                && (request.getProfileMaterialIds() != null || correctedCourse != null)) {
+            var pending = store.get(owner, active);
+            var state = store.chatState(owner, session, active);
+            if (pending.status() == AgentRun.Status.WAITING_INPUT && pending.nextAction() != null && isProfile(state.mode())) {
+                event = QUESTION + pending.nextAction().questionId();
+            }
+        }
         Mode mode = incomingMode(request.getMode(), text);
-        if (modelConversation && event == null && active == null
+        if (event == null && active == null
                 && (request.getMode() == null || request.getMode().isBlank() || request.getMode().equals("auto"))) {
-            mode = conversation.intent(text);
-            if (mode == Mode.LEARNING_QA && courseId(request,text,mode)==null) mode=Mode.CHAT;
+            if (PROFILE_CREATE.matcher(text).find() || request.getProfileMaterialIds() != null && !request.getProfileMaterialIds().isEmpty()) {
+                mode = Mode.PROFILE;
+            } else if (modelConversation) {
+                mode = conversation.intent(text);
+                if (mode == Mode.LEARNING_QA && courseId(request, text, mode) == null) mode = Mode.CHAT;
+            }
         }
         if (!Boolean.TRUE.equals(request.getStartOperation())) {
             String arithmetic = ChatArithmetic.answer(text);
@@ -168,7 +207,8 @@ public class NativeChatAgent {
                 var current = store.get(owner, active);
                 var state = store.chatState(owner, session, active);
                 if (state.mode() != Mode.LEARNING_QA && (current.status() == AgentRun.Status.WAITING_INPUT
-                        || current.status() == AgentRun.Status.WAITING_CONFIRMATION)) {
+                        || current.status() == AgentRun.Status.WAITING_CONFIRMATION)
+                        && !(modelConversation && state.mode() == Mode.PROFILE && event != null && event.startsWith(QUESTION))) {
                     Long course = courseId(request, text, Mode.LEARNING_QA);
                     if (course == null && state.courseId() != null) course = courses.require(state.courseId()).id();
                     if (course == null) return keepPendingQuestion(owner, session, "请在问题里补充课程名称。已保留当前待办。");
@@ -177,7 +217,7 @@ public class NativeChatAgent {
                     return present(owner, session, await(owner, aside.runId(), cancelled, progress, activeRun));
                 }
             }
-            if (clearQuestion && active == null) {
+            if (clearQuestion && active == null && mode != Mode.PROFILE) {
                 mode = Mode.LEARNING_QA;
                 if (event != null && event.startsWith(QUESTION)) event = null;
             }
@@ -211,11 +251,11 @@ public class NativeChatAgent {
             var current = store.get(owner, id);
             var previous = store.chatState(owner, session, id);
             if (previous.paused()) return present(owner, session, current);
-            if (isProfile(previous.mode()) && isQaAside(text) && !current.nextAction().fields().contains("profileDetail")) return profileQaAside(current, previous);
+            if (!modelConversation && isProfile(previous.mode()) && isQaAside(text) && !current.nextAction().fields().contains("profileDetail")) return profileQaAside(current, previous);
             Mode selected = previous.mode() == Mode.AUTO ? route(text) : previous.mode();
             var fields = current.nextAction().fields();
             // Old checkpoints may ask for course and goal together. Resolve the course first.
-            if (selected == Mode.PROFILE && previous.courseId() == null && previous.planning().courseName() == null) {
+            if (!modelConversation && selected == Mode.PROFILE && previous.courseId() == null && previous.planning().courseName() == null) {
                 fields = List.of("courseId");
             }
             if (selected == Mode.PROFILE && !fields.contains("courseId")) {
@@ -230,13 +270,26 @@ public class NativeChatAgent {
             // Typed controls bypass every natural-language date/time extractor, including display labels.
             var changes = selected==Mode.PROFILE && request.getPlanningInput()!=null
                     ? new AgentRun.Planning(null,null,null,null,null,null,null,null)
-                    : planningWithPreferences(request, selected, text, fields,
+                    : planningWithPreferences(owner, request, selected, text, fields,
                         newTask == null ? previous.taskId() : newTask, previous.planning().preferences());
-            if (selected == Mode.PROFILE && fields.contains("profileDetail")) {
-                changes=modelConversation ? conversation.answerDetail(text,previous.planning())
-                        : previous.planning().withDiscovery(previous.planning().discovery().answer(text));
-                if(changes==null)return waiting(current,previous,"这条信息还不够明确，可以再说明一下，或跳过这题。\n"
-                        + previous.planning().discovery().next().question());
+            boolean selectingMaterials = isProfile(selected) && request.getProfileMaterialIds() != null;
+            boolean correctingCourse = selected == Mode.PROFILE && correctedCourse != null;
+            if (correctingCourse || selectingMaterials) {
+                changes = changes.merge(request.getPlanningInput() == null
+                        ? profileStatements(text, null) : request.getPlanningInput());
+            } else if (selected == Mode.PROFILE && fields.contains("profileDetail")) {
+                if (changes.deadline() != null || changes.startDate() != null || changes.dailyMinutes() != null
+                        || changes.weekendMinutes() != null || StarConversationAgent.skipsDetail(text)) {
+                    changes = changes.withDiscovery(previous.planning().discovery().answer("暂未提供"));
+                } else if (modelConversation) {
+                    var interpreted = conversation.interpretDetail(text, previous.planning());
+                    changes = interpreted.planning();
+                } else {
+                    changes = previous.planning().withDiscovery(previous.planning().discovery().answer(text));
+                }
+                if (changes == null) {
+                    changes = previous.planning().withDiscovery(previous.planning().discovery().answer("暂未提供"));
+                }
             } else if (selected == Mode.PROFILE && request.getPlanningInput() != null) {
                 var typed=request.getPlanningInput();
                 changes=new AgentRun.Planning(null,null, fields.contains("deadline") ? typed.deadline():null,
@@ -250,8 +303,27 @@ public class NativeChatAgent {
                     throw new BusinessException(400,"请选择从今天起、最长90天的有效学习周期");
             } else if (modelConversation && selected == Mode.PROFILE && fields.size()==1
                     && List.of("goal","foundation","weakPoints","preferences","availableSlots","learningHistory").contains(fields.get(0))) {
-                changes=conversation.collect(text,fields.get(0),previous.planning());
-                if (changes==null) return waiting(current,previous,"我还没理解这项信息，能再说明一下吗？\n"+question(fields,selected));
+                String field = fields.get(0);
+                var facts = profileStatements(text, field);
+                boolean answeredTarget = facts != null && ("goal".equals(field) && facts.goal() != null
+                        || "foundation".equals(field) && facts.foundation() != null);
+                var interpreted = answeredTarget
+                        ? new StarConversationAgent.Collection(facts, null)
+                        : conversation.interpret(text, field, previous.planning());
+                if (interpreted.planning() != null) {
+                    var extracted = interpreted.planning();
+                    if (correctedCourse == null && extracted.courseName() != null
+                            && previous.planning().courseName() != null
+                            && !extracted.courseName().equals(previous.planning().courseName())) {
+                        extracted = extracted.withCourseName(null);
+                    }
+                    changes = changes.merge(extracted);
+                } else if (facts != null) {
+                    changes = changes.merge(facts);
+                } else if (changes.deadline() == null && changes.dailyMinutes() == null && changes.weekendMinutes() == null) {
+                    return waiting(current,previous,interpreted.clarification()!=null ? interpreted.clarification()
+                            : "可以再说明一下吗？\n"+conversation.question(field,previous.planning(),question(fields,selected)));
+                }
             } else if (!modelConversation && selected==Mode.PROFILE && fields.size()==1) {
                 String field=fields.get(0);
                 var list=text.matches(".*(?:不确定|不知道|没有|跳过).*") ? List.<String>of() : List.of(text);
@@ -260,19 +332,42 @@ public class NativeChatAgent {
                             field.equals("weakPoints")?list:null,field.equals("preferences")?list:null,null,
                             field.equals("learningHistory")?text:null,field.equals("availableSlots")?text:null);
             }
-            Long selectedCourse = fields.contains("courseId") || fields.contains("mode") ? courseId(request, text, selected) : null;
-            if (selected == Mode.PROFILE && fields.contains("courseId") && selectedCourse == null) {
-                String name = customCourseName(text);
-                if (name == null) return waiting(current, previous, "请先只回复课程名称，例如「计量经济学」。目标、基础和时间可以接着填写。");
-                changes = changes.withCourseName(name);
+            if (modelConversation && selected == Mode.PROFILE && fields.contains("courseId")
+                    && !selectingMaterials && !correctingCourse) {
+                var facts = profileStatements(text, "courseId");
+                changes = changes.merge(facts == null ? conversation.initialProfile(text) : facts);
             }
-            if (selected == Mode.PROFILE && fields.contains("courseId") && selectedCourse != null) {
+            if(modelConversation && selected==Mode.PROFILE_UPDATE && request.getProfileMaterialIds()==null)
+                changes=changes.merge(conversation.initialProfile(text));
+            Long selectedCourse = fields.contains("courseId") || fields.contains("mode") ? courseId(request, text, selected) : null;
+            if (selected == Mode.PROFILE && changes.courseName() != null)
+                selectedCourse=courseId(new ChatSendDTO(),changes.courseName(),selected);
+            if (selected == Mode.PROFILE && fields.contains("courseId") && selectedCourse == null) {
+                String name = changes.courseName() != null ? changes.courseName()
+                        : selectingMaterials ? null : customCourseName(text);
+                if (name == null && !selectingMaterials)
+                    return waiting(current, previous, "请先只回复课程名称，例如「计量经济学」。目标、基础和时间可以接着填写。");
+                if (name != null) changes = changes.withCourseName(name);
+            }
+            if (selected == Mode.PROFILE && (fields.contains("courseId") || correctingCourse) && selectedCourse != null) {
                 changes = changes.withCourseName(courses.require(selectedCourse).courseName());
             }
             var merged = previous.planning().merge(changes);
-            if(selected==Mode.PROFILE && modelConversation) {
-                merged=reviewProfile(merged);
-                changes=merged;
+            if (selected == Mode.PROFILE && merged.deadline() == null && merged.startDate() != null
+                    && merged.examDate() != null && !merged.examDate().minusDays(1).isBefore(merged.startDate())
+                    && !merged.examDate().minusDays(1).isAfter(merged.startDate().plusDays(89))) {
+                changes = changes.merge(new AgentRun.Planning(null, null, merged.examDate().minusDays(1),
+                        null, null, null, null, null));
+                merged = previous.planning().merge(changes);
+            }
+            if (selectingMaterials) {
+                merged = profileDialogue.selectMaterials(owner, merged, request.getProfileMaterialIds());
+                changes = merged;
+            }
+            if (selected == Mode.PROFILE && (modelConversation || hasPastExam(request, text))) {
+                String answered = selectingMaterials ? "materials" : correctingCourse ? "courseId" : fields.isEmpty() ? null : fields.get(0);
+                merged = profileDialogue.advance(owner, merged, text, answered);
+                changes = merged;
             }
             var feedback = feedbackInput(owner, newTask == null ? previous.taskId() : newTask, selected,
                     merged, keepScheduledWeekends(text)
@@ -282,7 +377,7 @@ public class NativeChatAgent {
                     selected == Mode.FEEDBACK_ADJUSTMENT ? feedback.planning() : changes,
                     selected == previous.mode() ? null : selected, newTask);
             try {
-                String field = feedback.field() == null ? missingProfileWeekend(selected, merged, text) : feedback.field();
+                String field = feedback.field() == null && !modelConversation ? missingProfileWeekend(selected, merged, text) : feedback.field();
                 var resumed = store.resumeChat(owner, id, input, field, messageId);
                 return present(owner, session, resumable(resumed) ? await(owner, id, cancelled, progress, activeRun) : resumed);
             } catch (BusinessException failure) {
@@ -295,7 +390,7 @@ public class NativeChatAgent {
         }
 
         // Small talk should not discard the learner's pending planning work.
-        if (mode == Mode.CHAT) {
+        if (mode == Mode.CHAT && (active == null || correctedCourse == null && request.getProfileMaterialIds() == null)) {
             return new Turn(message(modelConversation ? conversation.chat(owner,session,text,active==null ? "无": "保留当前待办")
                     : AgentGuidance.reply(text).get("answer").toString()), null, null);
         }
@@ -307,14 +402,19 @@ public class NativeChatAgent {
             }
             if (existing.status() == AgentRun.Status.WAITING_CONFIRMATION
                     && (isProfileTimeCorrection(text) || asksToEditDeadline(text) || ProfileMessage.mentionsResourcePreference(text)
-                    || HISTORY.matcher(text).find() || SLOTS.matcher(text).find())) {
+                    || HISTORY.matcher(text).find() || SLOTS.matcher(text).find()
+                    || correctedCourse != null || request.getProfileMaterialIds() != null)) {
                 var state = store.chatState(owner, session, active);
                 if (isProfile(state.mode())) {
-                    var changes = planningWithPreferences(request, state.mode(), text, List.of(), state.taskId(),
+                    var changes = planningWithPreferences(owner, request, state.mode(), text, List.of(), state.taskId(),
                             state.planning().preferences());
+                    if (correctedCourse != null || request.getProfileMaterialIds() != null) {
+                        changes = profileRevision(owner, request, state, text, changes);
+                    }
                     if (invalidProfileDate(changes, text)) return new Turn(message("请填写有效的学习截止日期，原草稿已保留。"), null, null);
                     if (changes.deadline() != null || changes.dailyMinutes() != null || changes.weekendMinutes() != null
-                            || changes.preferences() != null || changes.learningHistory() != null || changes.availableSlots() != null) {
+                            || changes.preferences() != null || changes.learningHistory() != null || changes.availableSlots() != null
+                            || changes.courseName() != null || changes.discovery() != null) {
                         var draft = json.convertValue(existing.result().path("draft"), AgentRun.Draft.class);
                         var revision = new AgentRun.Confirm(draft.draftId(), draft.draftVersion(), draft.baseVersion());
                         var revised = store.reviseChatProfile(owner, session, active, revision, changes, messageId);
@@ -335,24 +435,35 @@ public class NativeChatAgent {
             return new Turn(message(modelConversation ? conversation.chat(owner,session,text,"无") : question(List.of("mode"), Mode.AUTO)), null, null);
         }
         String task = taskId(request, text, mode);
-        var supplied = planningWithPreferences(request, mode, text, List.of(), task, null);
-        if(modelConversation && mode==Mode.PROFILE && !Boolean.TRUE.equals(request.getStartOperation())) {
-            supplied=supplied.merge(conversation.initialProfile(text));
+        var supplied = planningWithPreferences(owner, request, mode, text, List.of(), task, null);
+        if (isProfile(mode) && request.getProfileMaterialIds() != null) {
+            supplied = profileDialogue.selectMaterials(owner, supplied, request.getProfileMaterialIds());
+        }
+        if (mode == Mode.PROFILE && request.getPlanningInput() == null) {
+            var facts = profileStatements(text, null);
+            if (modelConversation && !Boolean.TRUE.equals(request.getStartOperation()) && !isSimpleProfileRequest(text)
+                    && (facts == null || facts.courseName() == null || facts.goal() == null || facts.foundation() == null)) {
+                var interpreted = extractProfileWithFallback(text);
+                if (facts != null && facts.courseName() != null) interpreted = interpreted.withCourseName(facts.courseName());
+                supplied = supplied.merge(interpreted);
+            }
+            if (facts != null) supplied = supplied.merge(facts);
         }
         var feedback = feedbackInput(owner, task, mode, supplied, keepScheduledWeekends(text));
         String field = feedback.field();
         if (field == null && mode == Mode.FEEDBACK_ADJUSTMENT && Boolean.TRUE.equals(request.getStartOperation())
                 && !Boolean.TRUE.equals(request.getAutoAdjust()) && supplied.dailyMinutes() == null
-                && supplied.weekendMinutes() == null && supplied.deadline() == null) {
+                && supplied.weekendMinutes() == null && supplied.deadline() == null && supplied.reviewMove() == null) {
             field = "feedbackChange";
         }
-        if (field == null) field = missingProfileWeekend(mode, supplied, text);
-        Long initialCourse=courseId(request,text,mode);
-        if(initialCourse==null && mode==Mode.PROFILE && supplied.courseName()!=null)
-            initialCourse=courseId(request,supplied.courseName(),mode);
+        if (field == null && !modelConversation) field = missingProfileWeekend(mode, supplied, text);
+        String courseLookup = mode == Mode.PROFILE && supplied.courseName() != null ? supplied.courseName() : text;
+        Long initialCourse = courseId(request, courseLookup, mode);
         var initialPlanning=feedback.planning();
         if (mode==Mode.PROFILE && initialCourse!=null) initialPlanning=initialPlanning.withCourseName(courses.require(initialCourse).courseName());
-        if(mode==Mode.PROFILE && modelConversation) initialPlanning=reviewProfile(initialPlanning);
+        if (mode == Mode.PROFILE && (modelConversation || hasPastExam(request, text))) {
+            initialPlanning = profileDialogue.advance(owner, initialPlanning, text, null);
+        }
         var run = store.createChat(owner, new AgentRun.Create("chat:" + messageId, session, text,
                 initialCourse, mode, task, initialPlanning), false, field);
         return present(owner, session, resumable(run) ? await(owner, run.runId(), cancelled, progress, activeRun) : run);
@@ -374,6 +485,10 @@ public class NativeChatAgent {
         Control command = control(text);
         return command == Control.CANCEL || command == Control.PAUSE
                 || command == Control.CONTINUE && request.getEventId() != null && request.getEventId().startsWith(WAITING);
+    }
+
+    public boolean acceptsTcpPractice(String owner, ChatSendDTO request, String text) {
+        return tcpPractice != null && tcpPractice.handles(owner, request, text);
     }
 
     private static Control control(String text) {
@@ -412,6 +527,16 @@ public class NativeChatAgent {
             context.put("eventId",QUESTION+view.nextAction().questionId());
             context.put("mode",chatMode(state.mode()));
             context.put("field",view.nextAction().fields().isEmpty()?"":view.nextAction().fields().get(0));
+            if(state.planning().courseName()!=null) context.put("courseName",state.planning().courseName());
+            if(state.mode()==Mode.PROFILE && state.planning().discovery()!=null) {
+                var discovery=state.planning().discovery();
+                var dialogue=discovery.dialogue();
+                if(dialogue!=null) {
+                    context.put("profileTopic",java.util.Objects.toString(dialogue.field(),""));
+                    context.put("questionPurpose",java.util.Objects.toString(dialogue.purpose(),""));
+                    context.put("linkedMaterialIds",json.valueToTree(dialogue.materials().stream().map(AgentRun.MaterialLink::materialId).toList()).toString());
+                } else if(discovery.next()!=null) context.put("profileTopic",discovery.next().field());
+            }
             if(state.mode()==Mode.PROFILE) {
                 String course=state.courseId()==null ? state.planning().courseName():courses.require(state.courseId()).courseName();
                 var related=tasks.listTasks("profile_update").stream().filter(task->course!=null && course.equals(task.get("courseName"))).toList();
@@ -438,7 +563,7 @@ public class NativeChatAgent {
                     String task = taskId(request, input, mode);
                     return present(owner, session, store.createChat(owner, new AgentRun.Create("chat:" + messageId, session,
                             input, courseId(request, input, mode), mode, task,
-                            planningWithPreferences(request, mode, input, List.of(), task, null)), true, null));
+                            planningWithPreferences(owner, request, mode, input, List.of(), task, null)), true, null));
                 }
             }
             return new Turn(message(control == Control.CANCEL ? "你想取消哪项待办？请说明任务名称。"
@@ -458,7 +583,7 @@ public class NativeChatAgent {
         }
         return switch (control) {
             case PAUSE -> present(owner, session, store.pauseChat(owner, session, id,
-                    planningWithPreferences(request, state.mode(), withoutPause(text), List.of(), state.taskId(),
+                    planningWithPreferences(owner, request, state.mode(), withoutPause(text), List.of(), state.taskId(),
                             state.planning().preferences()), messageId));
             case CANCEL -> {
                 var ended = store.cancelChat(owner, session, id);
@@ -519,6 +644,22 @@ public class NativeChatAgent {
         return asMap(confirmed.result().path("committed"));
     }
 
+    public Map<String, Object> savedConfirmation(String owner, String session, Map<String, Object> payload) {
+        Binding binding = json.convertValue(payload.get(BINDING), Binding.class);
+        AgentRun.View run;
+        try {
+            run = store.get(owner, binding.runId());
+        } catch (BusinessException unavailable) {
+            if (unavailable.getCode() == 404) return Map.of();
+            throw unavailable;
+        }
+        if (!session.equals(run.sessionId()) || run.status() != AgentRun.Status.SUCCEEDED
+                || !binding.confirm().equals(json.convertValue(run.result().get("confirmation"), AgentRun.Confirm.class))) {
+            return Map.of();
+        }
+        return asMap(run.result().path("committed"));
+    }
+
     private AgentRun.View await(String owner, String id, BooleanSupplier cancelled, Consumer<VerifiedCourseQa.Stage> progress, Consumer<AgentRun.View> activeRun) {
         long started = System.nanoTime();
         long cursor = 0;
@@ -546,22 +687,25 @@ public class NativeChatAgent {
         }
     }
 
-    private AgentRun.Planning reviewProfile(AgentRun.Planning planning) {
-        if((planning.discovery()==null || !planning.discovery().reviewed()) && planning.goal()!=null && !planning.goal().isBlank()
-                && planning.foundation()!=null && !planning.foundation().isBlank()
-                && planning.deadline()!=null && planning.dailyMinutes()!=null && planning.courseName()!=null)
-            return planning.withDiscovery(conversation.reviewProfile(planning));
-        return planning;
-    }
-
     private Turn present(String owner, String session, AgentRun.View run) {
         var state = store.chatState(owner, session, run.runId());
         String mode = chatMode(state.mode());
         if (run.nextAction() != null) {
-            return waiting(run, state, state.paused() ? "已暂停当前任务，已提供的信息会保留。回复「继续」可以接着办理。"
-                    : modelConversation && state.mode()==Mode.PROFILE && run.nextAction().fields().size()==1
-                        ? conversation.question(run.nextAction().fields().get(0),state.planning(),question(run.nextAction().fields(),state.mode()))
-                        : question(run.nextAction().fields(), state.mode()));
+            var planning = state.planning();
+            var dialogue = planning.discovery() == null ? null : planning.discovery().dialogue();
+            var fields = run.nextAction().fields();
+            String prompt = state.paused() ? "已暂停当前任务，已提供的信息会保留。回复「继续」可以接着办理。"
+                    : state.mode() == Mode.PROFILE && fields.size() == 1 && dialogue != null
+                            && fields.get(0).equals(dialogue.field()) && dialogue.question() != null
+                        ? dialogue.question()
+                        : modelConversation && state.mode() == Mode.PROFILE && fields.size() == 1
+                            ? conversation.question(fields.get(0), planning, question(fields, state.mode()))
+                            : question(fields, state.mode());
+            if (!state.paused() && dialogue != null && "materials".equals(dialogue.field()) && planning.examDate() != null
+                    && planning.deadline() != null && planning.dailyMinutes() != null) {
+                prompt = scheduleSummary(planning) + "\n" + prompt;
+            }
+            return waiting(run, state, prompt);
         }
         if (run.status() == AgentRun.Status.WAITING_CONFIRMATION) {
             var draft = json.convertValue(run.result().path("draft"), AgentRun.Draft.class);
@@ -619,7 +763,10 @@ public class NativeChatAgent {
     }
 
     private static boolean isProfileTimeCorrection(String text) {
-        return PROFILE_TIME.matcher(text).find() && !text.matches(".*[？?]$");
+        if (text.matches(".*[？?]$")) return false;
+        var schedule = profileSchedule(text, List.of(), DailyPlanProtection.today());
+        return schedule.dailyMinutes() != null || schedule.weekendMinutes() != null
+                || schedule.startDate() != null || schedule.examDate() != null;
     }
 
     private static boolean asksToEditDeadline(String text) {
@@ -632,6 +779,10 @@ public class NativeChatAgent {
 
     private static boolean invalidProfileDate(AgentRun.Planning changes, String text) {
         return changes.deadline() == null ? asksToEditDeadline(text) : changes.deadline().isBefore(DailyPlanProtection.today());
+    }
+
+    private static boolean hasPastExam(ChatSendDTO request, String text) {
+        return request.getPlanningInput() == null && ChatPlanningDate.pastExamDate(text, DailyPlanProtection.today()) != null;
     }
 
     private static boolean keepScheduledWeekends(String text) {
@@ -722,9 +873,22 @@ public class NativeChatAgent {
         return value instanceof String label && !label.isBlank() && input.contains(label);
     }
 
-    private AgentRun.Planning planningWithPreferences(ChatSendDTO request, Mode mode, String text, List<String> fields,
+    private AgentRun.Planning planningWithPreferences(String owner, ChatSendDTO request, Mode mode, String text, List<String> fields,
                                                       String task, List<String> priorPreferences) {
+        if(modelConversation && isProfile(mode)) {
+            var typed=request.getPlanningInput();
+            if (typed != null) return new AgentRun.Planning(typed.goal(), typed.foundation(), typed.deadline(),
+                    typed.dailyMinutes(), typed.startDate(), typed.weekendMinutes(), typed.weakPoints(), typed.preferences(),
+                    null, typed.learningHistory(), typed.availableSlots(), typed.courseName())
+                    .withSchedule(typed.examDate(), typed.weekdaysOnly());
+            return profileSchedule(text, fields, DailyPlanProtection.today());
+        }
         var base = planning(request, mode, text, fields);
+        if (mode == Mode.FEEDBACK_ADJUSTMENT && task != null) {
+            var review = spokenReview(owner, task, text);
+            if (review != null) return base.merge(new AgentRun.Planning(null, null, null, null,
+                    null, null, null, null, review));
+        }
         if (!isProfile(mode) || !ProfileMessage.mentionsResourcePreference(text)) return base;
         if (mode == Mode.PROFILE_UPDATE && task == null) return base;
         if (priorPreferences == null && mode == Mode.PROFILE_UPDATE
@@ -734,7 +898,30 @@ public class NativeChatAgent {
         }
         var preferences = ProfileMessage.resourcePreferences(text, priorPreferences);
         return new AgentRun.Planning(base.goal(), base.foundation(), base.deadline(), base.dailyMinutes(), base.startDate(),
-                base.weekendMinutes(), base.weakPoints(), preferences, base.reviewMove(), base.learningHistory(), base.availableSlots());
+                base.weekendMinutes(), base.weakPoints(), preferences, base.reviewMove(), base.learningHistory(), base.availableSlots())
+                .withSchedule(base.examDate(), base.weekdaysOnly());
+    }
+
+    private AgentRun.ReviewMove spokenReview(String owner, String task, String text) {
+        if (!text.matches("(?s).*(?:未完成|没做完|错题|偏难).*(?:复练|复习).*")) return null;
+        var ordinal = STUDY_DAY_ORDINAL.matcher(text);
+        if (!ordinal.find()) return null;
+        int from = ordinalValue(ordinal.group(1) == null ? ordinal.group(2) : ordinal.group(1));
+        if (!ordinal.find()) return null;
+        int to = ordinalValue(ordinal.group(1) == null ? ordinal.group(2) : ordinal.group(1));
+        var duration = REVIEW_DURATION.matcher(text);
+        if (ordinal.find() || !duration.find()) return null;
+        return planner.feedbackReview(owner, task, from, to, Integer.parseInt(duration.group(1)));
+    }
+
+    private static int ordinalValue(String value) {
+        if (value.matches("[0-9]+")) return Integer.parseInt(value);
+        int ten = value.indexOf('十');
+        String digits = "零一二三四五六七八九";
+        String normalized = value.replace('两', '二');
+        if (ten < 0) return value.length() == 1 ? digits.indexOf(normalized.charAt(0)) : -1;
+        return 10 * (ten == 0 ? 1 : digits.indexOf(normalized.charAt(0)))
+                + (ten + 1 == normalized.length() ? 0 : digits.indexOf(normalized.charAt(ten + 1)));
     }
 
     private static AgentRun.Planning planning(ChatSendDTO request, Mode mode, String text, List<String> fields) {
@@ -772,37 +959,8 @@ public class NativeChatAgent {
         if (minutes == null && (asksMinutes || fields.contains("feedbackChange"))) minutes = standaloneMinutes(text);
         var weekend = WEEKEND_MINUTES.matcher(text);
         Integer weekendMinutes = weekend.find() ? minutes(weekend.group(1), weekend.group(2)) : null;
+        if (WEEKEND_OFF.matcher(text).find()) weekendMinutes = 0;
         if (weekendMinutes == null && fields.contains("weekendMinutes")) weekendMinutes = standaloneMinutes(text);
-        if (isProfile(mode)) {
-            boolean correction = text.matches(".*(?:改一下|改为|改成|改到|更正|原定).*");
-            var caps = new LinkedHashMap<String, Integer>();
-            Integer weekday = fields.contains("dailyMinutes") ? standaloneMinutes(text) : null;
-            Integer weekendCap = fields.contains("weekendMinutes") ? weekendMinutes : null;
-            var times = PROFILE_TIME.matcher(text);
-            while (times.find()) {
-                Integer cap = minutes(times.group(2), times.group(3));
-                if (cap == null) continue;
-                String slot = switch (times.group(1)) {
-                    case "工作日" -> "weekday";
-                    case "周末", "休息日" -> "weekend";
-                    default -> "daily";
-                };
-                Integer previous = caps.put(slot, cap);
-                if (!correction && previous != null && !previous.equals(cap)) {
-                    throw new ProfileConflict("同一时段有两个学习时长。请确认每个时段用多少分钟，已填信息会保留。");
-                }
-                switch (times.group(1)) {
-                    case "工作日" -> weekday = cap;
-                    case "周末", "休息日" -> weekendCap = cap;
-                    default -> {
-                        if (!fields.contains("weekendMinutes")) weekday = cap;
-                        if (!KEEP_WEEKEND.matcher(text).find()) weekendCap = cap;
-                    }
-                }
-            }
-            minutes = weekday;
-            weekendMinutes = weekendCap;
-        }
         if (mode == Mode.FEEDBACK_ADJUSTMENT && (fields.contains("weekendMinutes") || weekendMinutes != null)) {
             var weekday = WORKDAY_MINUTES.matcher(text);
             if (weekday.find()) {
@@ -814,9 +972,20 @@ public class NativeChatAgent {
                 minutes = generic.find() ? minutes(generic.group(1), generic.group(2)) : null;
             }
         }
+        LocalDate startDate = request.getPathStartDate();
         LocalDate deadline = request.getPathEndDate();
-        if (deadline == null) deadline = ChatPlanningDate.deadline(text, expectsDate(fields) || asksToEditDeadline(text));
-        if (deadline == null) deadline = parsed.deadline();
+        AgentRun.Planning schedule = isProfile(mode) ? profileSchedule(text, fields, DailyPlanProtection.today()) : null;
+        if (schedule != null) {
+            minutes = schedule.dailyMinutes();
+            weekendMinutes = schedule.weekendMinutes();
+            if (startDate == null) startDate = schedule.startDate();
+            if (deadline == null) deadline = schedule.deadline();
+        }
+        if (deadline == null && (schedule == null || schedule.examDate() == null && schedule.startDate() == null
+                && !ChatPlanningDate.mentionsPeriod(text) && !hasPastExam(request, text))) {
+            deadline = ChatPlanningDate.deadline(text, expectsDate(fields) || asksToEditDeadline(text));
+            if (deadline == null) deadline = parsed.deadline();
+        }
         boolean bareAnswer = !fields.contains("courseId") && !ProfileMessage.mentionsResourcePreference(text)
                 && !text.matches(".*(?:改一下|改为|改成|设为|不要|不知道|没想好|先不确定).*")
                 && !text.isBlank() && minutes == null && deadline == null && weekendMinutes == null
@@ -825,12 +994,119 @@ public class NativeChatAgent {
         if (experience == null && asksFoundation && !asksGoal && !asksMinutes && bareAnswer && goal == null) {
             experience = bounded(text, 50);
         }
-        return new AgentRun.Planning(goal, experience, deadline, minutes, request.getPathStartDate(),
-                weekendMinutes, parsed.weakPoints(), null, null, learningHistory, availableSlots);
+        return new AgentRun.Planning(goal, experience, deadline, minutes, startDate,
+                weekendMinutes, parsed.weakPoints(), null, null, learningHistory, availableSlots)
+                .withSchedule(schedule == null ? null : schedule.examDate(), schedule == null ? null : schedule.weekdaysOnly());
     }
 
-    private static final class ProfileConflict extends RuntimeException {
-        ProfileConflict(String message) { super(message); }
+    private static boolean isSimpleProfileRequest(String text) {
+        String request = text.strip().replaceFirst("^(?:你好|您好)[，,]\\s*", "");
+        return PROFILE_CREATE.matcher(request).replaceFirst("").matches("[，,。！!\\s]*");
+    }
+
+    private AgentRun.Planning extractProfileWithFallback(String text) {
+        try {
+            return conversation.initialProfile(text);
+        } catch (BusinessException unavailable) {
+            if (unavailable.getCode() < 500 || Thread.currentThread().isInterrupted()) throw unavailable;
+            return new AgentRun.Planning(null, null, null, null, null, null, null, null);
+        }
+    }
+
+    private AgentRun.Planning profileRevision(String owner, ChatSendDTO request, AgentRunStore.State previous,
+                                              String text, AgentRun.Planning changes) {
+        var facts = request.getPlanningInput() == null ? profileStatements(text, null) : null;
+        if (modelConversation && request.getProfileMaterialIds() == null && correctedCourseName(text) == null
+                && request.getPlanningInput() == null) changes = changes.merge(extractProfileWithFallback(text));
+        changes = changes.merge(facts);
+        if (request.getProfileMaterialIds() != null) {
+            changes = profileDialogue.selectMaterials(owner, previous.planning().merge(changes), request.getProfileMaterialIds());
+        }
+        return modelConversation && previous.mode() == Mode.PROFILE
+                ? profileDialogue.advance(owner, previous.planning().merge(changes), text, null) : changes;
+    }
+
+    static AgentRun.Planning profileStatements(String text, String field) {
+        if (text.matches("(?s).*[？?]\\s*$")) return null;
+        var named = EXPLICIT_COURSE.matcher(text);
+        String course = correctedCourseName(text);
+        if (course == null && (field == null || "courseId".equals(field))) {
+            course = named.find() ? customCourseName(named.group(1))
+                    : "courseId".equals(field) ? customCourseName(text) : null;
+        }
+        String goal = null;
+        var statedGoal = GOAL.matcher(text);
+        if (statedGoal.find()) goal = bounded(statedGoal.group(1), 240);
+        else if (EXPLICIT_EXAM_GOAL.matcher(text).find()) {
+            var goalClause = java.util.Arrays.stream(text.split("[。；;\\n]"))
+                    .filter(clause -> EXPLICIT_EXAM_GOAL.matcher(clause).find()).findFirst().orElse(text);
+            String expression = goalClause.replaceFirst("(?s)^.*?(?:为了|目标是|目标为)", "");
+            var examGoal = EXPLICIT_EXAM_GOAL.matcher(expression);
+            if (examGoal.find()) {
+                String first = examGoal.group();
+                if (expression.substring(examGoal.end()).matches("(?s)^[，,]\\s*(?:并|且)?\\s*(?:顺利)?(?:通过|考过|及格).*")) {
+                    first += "并顺利通过";
+                }
+                goal = bounded(first, 240);
+            }
+        }
+        String foundation = ZERO_FOUNDATION.matcher(text).find() ? "零基础" : null;
+        var knownFoundation = KNOWN_FOUNDATION.matcher(text);
+        if (foundation == null && knownFoundation.find()) foundation = bounded(knownFoundation.group(1).strip(), 50);
+        var level = FOUNDATION.matcher(text);
+        if (foundation == null && level.find()) foundation = level.group();
+        var scope = EXPLICIT_SCOPE.matcher(text);
+        String statedScope = scope.find() ? bounded(scope.group(1), 240) : null;
+        if (goal == null) goal = statedScope;
+        if (course == null && goal == null && foundation == null) return null;
+        var planning = new AgentRun.Planning(goal, foundation, null, null, null, null, null, null).withCourseName(course);
+        return statedScope == null ? planning : planning.withDiscovery(new AgentRun.Discovery(
+                List.of(), Map.of("examScope", statedScope), false));
+    }
+
+    private static String correctedCourseName(String text) {
+        var correction = COURSE_CORRECTION.matcher(text);
+        return correction.find() ? customCourseName(correction.group(1)) : null;
+    }
+
+    static AgentRun.Planning profileSchedule(String text, List<String> fields, LocalDate today) {
+        var period = ChatPlanningDate.period(text, today);
+        LocalDate start = period == null ? ChatPlanningDate.studyStart(text, today) : period.start();
+        LocalDate exam = null;
+        LocalDate deadline = null;
+        try {
+            exam = ChatPlanningDate.examDate(text, today);
+            deadline = period != null ? period.end() : exam != null ? exam.minusDays(1)
+                    : ChatPlanningDate.mentionsPeriod(text) ? null
+                    : ChatPlanningDate.deadline(ChatPlanningDate.withoutStudyStart(text), false, today);
+        } catch (ChatPlanningDate.Invalid ambiguous) {
+            // Keep any independent duration. The existing date picker will collect a definite period.
+        }
+        if (exam != null && exam.isBefore(today)) exam = null;
+        LocalDate first = start == null ? today : start;
+        if (deadline != null && (deadline.isBefore(first) || deadline.isAfter(first.plusDays(89))
+                || exam != null && !deadline.isBefore(exam))) {
+            deadline = null;
+        }
+        var budget = ProfileTimeBudget.parse(text, fields.contains("dailyMinutes"), fields.contains("weekendMinutes"),
+                KEEP_WEEKEND.matcher(text).find());
+        return new AgentRun.Planning(null, null, deadline, budget.weekday(), start, budget.weekend(), null, null)
+                .withSchedule(exam, budget.weekdaysOnly());
+    }
+
+    private static String scheduleSummary(AgentRun.Planning planning) {
+        LocalDate start = planning.startDate() == null ? DailyPlanProtection.today() : planning.startDate();
+        int weekend = StudyCalendar.weekendLimit(planning.dailyMinutes(), planning.weekendMinutes(), planning.weekdaysOnly());
+        var calendar = new StudyCalendar(planning.dailyMinutes(), weekend);
+        if (planning.deadline().isBefore(start)) return "请确认学习周期。";
+        var dates = calendar.learningDates(start, planning.deadline());
+        if (dates.isEmpty()) return "目前的时间范围内没有可安排的学习日。";
+        int total = calendar.totalMinutes(start, planning.deadline());
+        String weekendText = planning.weekendMinutes() == null && Boolean.TRUE.equals(planning.weekdaysOnly())
+                ? "，周末未填（暂不安排）" : weekend == 0 ? "，周末不学习" : "，周末每天 " + weekend + " 分钟";
+        return "考试 " + planning.examDate() + "。学习安排 " + dates.get(0) + " 至 " + dates.get(dates.size()-1)
+                + "，工作日每天 " + planning.dailyMinutes() + " 分钟" + weekendText + "。考试前 "
+                + dates.size() + (weekend == 0 ? " 个工作日" : " 个学习日") + "、共 " + total + " 分钟" + (total % 60 == 0 ? "（" + total / 60 + " 小时）" : "") + "。";
     }
 
     static String customCourseName(String text) {
@@ -854,23 +1130,7 @@ public class NativeChatAgent {
     }
 
     private static Integer minutes(String number, String unit) {
-        int value = (number.matches("[0-9]+") ? Integer.parseInt(number) : chineseNumber(number))
-                * ("小时".equals(unit) ? 60 : 1);
-        return value >= 5 && value <= 240 ? value : null;
-    }
-
-    private static int chineseNumber(String number) {
-        int sum = 0;
-        int digit = 0;
-        for (char character : number.replace('两', '二').toCharArray()) {
-            if (character == '十' || character == '百') {
-                sum += (digit == 0 ? 1 : digit) * (character == '十' ? 10 : 100);
-                digit = 0;
-            } else {
-                digit = "零一二三四五六七八九".indexOf(character);
-            }
-        }
-        return sum + digit;
+        return ProfileTimeBudget.duration(number, unit, false);
     }
 
     private static String bounded(String value, int length) {

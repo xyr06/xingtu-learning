@@ -35,6 +35,16 @@
 			</view>
 		</view>
 
+		<view v-if="filterProjectId || currentNotes.length" class="project-filter-bar">
+			<text class="project-filter-text">
+				{{ filterProjectId ? `当前按项目筛选：${filterProjectTitle || filterProjectId}` : `共 ${currentNotes.length} 篇学习笔记` }}
+			</text>
+			<view class="project-filter-actions">
+				<text v-if="currentNotes.length" class="project-filter-link" @click="exportNotesMarkdown">复制 Markdown</text>
+				<text v-if="filterProjectId" class="project-filter-link" @click="clearProjectFilter">查看全部</text>
+			</view>
+		</view>
+
 		<view v-if="!isHistoryMode" class="history-link" @click="goToHistory">
 			<text>查看历史笔记</text>
 			<up-icon name="arrow-right" size="14" color="#667085"></up-icon>
@@ -71,7 +81,13 @@
 								</view>
 							</view>
 						</view>
-						<view class="note-dot"></view>
+						<view class="note-head-actions">
+							<template v-if="!isMockMode && note.id && !String(note.id).startsWith('mock-')">
+								<text class="note-export-link" @click.stop="exportSingleNote(note, 'markdown')">导出 MD</text>
+								<text class="note-export-link" @click.stop="exportSingleNote(note, 'pdf')">导出 PDF</text>
+							</template>
+							<view class="note-dot"></view>
+						</view>
 					</view>
 					<view class="note-content">
 						<view class="content-rail"></view>
@@ -114,11 +130,35 @@
 		getStudyNotesApi,
 		uploadLearningImageApi
 	} from '@/api/learning-record.js';
+	import { isDevMockMode } from '@/utils/dataSource.js';
+	import { exportNoteFile } from '@/api/v2/index.js';
 
 	const date = ref('');
 	const displayDate = ref('全部历史');
 	const dailyPlanId = ref('');
+	const filterProjectId = ref('');
+	const filterProjectTitle = ref('');
+	const isMockMode = ref(false);
 	const allNotes = ref([]);
+
+	const SAMPLE_PROJECT_NOTES = [
+		{
+			id: 'mock-n-1',
+			date: '2026-12-14',
+			time: '19:40',
+			title: '第 2 讲 OLS 核心公式与几何直觉（示例）',
+			content: 'OLS 的目标是最小化残差平方和 SSE = Σ(Yᵢ − Ŷᵢ)²。不直接求残差之和是为了避免正负误差相互抵消；矩阵解 β̂ = (XᵀX)⁻¹XᵀY 成立的关键前提是 X 列满秩（无完全多重共线性）。',
+			images: []
+		},
+		{
+			id: 'mock-n-2',
+			date: '2026-12-14',
+			time: '20:25',
+			title: '肯德基选址 P40 回归系数解读要点（示例）',
+			content: '控制周边人口 P 与居民收入 I 不变，竞争对手 N 的偏回归系数 −9074.674 表示每增加 1 家直接竞争对手，门店预测销售额平均下降 9074.674。同时注意调整后 R²（0.578653）与普通 R²（0.618154）的区别。',
+			images: []
+		}
+	];
 	const saving = ref(false);
 	const uploading = ref(false);
 	const form = reactive({
@@ -162,25 +202,76 @@
 	onLoad((options = {}) => {
 		date.value = options.date || '';
 		dailyPlanId.value = options.dailyPlanId || '';
+		filterProjectId.value = safeDecode(options.projectId || '');
+		filterProjectTitle.value = safeDecode(options.projectTitle || '');
+		isMockMode.value = isDevMockMode(options);
 		displayDate.value = date.value ? formatChineseDate(date.value) : '全部历史';
 		form.title = safeDecode(options.knowledgePoint || '');
 		loadNotes();
 	});
+
+	const clearProjectFilter = () => {
+		filterProjectId.value = '';
+		filterProjectTitle.value = '';
+		loadNotes({ force: true });
+	};
+
+	const exportNotesMarkdown = () => {
+		if (!currentNotes.value.length) return;
+		const title = filterProjectTitle.value ? `# ${filterProjectTitle.value} · 学习笔记` : '# 学习笔记';
+		const lines = [title, ''];
+		noteGroups.value.forEach((group) => {
+			lines.push(`## ${group.displayDate || group.date || '未标注日期'}`);
+			group.items.forEach((note) => {
+				lines.push(`### ${note.title || '未命名笔记'}`);
+				lines.push(note.content || '');
+				lines.push('');
+			});
+		});
+		uni.setClipboardData({
+			data: lines.join('\n').trim(),
+			success: () => uni.showToast({ title: '已复制 Markdown 笔记', icon: 'none' })
+		});
+	};
+
+	const exportingKey = ref('');
+	const exportSingleNote = async (note, format) => {
+		if (!note?.id || exportingKey.value) return;
+		const key = `${note.id}:${format}`;
+		exportingKey.value = key;
+		try {
+			await exportNoteFile(note.id, format, note.title || '学习笔记');
+			uni.showToast({ title: format === 'pdf' ? '已导出 PDF' : '已导出 Markdown', icon: 'none' });
+		} catch (err) {
+			uni.showToast({ title: err?.message || '笔记导出失败，请重试', icon: 'none' });
+		} finally {
+			exportingKey.value = '';
+		}
+	};
 
 	onShow(() => {
 		loadNotes({ force: true });
 	});
 
 	const loadNotes = async ({ force = false } = {}) => {
+		if (isMockMode.value && filterProjectId.value) {
+			allNotes.value = SAMPLE_PROJECT_NOTES.map(normalizeStudyNote);
+			return Promise.resolve();
+		}
 		if (notesRequest) return notesRequest;
 		if (!force && Date.now() - lastLoadAt < LOAD_DEDUP_MS) return Promise.resolve();
 		lastLoadAt = Date.now();
-		notesRequest = getStudyNotesApi(date.value ? { date: date.value } : {})
+		const params = {};
+		if (date.value) params.date = date.value;
+		if (filterProjectId.value) params.projectId = filterProjectId.value;
+		notesRequest = getStudyNotesApi(params)
 			.then(result => {
-				allNotes.value = (result.data || []).map(normalizeStudyNote);
+				const rows = (result.data || []).map(normalizeStudyNote);
+				allNotes.value = rows;
 			})
-			.catch(() => {
+			.catch((err) => {
 				allNotes.value = [];
+				uni.showToast({ title: err?.message || '学习笔记读取失败，请重试', icon: 'none' });
 			})
 			.finally(() => {
 				notesRequest = null;
@@ -190,7 +281,10 @@
 
 	const reloadNotes = async () => {
 		try {
-			const result = await getStudyNotesApi(date.value ? { date: date.value } : {});
+			const params = {};
+			if (date.value) params.date = date.value;
+			if (filterProjectId.value) params.projectId = filterProjectId.value;
+			const result = await getStudyNotesApi(params);
 			allNotes.value = (result.data || []).map(normalizeStudyNote);
 		} catch (error) {
 			allNotes.value = [];
@@ -421,6 +515,22 @@
 	.editor-card,
 	.empty-card {
 		margin-top: 22rpx;
+	}
+
+	.note-head-actions {
+		display: flex;
+		align-items: center;
+		gap: 12rpx;
+		flex-shrink: 0;
+	}
+
+	.note-export-link {
+		font-size: 20rpx;
+		font-weight: 600;
+		color: #4f7df3;
+		padding: 4rpx 10rpx;
+		border-radius: 999rpx;
+		background: rgba(79, 125, 243, 0.08);
 	}
 
 	.history-link {
@@ -959,6 +1069,38 @@
 		.note-card { transition: none; }
 	}
 
+.project-filter-bar {
+	margin-top: 20rpx;
+	padding: 18rpx 24rpx;
+	border-radius: 22rpx;
+	background: rgba(255, 255, 255, .92);
+	border: 1rpx solid rgba(79, 125, 243, .16);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16rpx;
+	flex-wrap: wrap;
+}
+
+.project-filter-text {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #36455d;
+}
+
+.project-filter-actions {
+	display: flex;
+	align-items: center;
+	gap: 20rpx;
+	flex-shrink: 0;
+}
+
+.project-filter-link {
+	font-size: 24rpx;
+	font-weight: 600;
+	color: #4f7df3;
+}
+
 /* 电脑与平板：内容列居中 */
-.hero-card, .note-list, .empty-card, .history-link, .create-entry, .summary-row { @include a3-desktop($a3-reading-max); }
+.hero-card, .project-filter-bar, .note-list, .empty-card, .history-link, .create-entry, .summary-row { @include a3-desktop($a3-reading-max); }
 </style>

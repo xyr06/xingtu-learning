@@ -160,15 +160,16 @@ public final class DeepSeekModelGateway implements ModelGateway {
         if (timeout.isZero() || control.isCancelled()) {
             throw new GatewayException(Failure.MODEL_TIMEOUT);
         }
-        var request = HttpRequest.newBuilder(endpoint).timeout(timeout)
-                .header("Authorization", "Bearer " + apiKey)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
-                .build();
+        String requestBody = payload.toString();
         long started = System.nanoTime();
         String outcome = "interrupted";
         try {
-            var response = exchange(request, timeout, control);
+            var response = com.a3.multi_agent_backend.agent.ModelHttpRetry.exchange(timeout, control::isCancelled,
+                    attempt -> exchange(HttpRequest.newBuilder(endpoint).timeout(attempt)
+                            .header("Authorization", "Bearer " + apiKey)
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(requestBody)).build(), attempt, control),
+                    error -> error instanceof GatewayException failure && failure.failure() == Failure.MODEL_TIMEOUT);
             if (response.statusCode() == 200) {
                 if (streaming && !response.headers().firstValue("Content-Type").orElse("")
                         .toLowerCase(java.util.Locale.ROOT).startsWith("text/event-stream")) {

@@ -115,10 +115,10 @@ public class ChatStreamService {
                 emitter.complete();
             }
         } catch (BusinessException error) {
-            sendStreamError(emitter, closed, error.getCode(), error.getMessage());
+            sendStreamError(emitter, closed, error.getCode(), error.getMessage(), error.getData());
         } catch (Exception error) {
             log.error("Chat SSE stream failed, errorType={}", error.getClass().getSimpleName());
-            sendStreamError(emitter, closed, ErrorCode.SYSTEM_ERROR.getCode(), "流式回复失败，请稍后重试");
+            sendStreamError(emitter, closed, ErrorCode.SYSTEM_ERROR.getCode(), "流式回复失败，请稍后重试", null);
         } finally {
             if (heartbeat != null) {
                 heartbeat.cancel(false);
@@ -151,9 +151,14 @@ public class ChatStreamService {
         sendEvent(emitter, closed, "status", data);
     }
 
-    private void sendStreamError(SseEmitter emitter, AtomicBoolean closed, int code, String message) {
+    private void sendStreamError(SseEmitter emitter, AtomicBoolean closed, int code, String message,
+                                 Map<String, Object> details) {
         String safeMessage = StringUtils.hasText(message) ? message : "流式回复失败";
-        sendEvent(emitter, closed, "error", Map.of("code", code, "message", safeMessage));
+        Map<String, Object> error = new LinkedHashMap<>();
+        error.put("code", code);
+        error.put("message", safeMessage);
+        if (details != null) error.put("data", details);
+        sendEvent(emitter, closed, "error", error);
         if (!closed.get()) {
             closed.set(true);
             emitter.complete();
