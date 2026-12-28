@@ -238,6 +238,9 @@ public class AgentMaterialService {
     public com.fasterxml.jackson.databind.node.ObjectNode page(String owner,String id,int page) {
         var result=pages.page(owner,id,page);
         var row=owned(owner,id);
+        if(!result.path("fileRev").asText().equals(row.get("checksum")))
+            throw new BusinessException(409,"资料已更新，请刷新原页");
+        result.put("fileName",row.get("fileName").toString()).put("materialVersion",((Number)row.get("version")).intValue());
         String ext=row.get("fileType").toString();
         var file=sourcePath(owner,id,ext);
         try {

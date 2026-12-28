@@ -31,10 +31,15 @@
 						<view class="stat-box">
 							<text class="stat-label">检测状态</text>
 							<text v-if="report.assessmentStatus === 'GRADED'" class="stat-val num">{{ report.score !== null && report.score !== undefined ? `${report.score} / ${report.totalScore || 100} 分` : '已判分' }}</text>
+							<text v-else-if="report.assessmentStatus === 'REVIEW_PENDING'" class="stat-val stat-val--muted">待复核</text>
 							<text v-else-if="report.assessmentStatus === 'SKIPPED'" class="stat-val stat-val--muted">未检测</text>
 							<text v-else class="stat-val stat-val--muted">待检测</text>
 							<text class="stat-sub">
-								{{ report.assessmentStatus === 'GRADED' ? '综合测试已判分' : (report.assessmentStatus === 'SKIPPED' ? '已跳过测验 · 不计掌握' : '可进入综合测试') }}
+								{{ report.assessmentStatus === 'GRADED'
+									? '综合测试已判分'
+									: report.assessmentStatus === 'REVIEW_PENDING'
+										? (report.canRetryGrading ? '原答卷已保留，可重新评分' : '重评次数已用尽 · 只读查看')
+										: (report.assessmentStatus === 'SKIPPED' ? '已跳过测验 · 不计掌握' : '可进入综合测试') }}
 							</text>
 						</view>
 					</view>
@@ -44,7 +49,20 @@
 						<text class="meta num">{{ mistakeScopeLabel }} {{ report.mistakeCount }} 道</text>
 					</view>
 
-					<view v-if="canTakePractice" class="skipped-cta-row">
+					<view v-if="report.assessmentStatus === 'REVIEW_PENDING'" class="skipped-cta-row">
+						<view v-if="report.canRetryGrading" class="primary-btn primary-btn--full" @click="goPractice">
+							前往原答卷重新评分 →
+						</view>
+						<view v-else class="ghost-btn primary-btn--full" @click="goPractice">
+							只读查看待复核答卷 →
+						</view>
+						<text class="meta skipped-hint">
+							{{ report.canRetryGrading
+								? '当前答卷处于待复核状态，原答卷与附件已锁定保留，暂不计分。'
+								: '待复核评分（自动重评次数已用尽），已保留原答卷与附件只读查看，不可修改作答，暂不计入掌握度。' }}
+						</text>
+					</view>
+					<view v-else-if="canTakePractice" class="skipped-cta-row">
 						<view class="primary-btn primary-btn--full" @click="goPractice">
 							{{ report.assessmentStatus === 'IN_PROGRESS' ? '继续完成综合测试 →' : '进入综合测试 →' }}
 						</view>
@@ -308,7 +326,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { onLoad } from '@dcloudio/uni-app';
+import { onLoad, onShow } from '@dcloudio/uni-app';
 import TimeBackground from '@/components/TimeBackground.vue';
 import { getReport, confirmAdjustment, undoAdjustment } from '@/api/v2/index.js';
 import { isDevMockMode } from '@/utils/dataSource.js';
@@ -637,9 +655,14 @@ async function loadReport() {
 	}
 }
 
+let hasLoadedOnce = false;
 onLoad((opts = {}) => {
 	routeOpts.value = opts;
+	hasLoadedOnce = true;
 	loadReport();
+});
+onShow(() => {
+	if (hasLoadedOnce && !loading.value) loadReport();
 });
 
 function toggleMastery(nodeId) {

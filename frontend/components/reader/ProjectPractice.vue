@@ -6,7 +6,8 @@
 		</view>
 
 		<view v-if="!unitId && paper" class="mode-banner">
-			<text>正式综合测验 · 独立作答（不提供提示，支持暂存续考）</text>
+			<text v-if="isReviewPending">待复核答卷 · 只读回看（原答卷与附件已锁定保留，暂不计分）</text>
+			<text v-else>正式综合测验 · 独立作答（不提供提示，支持暂存续考）</text>
 		</view>
 
 		<view v-if="skippedNotice" class="notice-card">
@@ -170,9 +171,11 @@
 			<view v-else-if="isReviewPending" class="notice-card pending-review-card">
 				<text class="notice-title">待复核评分（已保留原作答与附件，暂不计分）</text>
 				<text class="notice-desc">{{ canRetryGrading ? ('当前答卷处于待复核状态' + (reviewAttempts > 0 ? '（已累计尝试 ' + reviewAttempts + ' / 3 次）' : '') + '，已锁定作答内容，不可修改、查看提示或重复提交。') : ('已达自动重评上限（累计 ' + (reviewAttempts || 3) + ' 次未完成可靠判定），原答卷与附件已完整保留，已暂停自动重试，请稍后刷新查看复核结果。') }}</text>
+				<text v-if="attachmentIds.length" class="notice-desc">已绑定拍照核对附件 {{ attachmentIds.length }} 份（只读保留）。</text>
 				<button v-if="canRetryGrading" :disabled="busy" @click="retryGrading">
 					{{ busy ? '正在重新评分…' : '重新评分（原卷原答）' }}
 				</button>
+				<button v-if="!unitId" class="btn-secondary" @click="report">返回学习总结</button>
 			</view>
 
 			<!-- 批改结果区 -->
@@ -197,6 +200,7 @@ import {
 	appealPractice
 } from '@/api/v2/index.js';
 import { uploadAgentMaterial, getAgentMaterial } from '@/api/developer.js';
+import { clearRequestCache } from '@/api/request.js';
 import { openReport, goBackOr } from '@/utils/nav.js';
 import { formatErrorType } from '@/utils/format.js';
 
@@ -303,6 +307,7 @@ async function submitAppeal(qid) {
 			result.value = res.result;
 			emit('submitted', res.result);
 		}
+		clearRequestCache();
 		appealQuestionId.value = '';
 		appealReason.value = '';
 		const msgMap = { ACCEPT: '复核通过，已更新得分与记录', VOID: '已确认为题目作废，不计入错误', KEEP: '复核完成，维持原判' };
@@ -699,6 +704,7 @@ function applySubmitResponse(res) {
 	}
 	const finalResult = res?.result || res;
 	result.value = finalResult;
+	clearRequestCache();
 	emit('submitted', finalResult);
 }
 

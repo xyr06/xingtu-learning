@@ -13,6 +13,7 @@ import static com.a3.multi_agent_backend.agent.v2.ProjectStore.*;
 @Service
 class ProjectRecords {
     private final ProjectStore store;
+    @org.springframework.beans.factory.annotation.Autowired EvidenceIndex evidenceIndex;
     ProjectRecords(ProjectStore store) {this.store=store;}
 
     void note(String user,ObjectNode p,ObjectNode d) {
@@ -24,7 +25,7 @@ class ProjectRecords {
             summary.append("- ").append(u.get("title").asText()).append(" · ").append(u.path("criterion").asText()).append("\n");
             var rows=store.db.queryForList("select blocks_json from lesson_snapshot where unit_id=? and rev=?",
                     String.class,required(u,"unitId"),p.path("planRev").asLong());
-            for(var row:rows) for(var b:store.parse(row).path("blocks")) {
+            for(var row:rows) for(var b:evidenceIndex.visibleBlocks(user,store.parse(row))) {
                 if(b.at("/body/materialId").isTextual()) {
                     sources.addObject().put("sourceId",b.at("/body/materialId").asText()).put("fileRev",b.at("/body/fileRev").asText())
                             .put("page",b.at("/body/sourcePage").asInt()).put("blockId",required(b,"id"));
@@ -53,11 +54,24 @@ class ProjectRecords {
         if(!"COMPLETED".equals(day.path("status").asText())||
                 !Set.of("GRADED","SKIPPED").contains(day.at("/assessment/status").asText())) return;
         if(!day.has("reviewDecision")) {
-            var topics=store.db.queryForList("""
-                select distinct m.knowledge_point from record_link l join mistake_record m on l.record_id=CAST(m.mistake_id AS BINARY)
+            var topics=store.db.query("""
+                select m.knowledge_point,m.source_answer_id,i.state_json->'$.result'
+                from record_link l join mistake_record m on l.record_id=CAST(m.mistake_id AS BINARY)
+                left join practice_instance i on i.id=cast(l.source_ref->>'$.instance' as binary)
+                    and i.project_id=l.project_id and i.owner_id=cast(m.user_id as binary)
                 where l.record_type='mistake' and m.user_id=? and l.project_id=? and l.day_id=? and l.archived=false
                 order by m.knowledge_point
-                """,String.class,user,required(p,"projectId"),required(day,"dayId"));
+                """,(rs,index)->{
+                    String topic=rs.getString(1);
+                    if(rs.getString(3)!=null) for(var mark:store.parse(rs.getString(3)).path("results")) {
+                        if(!mark.path("questionId").asText().equals(rs.getString(2))) continue;
+                        for(var point:mark.path("criteria")) if(point.path("met").isBoolean()&&!point.path("met").asBoolean()) {
+                            var focus=ResidualFocus.from(topic+" 未达标："+point.path("criterion").asText());
+                            if(focus!=ResidualFocus.GENERAL) return topic+" · "+focus.review;
+                        }
+                    }
+                    return topic;
+                },user,required(p,"projectId"),required(day,"dayId")).stream().distinct().toList();
             Adjustments.scheduleReview(p,day,result,topics);
         }
         note(user,p,day);

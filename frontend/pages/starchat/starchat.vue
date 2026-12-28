@@ -431,7 +431,7 @@
 							<text>{{ taskPickerError }}</text>
 							<text class="task-picker-warn-retry" @click="openTaskPicker(pendingMode, { force: true })">重试</text>
 						</view>
-						<view class="task-option" v-for="task in selectableTasks" :key="task.projectId || task.taskId"
+						<view class="task-option" v-for="task in selectableTasks" :key="task._pickerKey || task.projectId || task.taskId"
 							hover-class="task-option--pressed" @click="chooseTask(task)">
 							<view class="task-option-icon">
 								<up-icon name="file-text" size="22" color="#4774bd"></up-icon>
@@ -447,6 +447,7 @@
 								<view class="task-option-meta">
 									<up-icon name="clock" size="12" color="#919bab"></up-icon>
 									<text>{{ task._source === 'v2' ? '更新于 ' : '创建于 ' }}{{ formatTaskTime(task.updateTime || task.createTime, task.timezone || task.timeZone) }}</text>
+									<text v-if="task._distinguishTag" class="task-option-id-tag"> · {{ task._distinguishTag }}</text>
 								</view>
 							</view>
 							<view class="task-option-arrow">
@@ -676,6 +677,7 @@ import {
 		shouldAppendFollowUpMessage,
 		extractActiveRunsConflict
 	} from '@/utils/studyDayNav.js';
+	import { onAccountScopeReset } from '@/utils/accountScope.js';
 
 	// --- UI 状态控制 ---
 	const showDrawer = ref(false);
@@ -2034,8 +2036,25 @@ import {
 		daily_plan_update: { PLAN_REVIEW: 1, ACTIVE: 2, PLANNING: 3, PATH_REVIEW: 4, MATERIALS: 5, PROFILE_REVIEW: 6, PROFILING: 7, DESIGNING: 8, PAUSED: 9, COMPLETED: 10, ARCHIVED: 11 }
 	};
 
+	const currentPickerAccountKey = () => {
+		try {
+			return `${uni.getStorageSync('userId') || ''}:${uni.getStorageSync('token') || ''}`;
+		} catch (_) {
+			return '';
+		}
+	};
+
+	onAccountScopeReset(() => {
+		showTaskPicker.value = false;
+		taskPickerLoading.value = false;
+		taskPickerError.value = '';
+		pendingMode.value = '';
+		selectableTasks.value = [];
+	});
+
 	const openTaskPicker = async (mode, options = {}) => {
 		if (isSending.value && !options.force) return;
+		const reqAccount = currentPickerAccountKey();
 		pendingMode.value = mode;
 		showTaskPicker.value = true;
 		taskPickerLoading.value = true;
@@ -2047,32 +2066,95 @@ import {
 			listProjects(),
 			getStageTasksApi({ purpose: mode })
 		]);
+		if (reqAccount !== currentPickerAccountKey()) return;
 
 		const items = [];
 		const errors = [];
+		const shadowLegacyFromV2 = [];
 
 		if (v2Res.status === 'fulfilled') {
 			const priMap = V2_MODE_PRIORITY[mode] || V2_MODE_PRIORITY.path_build;
-			const v2Items = (v2Res.value?.items || []).map(p => ({
-				...p,
-				_source: 'v2',
-				_priority: priMap[p.status] || 50,
-				actionHint: V2_PICKER_ACTION_HINTS[p.status] || p.statusLabel || '继续学习'
-			}));
+			const v2Items = [];
+			for (const p of (v2Res.value?.items || [])) {
+				const st = String(p?.status || '').toUpperCase();
+				const pidStr = String(p?.projectId || '');
+				if (st === 'LEGACY' || pidStr.startsWith('legacy-')) {
+					shadowLegacyFromV2.push(p);
+					continue;
+				}
+				v2Items.push({
+					...p,
+					_source: 'v2',
+					_pickerKey: `v2:${pidStr}:${p?.version ?? ''}`,
+					_priority: priMap[st] || 50,
+					actionHint: V2_PICKER_ACTION_HINTS[st] || p.statusLabel || '继续学习'
+				});
+			}
 			v2Items.sort((a, b) => a._priority - b._priority);
 			items.push(...v2Items);
 		} else {
 			errors.push('新版学习项目读取失败');
 		}
 
+		// 严格按 ID（及版本号）保留独立历史画像，绝不按标题合并同名异 ID 画像
+		const seenLegacyIds = new Set();
+		const seenLegacyVersionKeys = new Set();
 		if (legacyRes.status === 'fulfilled') {
-			const legacyItems = (legacyRes.value?.data || []).map(t => ({
-				...t,
-				_source: 'legacy'
-			}));
+			const legacyItems = [];
+			for (const t of (legacyRes.value?.data || [])) {
+				const lid = String(t?.profileId || t?.taskId || '').trim();
+				const ver = String(t?.profileVersionId || t?.versionNo || t?.version || '').trim();
+				const vKey = `${lid}::${ver}`;
+				if (lid && seenLegacyVersionKeys.has(vKey)) continue;
+				if (lid) {
+					seenLegacyIds.add(lid);
+					seenLegacyVersionKeys.add(vKey);
+				}
+				legacyItems.push({
+					...t,
+					_source: 'legacy',
+					_pickerKey: `legacy:${lid || 'anon'}:${ver || legacyItems.length}`
+				});
+			}
 			items.push(...legacyItems);
 		} else if (v2Res.status !== 'fulfilled') {
 			errors.push('历史任务读取失败');
+		}
+
+		for (const p of shadowLegacyFromV2) {
+			const lid = String(p?.legacyProfileId || p?.profileId || String(p?.projectId || '').replace(/^legacy-/, '')).trim();
+			if (!lid || seenLegacyIds.has(lid)) continue;
+			seenLegacyIds.add(lid);
+			items.push({
+				taskId: lid,
+				profileId: lid,
+				courseName: p.title || '历史学习画像',
+				learningGoal: p.goal || '',
+				updateTime: p.updateTime || '',
+				version: p.version ?? '',
+				status: 'LEGACY',
+				_source: 'legacy',
+				_pickerKey: `legacy-shadow:${lid}:${p?.version ?? ''}`
+			});
+		}
+
+		// 对同名异 ID 或带版本号的条目附加只读区分标识（不改原数据）
+		const titleCounts = new Map();
+		for (const item of items) {
+			const normTitle = String(item.courseName || item.title || '').trim();
+			if (normTitle) titleCounts.set(normTitle, (titleCounts.get(normTitle) || 0) + 1);
+		}
+		for (const item of items) {
+			const normTitle = String(item.courseName || item.title || '').trim();
+			const dup = (titleCounts.get(normTitle) || 0) > 1;
+			const verVal = item.versionNo ?? item.profileVersion ?? item.version;
+			const verTag = verVal !== undefined && verVal !== null && String(verVal).trim() !== ''
+				? `v${String(verVal).replace(/^v/i, '')}`
+				: '';
+			const rawId = String(item.projectId || item.profileId || item.taskId || '').trim();
+			const idTag = dup && rawId ? `#${rawId.slice(-6)}` : '';
+			const parts = [verTag, idTag].filter(Boolean);
+			item._distinguishTag = parts.join(' ');
 		}
 
 		selectableTasks.value = items;
@@ -2098,7 +2180,8 @@ import {
 	const chooseTask = async (task) => {
 		const mode = pendingMode.value;
 		closeTaskPicker();
-		if (task?._source === 'v2' && task?.projectId) {
+		const isLegacyShadow = String(task?.status || '').toUpperCase() === 'LEGACY' || String(task?.projectId || '').startsWith('legacy-');
+		if (task?._source === 'v2' && task?.projectId && !isLegacyShadow) {
 			uni.showLoading({ title: '同步项目状态…', mask: true });
 			try {
 				const latest = await getProject(task.projectId);
@@ -2142,11 +2225,19 @@ import {
 			}
 			return;
 		}
+		projectMode.value = false;
+		const legacyTask = isLegacyShadow
+			? {
+				...task,
+				_source: 'legacy',
+				taskId: task.taskId || task.legacyProfileId || String(task.projectId || '').replace(/^legacy-/, '')
+			}
+			: task;
 		if (mode === 'path_build') {
-			openPathDatePicker(task);
+			openPathDatePicker(legacyTask);
 			return;
 		}
-		sendOperationCommand(mode, task);
+		sendOperationCommand(mode, legacyTask);
 	};
 
 	const normalizePickerValue = (rawValue) => {

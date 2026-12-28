@@ -101,6 +101,11 @@ public class LearningRecordServiceImpl implements LearningRecordService {
 
     @Override
     public List<Map<String, Object>> listMistakeRecords(LocalDate date) {
+        return listMistakeRecords(date,null);
+    }
+
+    @Override
+    public List<Map<String, Object>> listMistakeRecords(LocalDate date, List<String> ids) {
         String userId = getCurrentUserId();
         LambdaQueryWrapper<MistakeRecord> wrapper = new LambdaQueryWrapper<MistakeRecord>()
                 .eq(MistakeRecord::getUserId, userId)
@@ -108,6 +113,10 @@ public class LearningRecordServiceImpl implements LearningRecordService {
                 .orderByDesc(MistakeRecord::getCreateTime);
         if (date != null) {
             wrapper.eq(MistakeRecord::getRecordDate, date);
+        }
+        if (ids != null) {
+            if (ids.isEmpty()) return List.of();
+            wrapper.in(MistakeRecord::getMistakeId,ids);
         }
         return mistakeRecordMapper.selectList(wrapper).stream().map(this::toMistakeMap).toList();
     }

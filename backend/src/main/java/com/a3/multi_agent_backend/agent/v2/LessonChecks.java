@@ -59,6 +59,48 @@ final class LessonChecks {
     }
     private static int num(Matcher m,int i) {return Integer.parseInt(m.group(i));}
 
+    private static final Pattern REDISTRIBUTION=Pattern.compile(
+            "(?<![.\\d-])([1-9])\\+([1-9])(?:=|.{0,32}?(?:变成|得到|写成|成了|得出|变为|得到的是|拆成|得到的|变成了))([1-9])\\+([1-9])(?!\\d)");
+
+    private static final Pattern MOVE_STEP=Pattern.compile(
+            "从([1-9])(?:里|中)?取(?:出|走)?([1-9])[^。;]{0,16}?([1-9])\\+([1-9])=([1-9])[,，]([1-9])\\+([1-9])=(1[0-8])");
+
+    private static boolean accidental(String s,int from) {
+        String conclusion=s.substring(from,Math.min(s.length(),from+42))
+                .split("[。!?;]")[0].replaceAll("(?:不是|并非|没有|没|不算|不能说|不能算|并未)(?:碰巧|偶然|凑巧|算错)","");
+        return conclusion.matches(".*(?:碰巧|偶然|凑巧|结果算错|得数错|总数变了|和变了).*");
+    }
+
+    static String concept(String text) {
+        String s=compact(text);
+        String conservation="两加数一增一减同样多，总和保持不变。分别核对得数和是否按题意凑到十。";
+        var moved=REDISTRIBUTION.matcher(s);
+        while(moved.find()) {
+            if(num(moved,1)+num(moved,2)!=num(moved,3)+num(moved,4)) continue;
+            if(accidental(s,moved.end())) return conservation;
+        }
+        var step=MOVE_STEP.matcher(s);
+        while(step.find()) {
+            int taken=num(step,2),left=num(step,1)-taken,raised=num(step,3)+taken;
+            if(taken==num(step,4)&&raised==num(step,5)&&raised==num(step,6)&&left==num(step,7)
+                    &&raised+left==num(step,8)&&accidental(s,step.end())) return conservation;
+        }
+        var over=Pattern.compile("(?<![0-9])([1-9])\\+([1-9])=(1[1-8])[,，]?(?:还|仍|却)?(?:没|没有|未)(?:凑)?满(?:10|十)").matcher(s);
+        while(over.find()) if(num(over,1)+num(over,2)==num(over,3))
+            return "超过十表示拿多了，不可称为没满十。凑十这一步应恰好等于十。";
+        var bundle=Pattern.compile("(\\d{1,2})捆(?:和|又|加|另有|零|,)?(\\d)根(?:小棒)?(?:,)?(?:共|一共|合计|表示|却?写成?|是|=)(\\d{1,3})").matcher(s);
+        while(bundle.find()) if(num(bundle,1)*10+num(bundle,2)!=num(bundle,3)) return "每捆十根，重算整捆与散根的总数。";
+        var row=COUNT.matcher(text);
+        while(row.find()) if(row.group(2).replaceAll("\\h","").length()!=num(row,1)) return "逐行核对小棒字符数量与标注。";
+        for(String clause:s.split("[。;!?\\n]")) {
+            if(clause.matches(".*(?:不能|无法|不可|不应|不可以)(?:用|靠|拿)?(?:零|0)残差(?:来)?(?:验证|检验|说明)非负.*"))
+                return "零是非负数。用19−19＝0验证边界，说明它反驳平方必为正。单一示例不能证明一般定理。";
+            String issue=SquareClaims.check(clause);
+            if(issue!=null) return issue;
+        }
+        return null;
+    }
+
     static String direction(String text) {
         String s=compact(text);
         if(s.matches(".*(?:破十|拆出十|十减减数|10减减数).*") &&

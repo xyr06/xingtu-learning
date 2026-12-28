@@ -12,6 +12,7 @@ import { MOCK_PROJECTS, MOCK_PATH, MOCK_CALENDAR, MOCK_KNOWLEDGE, MOCK_REPORT, M
 import { buildInitialDrafts } from './mock/drafts.js';
 import { loadLegacyDay } from './legacy.js';
 import { expandRules } from '@/utils/calendar.js';
+import { isValidPdfBuffer, sanitizeExportFileName } from '@/utils/mistakeExport.js';
 
 const delay = (ms = 120) => new Promise(resolve => setTimeout(resolve, ms));
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -78,7 +79,9 @@ export function normalizeApiError(err, fallbackMsg = '请求失败，请稍后�
 	const normalized = new Error(message);
 	normalized.code = code || 500;
 	normalized.data = err.data;
-	normalized.latest = err.latest || err.data?.latest;
+	normalized.reason = err.reason || err.data?.reason || '';
+	normalized.recovery = err.recovery || err.data?.recovery || '';
+	normalized.latest = err.latest || err.data?.latest || null;
 	normalized.deficitMinutes = err.deficitMinutes ?? err.data?.deficitMinutes ?? err.data?.minuteDifference;
 	normalized.conflictDates = err.conflictDates || err.data?.conflictDates || err.data?.affected || [];
 
@@ -752,14 +755,28 @@ export async function getReport({ projectId, dayId, scope = 'day' } = {}, opts =
 			const effectiveScope = r.scope || scope || 'day';
 			const day = effectiveScope === 'day' ? (days.find(d => d.dayId === did) || days[0] || null) : null;
 			const assessment = day?.assessment || null;
-			let graded = null;
-			if (assessment?.status === 'GRADED' && assessment.practiceId) {
+			let practiceDoc = null;
+			if (assessment?.practiceId && (assessment.status === 'GRADED' || assessment.status === 'IN_PROGRESS' || assessment.status === 'REVIEW_PENDING' || !assessment.gradingStatus)) {
 				try {
-					graded = await getV2Practice(assessment.practiceId, opts);
+					practiceDoc = await getV2Practice(assessment.practiceId, opts);
 				} catch (_) {
-					graded = null;
+					practiceDoc = null;
 				}
 			}
+			const graded = practiceDoc?.state === 'GRADED' || assessment?.status === 'GRADED' ? practiceDoc : null;
+			const gradedAssessments = Number(r.gradedAssessments ?? 0);
+			const gradingStatus = String(practiceDoc?.gradingStatus || assessment?.gradingStatus || '').toUpperCase();
+			const isReviewPending = gradingStatus === 'REVIEW_PENDING' || String(assessment?.status || '').toUpperCase() === 'REVIEW_PENDING';
+			const canRetryGrading = Boolean(practiceDoc?.canRetry ?? assessment?.canRetry ?? false);
+			const reviewAttempts = Number(practiceDoc?.reviewAttempts ?? practiceDoc?.attempts ?? assessment?.reviewAttempts ?? 0);
+			const rawAssessStatus = String(assessment?.status || '').toUpperCase();
+			const effectiveAssessmentStatus = isReviewPending
+				? 'REVIEW_PENDING'
+				: (practiceDoc?.state === 'GRADED'
+					? 'GRADED'
+					: (rawAssessStatus === 'NOT_SUBMITTED'
+						? 'IN_PROGRESS'
+						: (rawAssessStatus || (gradedAssessments > 0 ? 'GRADED' : 'PENDING'))));
 			const allUnits = days.flatMap(d => (Array.isArray(d.units) ? d.units : []));
 			const unitByNode = {};
 			for (const u of allUnits) {
@@ -967,7 +984,6 @@ export async function getReport({ projectId, dayId, scope = 'day' } = {}, opts =
 
 			const completedUnits = Number(r.completedUnits ?? 0);
 			const skippedUnits = Number(r.skippedUnits ?? 0);
-			const gradedAssessments = Number(r.gradedAssessments ?? 0);
 			const plannedMinutes = Number(r.minutesPlanned ?? day?.minutesPlanned ?? 0);
 			const actualMinutes = Number(r.minutesDone ?? day?.minutesDone ?? 0);
 			const actualSeconds = Number(r.secondsDone ?? day?.secondsDone ?? (actualMinutes * 60));
@@ -978,10 +994,16 @@ export async function getReport({ projectId, dayId, scope = 'day' } = {}, opts =
 			const recoveredNodes = masteryList.filter(m => m.evidences.some(e => !e.correct) && m.evidences[m.evidences.length - 1]?.correct);
 
 			const reviewFacts = [];
-			if (assessment?.status === 'GRADED') {
+			if (effectiveAssessmentStatus === 'REVIEW_PENDING') {
+				reviewFacts.push(
+					canRetryGrading
+						? `单元完成 ${completedUnits}/${allUnits.length}（跳过 ${skippedUnits}），综合测试处于待复核状态，原答卷已保留，可前往原卷重新评分。`
+						: `单元完成 ${completedUnits}/${allUnits.length}（跳过 ${skippedUnits}），综合测试待复核且自动重评次数已用尽，原答卷只读保留，暂不计分。`
+				);
+			} else if (effectiveAssessmentStatus === 'GRADED') {
 				const sc = graded?.result?.score;
 				reviewFacts.push(`单元完成 ${completedUnits}/${allUnits.length}（跳过 ${skippedUnits}），综合测试已判分${sc !== undefined && sc !== null ? `（${sc} 分）` : ''}。`);
-			} else if (assessment?.status === 'SKIPPED') {
+			} else if (effectiveAssessmentStatus === 'SKIPPED') {
 				reviewFacts.push(`单元完成 ${completedUnits}/${allUnits.length}（跳过 ${skippedUnits}），综合测试已跳过（不作为掌握证据）。`);
 			} else {
 				reviewFacts.push(`单元完成 ${completedUnits}/${allUnits.length}（跳过 ${skippedUnits}），已判分测验 ${gradedAssessments} 次。`);
@@ -1032,8 +1054,13 @@ export async function getReport({ projectId, dayId, scope = 'day' } = {}, opts =
 				actualSeconds,
 				timezone: res.data.timezone || r.timezone || day?.timezone || 'Asia/Shanghai',
 				budgetDiffMinutes,
-				assessmentStatus: assessment?.status || (gradedAssessments > 0 ? 'GRADED' : 'PENDING'),
-				score: graded?.result?.score ?? null,
+				assessmentStatus: effectiveAssessmentStatus,
+				gradingStatus,
+				isReviewPending,
+				canRetryGrading,
+				reviewAttempts,
+				practiceId: assessment?.practiceId || practiceDoc?.practiceId || '',
+				score: isReviewPending ? null : (graded?.result?.score ?? null),
 				mistakeCount: mistakeRecords.length,
 				evidenceCount: evidenceList.length,
 				reviewFacts,
@@ -1325,20 +1352,32 @@ export async function saveExcerpt({projectId,unitId,title,content}){
     return res.data;
 }
 
-export async function askInContext({ projectId, unitId, blockId, selectedCell, quote, question, sessionId } = {}, opts = {}) {
+export async function askInContext({ projectId, dayId, unitId, unitRev, expectedVersion, blockId, selectedCell, quote, question, sessionId, requestId } = {}, opts = {}) {
 	const q = String(question || '').trim();
 	if (!q) throw createMissingParamError('请输入你的问题。');
 
 	if (!isDevMockMode(opts)) {
 		try {
 			const useV2 = Boolean(V2_CAPABILITIES.conversation);
+			const contextRef = {
+				projectId,
+				unitId,
+				blockId,
+				selectedCell: selectedCell || undefined,
+				quote: quote || undefined
+			};
+			if (dayId) contextRef.dayId = dayId;
+			if (unitRev !== undefined && unitRev !== null && unitRev !== '') contextRef.unitRev = unitRev;
 			const body = {
 				content: q,
-				contextRef: { projectId, unitId, blockId, selectedCell:selectedCell||undefined, quote:quote||undefined }
+				contextRef
 			};
 			if (sessionId) body.sessionId = sessionId;
 			if (useV2 && projectId) body.projectId = projectId;
-			if (useV2) body.requestId = makeRequestId('ask');
+			if (useV2 && expectedVersion !== undefined && expectedVersion !== null && expectedVersion !== '' && Number.isFinite(Number(expectedVersion))) {
+				body.expectedVersion = Number(expectedVersion);
+			}
+			if (useV2) body.requestId = requestId || makeRequestId('ask');
 
 			const res = await request({
 				url: '/chat/send',
@@ -1346,7 +1385,7 @@ export async function askInContext({ projectId, unitId, blockId, selectedCell, q
 				header: useV2 ? V2_HEADERS : {},
 				data: body,
 				hideToast: true,
-				timeout: 30000
+				timeout: 90000
 			});
 			const data = res?.data || {};
 			const reply = data?.message?.content
@@ -1366,6 +1405,7 @@ export async function askInContext({ projectId, unitId, blockId, selectedCell, q
 				reply: String(reply),
 				sourceRef,
 				sessionId: data?.sessionId || sessionId || '',
+				projectVersion: data?.version ?? data?.projectVersion ?? null,
 				__live: true
 			};
 		} catch (err) {
@@ -1388,7 +1428,7 @@ export async function askInContext({ projectId, unitId, blockId, selectedCell, q
 	};
 }
 
-export async function getMaterialPage({ materialId, page } = {}, opts = {}) {
+export async function getMaterialPage({ materialId, page, fileRev } = {}, opts = {}) {
 	const mid = cleanId(materialId);
 	const pageNo = Number(page);
 	if (!isDevMockMode(opts)) {
@@ -1402,6 +1442,7 @@ export async function getMaterialPage({ materialId, page } = {}, opts = {}) {
 			const res = await request({
 				url: `/agent/materials/${encodeURIComponent(mid)}/pages/${encodeURIComponent(pageNo)}`,
 				method: 'GET',
+				data: fileRev ? { fileRev } : undefined,
 				cache: false,
 				hideToast: true
 			});
@@ -1472,10 +1513,29 @@ export async function undoAdjustment({ adjustmentId, projectId, expectedVersion,
 	return { ok: true, adjustmentId: aid, __sample: true };
 }
 
-export async function retryJob(jobId) {
-    if(!jobId) throw createMissingParamError('缺少任务编号');
-    const res=await request({url:'/v2/jobs/'+encodeURIComponent(jobId)+'/retry',method:'POST',data:{},hideToast:true});
-    return res.data;
+export async function retryJob(jobId, payload = {}) {
+	const jid = cleanId(jobId);
+	if (!jid) throw createMissingParamError('缺少任务编号');
+	const body = {};
+	if (payload && typeof payload === 'object') {
+		if (payload.revision !== undefined && payload.revision !== null && Number.isFinite(Number(payload.revision))) {
+			body.revision = Number(payload.revision);
+		}
+		if (payload.manualRetries !== undefined && payload.manualRetries !== null && Number.isFinite(Number(payload.manualRetries))) {
+			body.manualRetries = Number(payload.manualRetries);
+		}
+	}
+	try {
+		const res = await request({
+			url: '/v2/jobs/' + encodeURIComponent(jid) + '/retry',
+			method: 'POST',
+			data: body,
+			hideToast: true
+		});
+		return res?.data || {};
+	} catch (err) {
+		throw normalizeApiError(err, '重试任务发起失败，请稍后再试。');
+	}
 }
 export async function getJob(jobId, opts = {}) {
 	const jid = cleanId(jobId);
@@ -1505,7 +1565,7 @@ export async function exportNoteFile(noteId, format = 'markdown', fileTitle = 's
 	if (!token) throw createUnavailableError('auth', '登录状态已失效，请重新登录后再导出。');
 	const exportUrl = `${BASE_URL}/v2/notes/${encodeURIComponent(nid)}/exports?format=${encodeURIComponent(fmt)}`;
 	const ext = fmt === 'pdf' ? 'pdf' : 'md';
-	const safeTitle = String(fileTitle || 'study-note').replace(/[\\/:*?"<>|]/g, '_').slice(0, 48) || 'study-note';
+	const safeTitle = sanitizeExportFileName(fileTitle, 'study-note');
 
 	const parseArrayBufferError = (buf) => {
 		try {
@@ -1518,12 +1578,22 @@ export async function exportNoteFile(noteId, format = 'markdown', fileTitle = 's
 		}
 	};
 
+	const readHeaderIgnoreCase = (headers, key) => {
+		if (!headers || typeof headers !== 'object') return '';
+		const target = String(key || '').toLowerCase();
+		for (const [k, v] of Object.entries(headers)) {
+			if (String(k).toLowerCase() === target) return String(v ?? '');
+		}
+		return '';
+	};
+
 	if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof Blob !== 'undefined') {
 		const res = await new Promise((resolve, reject) => {
 			uni.request({
 				url: exportUrl,
 				method: 'GET',
 				responseType: 'arraybuffer',
+				timeout: 60000,
 				header: {
 					...V2_HEADERS,
 					Token: token
@@ -1540,6 +1610,24 @@ export async function exportNoteFile(noteId, format = 'markdown', fileTitle = 's
 		if (status < 200 || status >= 300 || !res?.data || (jsonErr && jsonErr.code && jsonErr.code !== 200)) {
 			throw normalizeApiError({ statusCode: status, data: jsonErr || res?.data }, jsonErr?.message || '笔记导出失败，请重试。');
 		}
+		if (fmt === 'pdf' && !isValidPdfBuffer(res.data)) {
+			const invalidErr = new Error('服务端返回的 PDF 文件内容无效或不完整，未执行下载。');
+			invalidErr.code = 502;
+			throw invalidErr;
+		}
+		const truncatedFlag = readHeaderIgnoreCase(res?.header, 'x-export-truncated').toLowerCase();
+		if (truncatedFlag === 'true' || truncatedFlag === '1') {
+			const truncErr = new Error('服务端标记导出内容已被截断，未按完整导出处理。');
+			truncErr.code = 422;
+			truncErr.truncated = true;
+			throw truncErr;
+		}
+		const byteLength = res.data?.byteLength || res.data?.length || 0;
+		if (byteLength <= 0) {
+			const emptyErr = new Error('导出文件内容为空，请重试。');
+			emptyErr.code = 502;
+			throw emptyErr;
+		}
 		const mime = fmt === 'pdf' ? 'application/pdf' : 'text/markdown;charset=utf-8';
 		const blob = new Blob([res.data], { type: mime });
 		const blobUrl = window.URL.createObjectURL(blob);
@@ -1550,7 +1638,7 @@ export async function exportNoteFile(noteId, format = 'markdown', fileTitle = 's
 		a.click();
 		document.body.removeChild(a);
 		setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1500);
-		return { ok: true, format: fmt, fileName: `${safeTitle}.${ext}` };
+		return { ok: true, format: fmt, fileName: `${safeTitle}.${ext}`, byteLength };
 	}
 
 	const dlRes = await new Promise((resolve, reject) => {
@@ -1571,8 +1659,195 @@ export async function exportNoteFile(noteId, format = 'markdown', fileTitle = 's
 	if (dlStatus !== 200 || !dlRes?.tempFilePath) {
 		throw normalizeApiError(dlRes, '笔记导出失败，请重试。');
 	}
-	if (typeof uni.openDocument === 'function') {
-		uni.openDocument({ filePath: dlRes.tempFilePath, showMenu: true });
+	let targetPath = dlRes.tempFilePath;
+	const targetFileName = `${safeTitle}.${ext}`;
+	// #ifdef APP-PLUS
+	if (typeof plus !== 'undefined' && plus.io) {
+		try {
+			targetPath = await new Promise((resolve) => {
+				plus.io.resolveLocalFileSystemURL(dlRes.tempFilePath, (srcEntry) => {
+					plus.io.resolveLocalFileSystemURL('_doc/', (docDir) => {
+						docDir.getDirectory('exports', { create: true }, (exportDir) => {
+							const copyNow = () => {
+								srcEntry.copyTo(exportDir, targetFileName, (copied) => {
+									resolve(copied.toLocalURL ? copied.toLocalURL() : `_doc/exports/${targetFileName}`);
+								}, () => resolve(dlRes.tempFilePath));
+							};
+							exportDir.getFile(targetFileName, { create: false }, (existing) => {
+								existing.remove(copyNow, copyNow);
+							}, copyNow);
+						}, () => resolve(dlRes.tempFilePath));
+					}, () => resolve(dlRes.tempFilePath));
+				}, () => resolve(dlRes.tempFilePath));
+			});
+		} catch (_) {
+			targetPath = dlRes.tempFilePath;
+		}
 	}
-	return { ok: true, format: fmt, tempFilePath: dlRes.tempFilePath };
+	// #endif
+	if (typeof uni.openDocument === 'function') {
+		uni.openDocument({
+			filePath: targetPath,
+			fileType: fmt === 'pdf' ? 'pdf' : undefined,
+			showMenu: true,
+			fail: () => {
+				// #ifdef APP-PLUS
+				try {
+					if (typeof plus !== 'undefined' && plus.runtime) {
+						plus.runtime.openFile(targetPath, {}, () => {});
+					}
+				} catch (_) {}
+				// #endif
+			}
+		});
+	}
+	return { ok: true, format: fmt, fileName: targetFileName, tempFilePath: targetPath };
+}
+
+/**
+ * 专用错题导出契约（POST /v2/mistakes/exports，无需创建临时用户可见笔记）。
+ * 若后端尚未部署该接口（404/405/501），抛出带 endpointUnavailable=true 的错误由调用方显式降级或提示。
+ */
+export async function exportMistakesFile({
+	format = 'pdf',
+	date = '',
+	projectId = '',
+	recordIds = [],
+	title = '星图错题整理',
+	expectedCount = 0
+} = {}) {
+	const fmt = format === 'markdown' ? 'markdown' : 'pdf';
+	const token = uni.getStorageSync('token') || '';
+	if (!token) throw createUnavailableError('auth', '登录状态已失效，请重新登录后再导出。');
+	const safeTitle = sanitizeExportFileName(title, 'mistake-book');
+	const ext = fmt === 'pdf' ? 'pdf' : 'md';
+	const exportUrl = `${BASE_URL}/v2/mistakes/exports`;
+	const payload = {
+		format: fmt,
+		title: String(title || '星图错题整理').slice(0, 96)
+	};
+	if (date) payload.date = date;
+	if (projectId) payload.projectId = projectId;
+	if (Array.isArray(recordIds) && recordIds.length) payload.recordIds = recordIds;
+
+	const parseArrayBufferError = (buf) => {
+		try {
+			if (!buf || typeof TextDecoder === 'undefined') return null;
+			const text = new TextDecoder('utf-8').decode(buf);
+			const parsed = JSON.parse(text);
+			return parsed && typeof parsed === 'object' ? parsed : null;
+		} catch (_) {
+			return null;
+		}
+	};
+
+	const readHeaderIgnoreCase = (headers, key) => {
+		if (!headers || typeof headers !== 'object') return '';
+		const target = String(key || '').toLowerCase();
+		for (const [k, v] of Object.entries(headers)) {
+			if (String(k).toLowerCase() === target) return String(v ?? '');
+		}
+		return '';
+	};
+
+	const res = await new Promise((resolve, reject) => {
+		uni.request({
+			url: exportUrl,
+			method: 'POST',
+			data: payload,
+			responseType: 'arraybuffer',
+			timeout: 60000,
+			header: {
+				...V2_HEADERS,
+				'Content-Type': 'application/json',
+				Token: token
+			},
+			success: resolve,
+			fail: reject
+		});
+	});
+	const status = Number(res?.statusCode || 0);
+	const jsonErr = parseArrayBufferError(res?.data);
+	if (status === 404 || status === 405 || status === 501) {
+		const err = new Error('专用错题导出接口尚未就绪');
+		err.code = status;
+		err.statusCode = status;
+		err.endpointUnavailable = true;
+		throw err;
+	}
+	if (status === 401 || jsonErr?.code === 401) {
+		throw normalizeApiError({ statusCode: 401, data: jsonErr || { code: 401, message: '登录已失效，请重新登录' } }, '登录已失效，请重新登录');
+	}
+	if (status === 413 || status === 422 || jsonErr?.code === 413 || jsonErr?.code === 422) {
+		const err = normalizeApiError({ statusCode: status, data: jsonErr || res?.data }, jsonErr?.message || '当前错题内容超出单次 PDF 导出上限，请分卷或改用完整 Markdown 导出。');
+		err.overLimit = true;
+		throw err;
+	}
+	if (status < 200 || status >= 300 || !res?.data || (jsonErr && jsonErr.code && jsonErr.code !== 200)) {
+		throw normalizeApiError({ statusCode: status, data: jsonErr || res?.data }, jsonErr?.message || '错题导出失败，请重试。');
+	}
+	if (fmt === 'pdf' && !isValidPdfBuffer(res.data)) {
+		const err = new Error('服务端返回的错题 PDF 内容无效或不完整，未执行下载。');
+		err.code = 502;
+		throw err;
+	}
+	const truncatedFlag = readHeaderIgnoreCase(res?.header, 'x-export-truncated').toLowerCase();
+	const exportedCountRaw = readHeaderIgnoreCase(res?.header, 'x-export-count');
+	const exportedCount = exportedCountRaw ? Number(exportedCountRaw) : null;
+	if (truncatedFlag === 'true' || truncatedFlag === '1'
+		|| (Number.isFinite(exportedCount) && expectedCount > 0 && exportedCount < expectedCount)) {
+		const err = new Error(`导出结果不完整（仅包含 ${exportedCount ?? '部分'} / ${expectedCount} 题），已中止标记为完整成功。`);
+		err.code = 422;
+		err.truncated = true;
+		err.overLimit = true;
+		throw err;
+	}
+	const byteLength = res.data?.byteLength || res.data?.length || 0;
+	if (byteLength <= 0) {
+		const err = new Error('错题导出文件为空，请重试。');
+		err.code = 502;
+		throw err;
+	}
+
+	if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+		const mime = fmt === 'pdf' ? 'application/pdf' : 'text/markdown;charset=utf-8';
+		const blob = new Blob([res.data], { type: mime });
+		const blobUrl = window.URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = blobUrl;
+		a.download = `${safeTitle}.${ext}`;
+		document.body.appendChild(a);
+		a.click();
+		document.body.removeChild(a);
+		setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1500);
+		return { ok: true, mode: 'dedicated', format: fmt, fileName: `${safeTitle}.${ext}`, byteLength, exportedCount: exportedCount ?? expectedCount };
+	}
+
+	// 非 H5（如 App）：将 arraybuffer 写入 _doc/exports 并打开
+	const targetFileName = `${safeTitle}.${ext}`;
+	let savedPath = '';
+	// #ifdef APP-PLUS
+	if (typeof plus !== 'undefined' && plus.io && typeof uni.arrayBufferToBase64 === 'function') {
+		try {
+			const b64 = uni.arrayBufferToBase64(res.data);
+			savedPath = await new Promise((resolve) => {
+				plus.io.resolveLocalFileSystemURL('_doc/', (docDir) => {
+					docDir.getDirectory('exports', { create: true }, (exportDir) => {
+						exportDir.getFile(targetFileName, { create: true }, (entry) => {
+							entry.createWriter((writer) => {
+								writer.onwriteend = () => resolve(entry.toLocalURL ? entry.toLocalURL() : `_doc/exports/${targetFileName}`);
+								writer.onerror = () => resolve('');
+								writer.truncate(0);
+								writer.write(b64);
+							}, () => resolve(''));
+						}, () => resolve(''));
+					}, () => resolve(''));
+				}, () => resolve(''));
+			});
+		} catch (_) {
+			savedPath = '';
+		}
+	}
+	// #endif
+	return { ok: true, mode: 'dedicated', format: fmt, fileName: targetFileName, byteLength, tempFilePath: savedPath, exportedCount: exportedCount ?? expectedCount };
 }

@@ -60,8 +60,11 @@ class ProjectStore {
                 .stream().map(n->(ObjectNode)n).findFirst().orElseThrow(()->new BusinessException(404,"项目不可用"));
     }
     static BusinessException stale(ObjectNode p) {
-        return new BusinessException(409,"项目已更新，请核对最新版本",Map.of("latest",
+        return new BusinessException(409,"项目已更新，请核对最新版本",Map.of("reason","VERSION_CONFLICT","recovery","REFRESH","latest",
                 obj().put("version",p.path("version").asLong()).put("status",p.path("status").asText()).set("pending",p.path("pending"))));
+    }
+    static BusinessException conflict(String reason,String message) {
+        return new BusinessException(409,message,Map.of("reason",reason,"recovery",reason.equals("IN_PROGRESS")?"REPLAY":"STOP"));
     }
     private record Request(String owner,String id) {}
     private record Pending(String digest,java.util.concurrent.CompletableFuture<ObjectNode> receipt) {}
@@ -74,13 +77,13 @@ class ProjectStore {
         var mine=new Pending(digest,new java.util.concurrent.CompletableFuture<>());
         var existing=running.putIfAbsent(key,mine);
         if(existing!=null) {
-            if(!existing.digest.equals(digest)) throw new BusinessException(409,"请求编号已用于不同操作");
+            if(!existing.digest.equals(digest)) throw conflict("REQUEST_ID_REUSED","请求编号已用于不同操作");
             try { return existing.receipt.get(55,java.util.concurrent.TimeUnit.SECONDS).deepCopy(); }
             catch(InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 throw new BusinessException(503,"请求已中断，稍后可用原请求编号重试");
             } catch(java.util.concurrent.TimeoutException ex) {
-                throw new BusinessException(409,"仍在处理，请稍后使用原请求编号查询");
+                throw conflict("IN_PROGRESS","仍在处理，请稍后使用原请求编号查询");
             } catch(java.util.concurrent.ExecutionException ex) {
                 if(ex.getCause() instanceof RuntimeException failure) throw failure;
                 throw new BusinessException(503,"请求未完成，请重试");
@@ -104,7 +107,7 @@ class ProjectStore {
         var rows=db.query("select digest,response from project_command where owner_id=? and request_id=?"+(lock?" for update":""),
                 (r,i)->{
                     if(!r.getString(1).equals(hash(obj().put("op",op).set("body",input))))
-                        throw new BusinessException(409,"请求编号已用于不同操作");
+                        throw conflict("REQUEST_ID_REUSED","请求编号已用于不同操作");
                     return parse(r.getString(2));
                 },owner,required(input,"requestId"));
         return rows.isEmpty()?null:rows.get(0);
@@ -112,6 +115,12 @@ class ProjectStore {
 
     // Model work precedes this short transaction. The captured revision fences stale answers.
     ObjectNode mutate(String owner,String op,ObjectNode input,long expected,Function<ObjectNode,ObjectNode> change) {
+        return mutate(owner,op,input,expected,null,change);
+    }
+
+    // Only a pure selection answer may follow a concurrent study event.
+    ObjectNode mutate(String owner,String op,ObjectNode input,long expected,java.util.function.Consumer<ObjectNode> checkStudy,
+                      Function<ObjectNode,ObjectNode> change) {
         return tx.execute(status->{
             String rid=required(input,"requestId");
             boolean create=!input.hasNonNull("projectId") && op.equals("chat");
@@ -136,8 +145,17 @@ class ProjectStore {
             var p=read(owner,pid,true);
             if(p.path("status").asText().equals("LEGACY")) throw new BusinessException(409,"历史项目仅供查看");
             if(p.path("status").asText().equals("ARCHIVED")&&!op.equals("lifecycle"))
-                throw new BusinessException(409,"归档项目只读，请先恢复项目");
-            if(expected!=p.path("version").asLong()) throw stale(p);
+                throw conflict("ARCHIVED","归档项目只读，请先恢复项目");
+            long current=p.path("version").asLong();
+            // Browser study events carry an eventId, not a project revision. Recheck their
+            // teaching revision under the same lock and apply to the latest progress only.
+            if(checkStudy!=null&&"study".equals(op)&&!input.has("expectedVersion")) {
+                checkStudy.accept(p);
+            } else if(expected!=current) {
+                // A gap, chat, assessment, lifecycle or plan change invalidates the captured decision.
+                if(checkStudy==null||!"chat".equals(op)||!onlyStudySince(p,expected)) throw stale(p);
+                checkStudy.accept(p);
+            }
             switch(op) {
                 case "chat" -> enabled(p,"conversationV2");
                 case "reschedule","confirmAdjustment","scope" -> enabled(p,"plannerV2");
@@ -145,7 +163,7 @@ class ProjectStore {
                 case "practice" -> enabled(p,"practiceV2");
                 default -> {if(op.startsWith("attempt.")) enabled(p,"practiceV2");}
             }
-            long rev=expected+1;
+            long rev=current+1;
             p.put("version",rev);
             var result=change.apply(p);
             db.update("update learning_project set state_json=?,title=?,status=?,timezone=?,version=?,update_time=utc_timestamp(6) where id=? and owner_id=?",
@@ -173,6 +191,15 @@ class ProjectStore {
         boolean allowed=p.has("features")?p.path("features").path(feature).asBoolean(false):
                 environment.getProperty("agent.v2."+feature,Boolean.class,true);
         if(!allowed) throw new BusinessException(409,"此项目未启用该功能",Map.of("feature",feature));
+    }
+
+    // Also rechecked under the project lock when saving the answer.
+    boolean onlyStudySince(ObjectNode project,long expected) {
+        long current=project.path("version").asLong();
+        return expected>=1&&expected<current&&db.queryForObject("""
+                select count(*) from project_revision
+                where project_id=? and rev>? and rev<=? and kind='study'
+                """,Long.class,required(project,"projectId"),expected,current)==current-expected;
     }
 
     // Call while holding the project lock. Learning events advance project version, not the teaching revision.

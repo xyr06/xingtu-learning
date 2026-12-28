@@ -67,8 +67,8 @@ export function openUnit({ projectId, dayId, unitId, blockId, ds } = {}) {
 	uni.navigateTo({ url });
 }
 
-export function openSource({ materialId, page = 1, evidenceId, projectId, unitId, blockId, label, ds } = {}) {
-	const url = `/pages/learn/source${buildQuery({ materialId, page, evidenceId, projectId, unitId, blockId, label, ds })}`;
+export function openSource({ materialId, fileRev, page = 1, evidenceId, projectId, unitId, blockId, label, region, quote, version, ds } = {}) {
+	const url = `/pages/learn/source${buildQuery({ materialId, fileRev, page, evidenceId, projectId, unitId, blockId, label, region, quote, version, ds })}`;
 	uni.navigateTo({ url });
 }
 

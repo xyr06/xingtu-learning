@@ -85,6 +85,30 @@ class EvidenceIndex {
         return out;
     }
 
+    List<String> recentErrors(ObjectNode p) {
+        if(!p.hasNonNull("projectId")) return List.of();
+        return store.db.query("""
+            select left(concat_ws(' ',m.knowledge_point,m.error_point),180),m.source_answer_id,i.state_json->'$.result'
+            from record_link l join mistake_record m on l.record_id=cast(m.mistake_id as binary)
+            join learning_project p on p.id=l.project_id and p.owner_id=cast(m.user_id as binary)
+            left join practice_instance i on i.id=cast(l.source_ref->>'$.instance' as binary)
+                and i.owner_id=p.owner_id and i.project_id=p.id
+            where l.project_id=? and l.record_type='mistake' and l.archived=false
+            order by m.record_date desc,m.mistake_id limit 3
+            """,(rs,row)->{
+                String topic=rs.getString(1);
+                if(rs.getString(3)==null) return topic;
+                var missed=new StringJoiner("、");
+                for(var mark:store.parse(rs.getString(3)).path("results")) {
+                    if(!mark.path("questionId").asText().equals(rs.getString(2))) continue;
+                    for(var point:mark.path("criteria"))
+                        if(point.path("met").isBoolean()&&!point.path("met").asBoolean())
+                            missed.add(point.path("criterion").asText());
+                }
+                return missed.length()==0?topic:topic+" 未达标："+missed.toString().substring(0,Math.min(160,missed.length()));
+            },required(p,"projectId"));
+    }
+
     ObjectNode forLesson(ObjectNode p,JsonNode unit) {
         var query=new StringJoiner(" ");
         for(String field:List.of("title","objective","criterion","materialScope"))
@@ -92,7 +116,7 @@ class EvidenceIndex {
         for(var activity:unit.path("activities")) query.add(activity.asText());
         var all=regions(p);
         var matched=rank(all,query.toString());
-        if(!matched.isEmpty()) return matched;
+
         // A small, self-contained source may describe the task without sharing the unit's vocabulary.
         var candidates=all.stream().filter(r->!"homework".equals(r.type)).toList();
         if(candidates.size()<=8&&candidates.stream().mapToLong(r->r.text.length()).sum()<=8000)
@@ -139,22 +163,35 @@ class EvidenceIndex {
         for(var block:blocks) {
             var body=block.path("body");
             if(!body.hasNonNull("materialId")) {
-                if(Set.of("original","explained","external").contains(block.path("origin").asText()))
-                    ((ObjectNode)block).put("sourceUnavailable",true).putArray("evidenceIds");
+                if(Set.of("original","explained","external").contains(block.path("origin").asText())) {
+                    var unverified=(ObjectNode)block;
+                    unverified.put("sourceUnavailable",true).putArray("evidenceIds");
+                    unverified.putObject("body").put("text","原引用缺少定位信息，暂不可用");
+                }
                 continue;
             }
             var pages=store.db.queryForList("""
-                    select m.regions from agent_material a join material_page m on m.material_id=CAST(a.id AS BINARY) and m.file_rev=CAST(a.checksum AS BINARY)
+                    select m.regions,a.file_name,a.version from agent_material a join material_page m on m.material_id=CAST(a.id AS BINARY) and m.file_rev=CAST(a.checksum AS BINARY)
                     where a.id=? and a.user_id=? and a.checksum=? and a.status='READY' and m.page_no=? and m.state='READY'
-                    """,String.class,required(body,"materialId"),owner,body.path("fileRev").asText(),body.path("sourcePage").asInt());
+                    """,required(body,"materialId"),owner,body.path("fileRev").asText(),body.path("sourcePage").asInt());
             boolean available=false;
-            for(var page:pages) for(var region:store.parse(page).path("regions"))
+            for(var page:pages) for(var region:store.parse(page.get("regions").toString()).path("regions"))
                 if(region.path("region").equals(body.get("region"))&&
                         (!body.has("regionHash")||hash(region.path("text")).equals(body.path("regionHash").asText()))) available=true;
-            if(available) continue;
+            String key=body.path("materialId").asText()+"-"+body.path("fileRev").asText()+"-"+body.path("sourcePage").asInt()+"-"+body.path("region").asInt();
+            boolean explained="explained".equals(block.path("origin").asText());
+            if(available&&(!explained||snapshot.path("sourceReview").asInt()==1
+                    &&body.hasNonNull("regionHash")&&key.equals(block.at("/evidenceIds/0").asText()))) {
+                var page=pages.get(0);
+                String name=page.get("file_name").toString();
+                String id=required(body,"materialId");
+                ((ObjectNode)body).put("fileName",name).put("materialVersion",((Number)page.get("version")).intValue())
+                    .put("sourceLabel",name+" · "+id.substring(Math.max(0,id.length()-8)));
+                continue;
+            }
             var hidden=(ObjectNode)block;
             hidden.put("type","paragraph").put("sourceUnavailable",true).putArray("evidenceIds");
-            hidden.putObject("body").put("text","该资料已失效，原引用暂不可用");
+            hidden.putObject("body").put("text","原引用失效或尚未核验，暂不可用");
         }
         return blocks;
     }

@@ -163,12 +163,13 @@
 										<text class="day-meta-text">第 {{ d.dayIndex }} 天</text>
 										<text class="day-meta-dot">·</text>
 										<text class="day-meta-text">{{ formatMinutes(d.minutes) }}</text>
-										<text v-if="d.status === 'COMPLETED'" class="day-status is-done">✓ 已完成</text>
+										<text v-if="d.status === 'COMPLETED' && !isDayReviewPending(d)" class="day-status is-done">✓ 已完成</text>
 										<view v-else-if="d.status === 'IN_PROGRESS'" class="day-status is-active">
 											<view class="day-status__dot"></view>
 											<text>{{ formatProgressLabel(d, '进行中') }}</text>
 										</view>
 										<text v-else-if="isPartialDay(d)" class="day-status is-partial">{{ formatProgressLabel(d, '未完成') }}</text>
+										<text v-if="dayAssessmentBadge(d)" class="day-status" :class="dayAssessmentBadge(d).cls">{{ dayAssessmentBadge(d).label }}</text>
 										<text v-if="d.date === calData.examDate" class="day-status is-exam">结课</text>
 									</view>
 								</view>
@@ -280,6 +281,42 @@ function isPartialDay(d) {
 	if (!d || d.status === 'COMPLETED' || d.status === 'IN_PROGRESS') return false;
 	const p = computeDayProgress(d);
 	return p > 0 && p < 100;
+}
+
+function isDayReviewPending(d) {
+	const assess = d?.assessment || null;
+	const g = String(assess?.gradingStatus || d?.gradingStatus || '').toUpperCase();
+	const s = String(assess?.status || d?.assessmentStatus || '').toUpperCase();
+	return g === 'REVIEW_PENDING' || s === 'REVIEW_PENDING';
+}
+
+function dayAssessmentBadge(d) {
+	if (!d) return null;
+	const assess = d.assessment || null;
+	const g = String(assess?.gradingStatus || d.gradingStatus || '').toUpperCase();
+	const s = String(assess?.status || d.assessmentStatus || '').toUpperCase();
+	const canRetry = assess?.canRetry ?? d.canRetry;
+	if (g === 'REVIEW_PENDING' || s === 'REVIEW_PENDING') {
+		return {
+			label: canRetry === false ? '待复核·只读' : '待复核',
+			cls: 'is-review'
+		};
+	}
+	if (s === 'GRADED') {
+		const sc = assess?.score ?? d.score;
+		const validScore = sc !== null && sc !== undefined && Number.isFinite(Number(sc));
+		return {
+			label: validScore ? `已判分 ${Math.round(Number(sc))}分` : '已判分',
+			cls: 'is-done'
+		};
+	}
+	if (s === 'IN_PROGRESS' || s === 'NOT_SUBMITTED') {
+		return { label: '测验进行中', cls: 'is-active' };
+	}
+	if (s === 'SKIPPED') {
+		return { label: '未检测', cls: 'is-muted' };
+	}
+	return null;
 }
 
 function formatProgressLabel(d, prefix) {
@@ -490,6 +527,8 @@ const handleBack = () => goBackOr(() => uni.switchTab({ url: '/pages/learn/index
 .day-status.is-done { background: #e9f7f0; color: #1f6b4e; }
 .day-status.is-active { background: #edf2ff; color: #2f5ac7; }
 .day-status.is-partial { background: #fff1f2; color: #be364e; }
+.day-status.is-review { background: #fff4e5; color: #9a5b00; }
+.day-status.is-muted { background: #f1f5f9; color: #64748b; }
 .day-status.is-exam { background: #fff4d8; color: #9a5b00; }
 .day-status__dot { width: 8rpx; height: 8rpx; border-radius: 50%; background: #4f7df3; }
 

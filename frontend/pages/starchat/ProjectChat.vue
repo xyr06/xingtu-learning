@@ -52,6 +52,7 @@ const intentHint=computed(()=>({
  daily_plan_update:'请在下方输入希望调整的每日计划或时间安排，已完成进度将保留。'
 }[props.entry?.intentMode]||''))
 const building=computed(()=>['DESIGNING','PLANNING'].includes(project.value?.status))
+const isUnitAsk=computed(()=>props.entry?.intent==='ask_unit' && Boolean(props.entry?.unitId))
 const showPanel=computed(()=> Boolean(project.value?.pending || building.value || ['MATERIALS','ACTIVE'].includes(project.value?.status)))
 let pid='',sid='',timer,alive=true,attempt,jobIds=[],polls=0
 const key=()=> 'ui-'+Date.now()+'-'+Math.random().toString(36).slice(2)
@@ -72,7 +73,8 @@ async function reload(){
  failed.value=null
  const p=await getProject(pid)
  if(!alive)return
- project.value=p;sid=sid||p.sessionId
+ project.value=p
+ if(!isUnitAsk.value) sid=sid||p.sessionId
  if(p.status==='MATERIALS')await loadFiles()
  if(building.value){
   for(const id of (p.planningJob?[p.planningJob]:jobIds)){
@@ -89,7 +91,21 @@ async function send(content){
  if(!content || busy.value)throw Error('请稍候，正在同步学习项目')
  clearTimeout(timer)
  error.value=''
- if(!attempt||attempt.content!==content)attempt={content,requestId:key(),...(pid?{projectId:pid}:{}),...(sid?{sessionId:sid}:{})}
+ if(!attempt||attempt.content!==content){
+  const body={content,requestId:key(),...(pid?{projectId:pid}:{}),...(sid?{sessionId:sid}:{})}
+  if(isUnitAsk.value){
+   const e=props.entry||{}
+   const ctx={projectId:pid,unitId:e.unitId}
+   if(e.dayId)ctx.dayId=e.dayId
+   if(e.unitRev!==undefined&&e.unitRev!==null&&e.unitRev!=='')ctx.unitRev=e.unitRev
+   if(e.blockId)ctx.blockId=e.blockId
+   if(e.selectedCell)ctx.selectedCell=e.selectedCell
+   if(e.quote)ctx.quote=e.quote
+   body.contextRef=ctx
+   if(project.value?.version!==undefined&&project.value?.version!==null)body.expectedVersion=Number(project.value.version)
+  }
+  attempt=body
+ }
  const result=await call('/chat/send',attempt,'POST')
  attempt=null
  if(!alive)return

@@ -337,6 +337,10 @@ class PracticeSession {
                     context.put("correction","重新生成不同的完整题目。检查题面去重、题型、答案及三条逐级提示的结构。");
                     continue;
                 }
+                if(AdditionMove.leaksSum(o.path("prompt").asText(),key.path("hints").toString())) {
+                    context.put("failedStage","hints").put("correction","前三层提示不可写出最终和，包括中文数字和验算中的结果。");
+                    continue;
+                }
                 if(!ChoiceAuthor.valid(o)) {
                     context.put("failedStage","options").put("correction","选项内容与键必须唯一，正确键必须属于选项，提供三层有效提示。");
                     continue;
@@ -365,6 +369,8 @@ class PracticeSession {
                     continue;
                 }
                 String problem=checkQuestion(o);
+                String concept=LessonChecks.concept(o.toString());
+                if(concept!=null) {context.put("correction",concept);continue;}
                 var pairs=LessonChecks.examples(o.path("prompt").asText());
                 for(var prior:context.path("usedExamples"))
                     if(pairs.contains(prior.asText())) problem="换未示范、未测过的同难度数字，交换加数也算重复";
@@ -517,6 +523,8 @@ class PracticeSession {
                 var grading=instance.keys.get(0);
                 String hint=level==4?grading.path("explanation").asText():grading.get("hints").get(level-1).asText();
                 require(!hint.isBlank(),"本层提示暂不可用");
+                require(level==4||!AdditionMove.leaksSum(items.path(0).path("prompt").asText(),hint),
+                        "本层提示包含答案，已暂停显示，请先独立作答");
                 response.put("text",hint).put("totalLevels",4).put("level",level).put("answerViewed",level==4);
                 if(level==4) state.put("answerViewed",true);
                 state.put("hints",level);
@@ -536,8 +544,8 @@ class PracticeSession {
                             score=grades.score(question,instance.keys.get(i),state.get("answers").get(i));
                         } catch(BusinessException unreliable) {
                             if(!Rubric.subjective(question)) throw unreliable;
-                            LOG.warn("R3review pending code={} stage={} question={}",unreliable.getCode(),
-                                    unreliable.getData()==null?"provider":unreliable.getData().get("stage"),i);
+                            LOG.warn("review pending code={} stage={} phase={} constraint={} question={}",unreliable.getCode(),
+                                    unreliable.getData()==null?"provider":unreliable.getData().get("stage"),unreliable.getData()==null?null:unreliable.getData().get("phase"),Rubric.reason(unreliable),i);
                             response.remove("results");
                             int failures=state.path("reviewAttempts").asInt(state.has("gradingStatus")?1:0)+1;
                             for(var target:List.of(response,state))

@@ -27,7 +27,7 @@ class PageOcr {
             bbox左上原点，归一化x,y,w,h。blockType可为text,formula,table,chart,annotation,homework。
             表格的每个数字和符号都要写在text中，保留负号、小数位、上下标。批注单列。
             若见表格空洞、遮挡、截断或模糊，即使剩余文字非常清楚，也要把受影响位置写入 gaps 数组，不猜缺失内容。完整页面用空数组。
-            仅作业要求标homework，不得补造题干。看不清标unreadable，空白页返回空regions。
+            只有明确要求学习者作答、提交的任务才标homework，不得补造题干。标题含练习不代表作业。已给完整解法和结论的例题、演示、讲解均标text。作业要求与例题须分区域。看不清标unreadable，空白页返回空regions。
             ""","转录本页",images);
         if(!(page instanceof ObjectNode result)||!page.path("regions").isArray()) throw new MaterialException(MaterialFailure.OCR_FAILED);
         boolean review=page.has("gaps")&&(!page.path("gaps").isArray()||!page.path("gaps").isEmpty());

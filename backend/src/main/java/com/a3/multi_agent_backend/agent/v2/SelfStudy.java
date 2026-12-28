@@ -8,12 +8,21 @@ import static com.a3.multi_agent_backend.agent.v2.ProjectStore.obj;
 /** Shared capability boundary for planning, writing and independent review. */
 final class SelfStudy {
     private SelfStudy() {}
-    static final String QUESTION="""
+    static final String METHOD="""
+        只在加法题适用。移同样多的量从一个加数到另一个，总和不变。若和超过十，应说拿多了，不能说没有满十。若没有恰好凑到十且总量守恒，和仍然正确，不能说碰巧或算错。
+        题干明确要求凑十时，结果与方法独立计分。判方法须看是否实际凑到十，允许从任一加数拆分；纯计算题不额外要求方法。提示引导比较缺口，不给答案。
+        """;
+    static final String CONSISTENCY=METHOD+"""
+        仅在相关学科应用。残差按实际减预测，19−19＝0 表示预测准确，零平方仍是零，平方非负，只有非零值平方才为正。一条残差为零不能推断整组平方和为零，整组全为零才行。错法对比要明确算式，不混淆残差和、和的平方与平方和。
+        涉及预测方向的题面和评分须允许高估、低估、预测准确三种。讲平方和时用该零残差反例验证讲解和达标标准。零属于非负数，能检验边界情况并反驳“始终为正”。一般性证明用正、负、零三种情况分别相乘。若要求两组独立作答，在同一道自测分别标甲组和乙组，给两套不同新输入并分别核对。
+        每捆十根，1捆6根是16根，图中字符逐个核数。破十法先拆出十，用十减减数再加余数。题面、核对、评分类别均须遵守。
+        """;
+    static final String QUESTION=CONSISTENCY+"""
         学习者独立作答。由星图提供全部题面、输入或示意图，独立提交后由星图评分反馈。无需同伴、老师、外部软件或实物。
         题目必须能仅凭当前单元所教学科规则唯一作答，变式换检验方式而非引入未教的专业规则。会计要素入门使用归属、控制、用途和时点明确的普通业务；除非单元专门讲授，不考租赁、许可、独家经营、待履行合同等需额外确认条件的权利。不能仅凭不可转让或非所有权断言无控制。赊购分别指明货物及欠款，说明交付验收状态，不能仅凭订货判定负债，不能把商品本身判成负债。
         usedExamples 为已示范或已练过的算式，新的进位加法应换同范围内从未出现的数对，交换加数也算重复。小棒图简答至少留两分钟输入和自查，每空至少15秒。只出题。不要复述教学活动，示范和推导只放私有解析。用不同于示范的新情境验证单元标准。提示引导思路，不给结论。
         """;
-    static final String RULES="""
+    static final String RULES=CONSISTENCY+"""
         读者独自打开星图，只有本页、已选资料和可选纸笔。你直接辅导本人，所有必做步骤一个人就能完成。
         星图在讲义里呈现情境、完整输入、推理示范、新题和可展开的逐步核对与错因；随堂题支持文字、数值、选项、代码输入与提交反馈。
         教学动作写清星图提供什么、你独立写出什么、如何按标准检查和纠偏。不能让他人出题、演示、抽查、监督、主持或评分。
@@ -30,7 +39,9 @@ final class SelfStudy {
     }
 
     static String auditDay(AgentModelClients client,JsonNode facts,JsonNode day) {
-        String issue=LessonChecks.direction(day.toString());
+        String issue=LessonChecks.concept(day.toString());
+        if(issue!=null) return issue;
+        issue=LessonChecks.direction(day.toString());
         if(issue!=null) return issue;
         issue=LessonChecks.headingCount(day.path("title").asText("")+day.path("objective").asText(""),day.path("units").toString());
         if(issue!=null) return issue;

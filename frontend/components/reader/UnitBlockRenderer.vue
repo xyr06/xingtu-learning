@@ -11,9 +11,15 @@
 				<text class="t-meta">{{ block.body?.text || '该资料已失效，原引用暂不可用' }}</text>
 			</view>
 			<view v-else-if="isFoldedCheck" class="ub-check-box">
-				<view class="ub-check-head" role="button" @click="checkExpanded = !checkExpanded">
+				<view
+					class="ub-check-head"
+					role="button"
+					:aria-label="`${checkLabel}，${checkExpanded ? '已展开，点击收起' : '已折叠，建议先独立作答再展开核对'}`"
+					:aria-expanded="String(checkExpanded)"
+					@click="checkExpanded = !checkExpanded"
+				>
 					<view class="ub-check-title-wrap">
-						<text class="t-action">自测核对与错因</text>
+						<text class="t-action">{{ checkLabel }}</text>
 						<text class="t-caption">{{ checkExpanded ? '已展开参考核对' : (practiceSubmitted ? '已完成作答，可展开核对' : '建议先独立作答再展开核对') }}</text>
 					</view>
 					<text class="t-caption ub-tool-link">{{ checkExpanded ? '收起' : '展开核对 ›' }}</text>
@@ -176,9 +182,27 @@
 			</view>
 		</template>
 
-		<!-- 引导思考 / 星图补充（补充可折叠） -->
+		<!-- 引导思考 / 星图补充（补充可折叠，或作为折叠核对块零泄题保护） -->
 		<template v-else-if="block.type === 'callout'">
-			<view class="ub-callout">
+			<view v-if="isFoldedCheck" class="ub-check-box">
+				<view
+					class="ub-check-head"
+					role="button"
+					:aria-label="`${checkLabel}，${checkExpanded ? '已展开，点击收起' : '已折叠，建议先独立作答再展开核对'}`"
+					:aria-expanded="String(checkExpanded)"
+					@click="checkExpanded = !checkExpanded"
+				>
+					<view class="ub-check-title-wrap">
+						<text class="t-action">{{ checkLabel }}</text>
+						<text class="t-caption">{{ checkExpanded ? '已展开参考核对' : (practiceSubmitted ? '已完成作答，可展开核对' : '建议先独立作答再展开核对') }}</text>
+					</view>
+					<text class="t-caption ub-tool-link">{{ checkExpanded ? '收起' : '展开核对 ›' }}</text>
+				</view>
+				<view v-if="checkExpanded" class="ub-check-body">
+					<MathText :text="block.body?.text || ''" />
+				</view>
+			</view>
+			<view v-else class="ub-callout">
 				<view class="ub-callout-head" @click="block.body?.collapsible && (calloutOpen = !calloutOpen)">
 					<text class="t-action">{{ block.body?.title || '要点提示' }}</text>
 					<text v-if="block.body?.collapsible" class="t-caption ub-tool-link">
@@ -276,7 +300,10 @@ const props = defineProps({
 	projectId: { type: String, default: '' },
 	dayId: { type: String, default: '' },
 	unitId: { type: String, default: '' },
+	materialMap: { type: Object, default: () => ({}) },
+	duplicateFileNames: { type: Array, default: () => [] },
 	foldedCheck: { type: Boolean, default: false },
+	checkOrdinal: { type: Number, default: 0 },
 	practiceSubmitted: { type: Boolean, default: false }
 });
 
@@ -328,24 +355,83 @@ const isBrokenCitation = computed(() => (
 ));
 const canJumpSource = computed(() => !isBrokenCitation.value && hasSourceLocation.value);
 
+const resolvedMaterialMeta = computed(() => {
+	const mid = String(props.block.body?.materialId || '').trim();
+	const meta = mid && props.materialMap ? props.materialMap[mid] : null;
+	const rawName = String(
+		props.block.body?.fileName
+		|| props.block.body?.sourceFile
+		|| props.block.body?.materialTitle
+		|| meta?.title
+		|| ''
+	).trim();
+	const rawMaterialVersion = String(
+		props.block.body?.materialVersion
+		|| props.block.body?.version
+		|| meta?.materialVersion
+		|| ''
+	).trim();
+	const versionTag = rawMaterialVersion
+		? (/^v/i.test(rawMaterialVersion)
+			? rawMaterialVersion
+			: (/^\d+(\.\d+)*$/.test(rawMaterialVersion) ? `v${rawMaterialVersion}` : rawMaterialVersion))
+		: '';
+	const rawFileRev = String(props.block.body?.fileRev || meta?.fileRev || '').trim();
+	const shortRev = rawFileRev.length > 8 ? rawFileRev.slice(0, 8) : rawFileRev;
+	const rawSourceLabel = String(props.block.body?.sourceLabel || '').trim();
+	const idTail = mid.slice(-8);
+	const isDefaultBackendIdLabel = Boolean(
+		rawName
+		&& idTail
+		&& rawSourceLabel
+		&& rawSourceLabel.toLowerCase() === `${rawName} · ${idTail}`.toLowerCase()
+	);
+	let sameNameCount = 0;
+	if (rawName && mid && props.materialMap) {
+		sameNameCount = Object.entries(props.materialMap).filter(([, v]) => String(v?.title || '').trim() === rawName).length;
+	}
+	const isDuplicateName = sameNameCount > 1 || (rawName && Array.isArray(props.duplicateFileNames) && props.duplicateFileNames.includes(rawName));
+	let displayFileName = rawName;
+	if (rawSourceLabel && !(isDefaultBackendIdLabel && !isDuplicateName)) {
+		displayFileName = (rawName && !rawSourceLabel.includes(rawName))
+			? `${rawName} · ${rawSourceLabel}`
+			: rawSourceLabel;
+	} else if (rawName && isDuplicateName) {
+		const suffix = versionTag || shortRev || mid.slice(-4);
+		displayFileName = `${rawName} (${suffix})`;
+	} else if (!displayFileName && mid) {
+		displayFileName = `资料#${mid.slice(-4)}`;
+	}
+	const rawRegion = props.block.body?.region ?? props.block.body?.section ?? '';
+	const regionText = String(rawRegion).trim();
+	const displayRegion = /^\d+$/.test(regionText) ? `第${regionText}段` : regionText;
+	return { mid, fileName: displayFileName, rawName, rawSourceLabel, versionTag, rawFileRev, shortRev, displayRegion };
+});
+
 const sourceDisplayText = computed(() => {
-	const rawLabel = String(props.block.body?.sourceLabel || '').trim();
+	const { fileName, rawSourceLabel, versionTag, displayRegion } = resolvedMaterialMeta.value;
 	const pageTag = hasSourceLocation.value ? `P${props.block.body.sourcePage}` : '';
+	const extraParts = [];
+	if (fileName) extraParts.push(fileName);
+	if (versionTag && !fileName.includes(versionTag)) extraParts.push(versionTag);
+	if (pageTag && !fileName.includes(pageTag)) extraParts.push(pageTag);
+	if (displayRegion && !fileName.includes(displayRegion)) extraParts.push(displayRegion);
+	const detailTag = extraParts.join(' · ');
 	if (isBrokenCitation.value) return '来源不可查（原引用已失效）';
 	if (normalizedOrigin.value === 'supplement') {
-		return rawLabel && !/课件|原例|原文/.test(rawLabel) ? rawLabel : '星图补充';
+		return rawSourceLabel && !/课件|原例|原文/.test(rawSourceLabel) ? rawSourceLabel : '星图补充';
 	}
 	if (normalizedOrigin.value === 'external') {
-		return rawLabel ? `外部参考 · ${rawLabel}` : '外部参考';
+		return rawSourceLabel ? `外部参考 · ${rawSourceLabel}` : '外部参考';
 	}
 	if (normalizedOrigin.value === 'original') {
-		return rawLabel || (pageTag ? `课件原文 · ${pageTag}` : '课件原文');
+		return detailTag || '课件原文';
 	}
 	if (normalizedOrigin.value === 'explained') {
-		return rawLabel || (pageTag ? `基于资料讲解 · ${pageTag}` : '基于资料讲解');
+		return detailTag || '基于资料讲解';
 	}
 	if (hasVerifiedEvidence.value) {
-		return rawLabel || (pageTag ? `资料出处 · ${pageTag}` : '来源已核验');
+		return detailTag || '来源已核验';
 	}
 	return '';
 });
@@ -389,12 +475,14 @@ const hasCaseContent = computed(() => {
 });
 
 const isFoldedCheck = computed(() => {
-	if (props.block.type !== 'paragraph') return false;
 	if (props.block.body?.collapsed === true || Boolean(props.block.body?.checkFor)) return true;
+	if (props.block.type !== 'paragraph') return false;
 	if (props.foldedCheck) return true;
 	const txt = String(props.block.body?.text || '').trim();
-	return /^(?:【?核对】?|参考核对|核对参考)\s*[：:]/.test(txt);
+	return /^(?:【?核对】?|参考核对|核对参考|参考答案|做完再核对)\s*[：: ]?/.test(txt);
 });
+
+const checkLabel = computed(() => (props.checkOrdinal > 0 ? `第 ${props.checkOrdinal} 题核对与错因` : '自测核对与错因'));
 
 function formatCell(cell) {
 	if (typeof cell === 'number') return formatSignedNumber(cell);
@@ -420,6 +508,9 @@ function isNumericCol(colIdx) {
 }
 
 function blockPlainSummary() {
+	if (isFoldedCheck.value && !checkExpanded.value) {
+		return `${checkLabel.value}（请先独立作答并展开核对）`;
+	}
 	const b = props.block.body || {};
 	if (b.text) return String(b.text).replace(/\*\*/g, '').slice(0, 72);
 	if (b.latex) return `公式：${b.latex}`;
@@ -446,10 +537,12 @@ function askSelectedCell() {
 }
 
 function citeThisBlock() {
+	const hidden = isFoldedCheck.value && !checkExpanded.value;
 	emit('ask', {
 		blockId: props.block.id,
 		selectedCell: selectedRowKey.value,
-		quote: blockPlainSummary(),
+		quote: hidden ? '' : blockPlainSummary(),
+		checkExpanded: checkExpanded.value,
 		defaultQuestion: ''
 	});
 }
@@ -460,8 +553,16 @@ function onLongPress() {
 		success: async (res) => {
 			if (res.tapIndex === 0) citeThisBlock();
 			else if (res.tapIndex === 1) {
+				if (isFoldedCheck.value && !checkExpanded.value) {
+					uni.showToast({ title: '请先展开核对后再复制内容', icon: 'none' });
+					return;
+				}
 				uni.setClipboardData({ data: blockPlainSummary() });
 			} else if (res.tapIndex === 2) {
+				if (isFoldedCheck.value && !checkExpanded.value) {
+					uni.showToast({ title: '请先展开核对后再加入笔记', icon: 'none' });
+					return;
+				}
 				try{
                     await saveExcerpt({projectId:props.projectId,unitId:props.unitId,title:'学习摘录',content:props.block.body?.text||blockPlainSummary()});
                     uni.showToast({title:'已保存到项目笔记',icon:'none'});
@@ -477,11 +578,16 @@ function copyTex(tex) {
 }
 
 function emitSource() {
+	const { fileName, rawName, versionTag, rawFileRev, displayRegion } = resolvedMaterialMeta.value;
 	emit('open-source', {
 		materialId: props.block.body.materialId,
+		fileRev: rawFileRev || '',
 		page: props.block.body.sourcePage,
 		blockId: props.block.id,
-		label: props.block.body.sourceLabel
+		label: fileName || rawName || sourceDisplayText.value || props.block.body.sourceLabel,
+		region: displayRegion || '',
+		quote: props.block.body.quote || '',
+		version: versionTag || ''
 	});
 }
 </script>

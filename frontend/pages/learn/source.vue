@@ -25,8 +25,9 @@
 
 			<template v-else-if="!isDevMock && pageData">
 				<view class="src-head">
-					<text class="t-meta">{{ materialLabel }}</text>
-					<text class="t-title">第 {{ pageNo }} 页</text>
+					<text class="t-meta">{{ materialLabel }}{{ formattedVersionTag ? ` · ${formattedVersionTag}` : '' }}</text>
+					<text class="t-title">第 {{ pageNo }} 页{{ regionDisplay ? ` · ${regionDisplay}` : '' }}</text>
+					<text v-if="quoteDisplay" class="t-caption">引用段落：{{ quoteDisplay }}</text>
 					<view class="src-zoom-row">
 						<text class="t-caption">缩放比例</text>
 						<view class="src-zoom-pills">
@@ -198,19 +199,37 @@ const totalPages = ref(0);
 const showHighlight = ref(true);
 const zoom = ref(1);
 const materialId = ref('');
+const expectedFileRev = ref('');
 const customLabel = ref('');
+const customVersion = ref('');
+const customRegion = ref('');
+const customQuote = ref('');
 const loading = ref(false);
 const errorMsg = ref('');
 const canRetry = ref(true);
 const pageData = ref(null);
 const previewBroken = ref(false);
 
+const safeDecode = (v) => {
+	try { return decodeURIComponent(String(v || '')); } catch (_) { return String(v || ''); }
+};
+
 const materialLabel = computed(() => {
 	if (customLabel.value) return customLabel.value;
+	if (pageData.value?.fileName) return pageData.value.fileName;
 	if (pageData.value?.title) return pageData.value.title;
 	if (isDevMock.value) return '第 2 讲 · 普通最小二乘法（48 页）';
 	return materialId.value ? `资料 ${materialId.value}` : '课件原页';
 });
+const versionDisplay = computed(() => customVersion.value || pageData.value?.materialVersion || pageData.value?.version || '');
+const formattedVersionTag = computed(() => {
+	const v = String(versionDisplay.value || '').trim();
+	if (!v) return '';
+	if (materialLabel.value.includes(v)) return '';
+	return /^v/i.test(v) ? v : (/^\d+(\.\d+)*$/.test(v) ? `v${v}` : v);
+});
+const regionDisplay = computed(() => customRegion.value || pageData.value?.region || pageData.value?.section || '');
+const quoteDisplay = computed(() => customQuote.value || pageData.value?.quote || '');
 
 const pageTopic = computed(() => {
 	const p = pageNo.value;
@@ -232,7 +251,7 @@ async function loadPage() {
 	pageData.value = null;
 	previewBroken.value = false;
 	try {
-		const res = await getMaterialPage({ materialId: materialId.value, page: pageNo.value }, routeOptions.value);
+		const res = await getMaterialPage({ materialId: materialId.value, page: pageNo.value, fileRev: expectedFileRev.value || undefined }, routeOptions.value);
 		pageData.value = {...res,previewUrl:res.previewUrl||res.preview};
 		if (res?.pageCount) totalPages.value = Number(res.pageCount);
 	} catch (err) {
@@ -254,8 +273,12 @@ function stepPage(delta) {
 onLoad((opts = {}) => {
 	routeOptions.value = opts;
 	isDevMock.value = isDevMockMode(opts);
-	if (opts.label) customLabel.value = String(opts.label);
+	if (opts.label) customLabel.value = safeDecode(opts.label);
+	if (opts.version) customVersion.value = safeDecode(opts.version);
+	if (opts.region) customRegion.value = safeDecode(opts.region);
+	if (opts.quote) customQuote.value = safeDecode(opts.quote);
 	if (opts.materialId) materialId.value = String(opts.materialId);
+	if (opts.fileRev) expectedFileRev.value = safeDecode(opts.fileRev);
 	const p = Number(opts.page);
 	if (isDevMock.value) {
 		totalPages.value = 48;

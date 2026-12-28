@@ -8,6 +8,14 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OcrFileRoutingTest {
+    @Test void literalPageRejectsNameAndSignDrift(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws IOException {
+        var file=java.nio.file.Files.writeString(dir.resolve("material.txt"),"金桂快线：实际14，预测17。\n残差−3");
+        var pages=new TextPages(file,1);
+        assertTrue(pages.matches(1,"金桂快线：实际14，预测17。残差−3"));
+        assertFalse(pages.matches(1,"金桂抉线：实际14，预测17。残差−3"));
+        assertFalse(pages.matches(1,"金桂快线：实际14，预测17。残差3"));
+    }
+
     @Test void conflictingMinusStaysUnresolvedAfterCrop() throws Exception {
         var json=new com.fasterxml.jackson.databind.ObjectMapper();
         var client=org.mockito.Mockito.mock(com.a3.multi_agent_backend.agent.AgentModelClients.class);

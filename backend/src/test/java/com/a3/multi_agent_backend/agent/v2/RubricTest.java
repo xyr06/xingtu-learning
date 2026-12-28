@@ -8,6 +8,23 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class RubricTest {
+    @Test void repairIncompleteScaleWithoutChangingFrozenKeys() {
+        var model=mock(AgentModelClients.class);
+        var q=obj().put("questionType","short");
+        var good=key(5).withObject("/pointsV1");
+        var bad=good.deepCopy().put("total",6);
+        when(model.json(any(),anyString(),anyString(),anyList())).thenReturn(bad,good);
+        var answer=obj().put("expectedAnswer","原答案");
+        Rubric.freeze(model,q,answer);
+        assertEquals(good,answer.get("pointsV1"));
+        verify(model).json(any(),anyString(),argThat((String body)->body.contains("\"verifiedSum\":5")&&body.contains("\"previousScale\"")),anyList());
+        answer.set("pointsV1",bad);
+        var ex=assertThrows(com.a3.multi_agent_backend.common.BusinessException.class,()->Rubric.freeze(model,q,answer));
+        assertEquals("TOTAL_MISMATCH",Rubric.reason(ex));
+        assertEquals("freeze",ex.getData().get("phase"));
+        verify(model,times(2)).json(any(),anyString(),anyString(),anyList());
+    }
+
     static ObjectNode key(int max) {
         var key=obj().put("expectedAnswer","6+4=10").put("explanation","合成十");
         key.putObject("pointsV1").put("total",max).putArray("items")
@@ -41,6 +58,37 @@ class RubricTest {
         return audit;
     }
 
+    @Test void pairedFactsAndConditions() {
+        var data=obj();
+        String prompt="甲组 (55, 48) (47, 55) 残差平方和与先加后平方";
+        assertTrue(ResidualComparison.verify(data,prompt,"若残差全为同号或只剩一个非零残差，则两值可能相同。"));
+        assertFalse(ResidualComparison.verify(obj(),prompt,"“逐项平方等于绝对偏差”是错误的，7的平方为49"));
+        assertFalse(ResidualComparison.verify(obj(),prompt,"“两个残差同号，两值就相等”这一说法不成立"));
+        assertTrue(ResidualComparison.verify(obj(),prompt,"逐项平方等于绝对偏差"));
+        var scale=key(5).withObject("/pointsV1");
+        ((ObjectNode)scale.at("/items/0")).put("criterion","解释两组算法不同的原因，包括正负相抵");
+        ResidualComparison.clarify(prompt,scale);
+        assertTrue(scale.at("/items/0/criterion").asText().contains("满分条件"));
+        assertEquals(5,scale.at("/items/0/max").asInt());
+        assertEquals(112,data.at("/verifiedPairs/0/difference").asInt());
+        assertFalse(ResidualComparison.verify(obj(),prompt,"两项残差同号且非零，两值不可能相等"));
+        assertFalse(ResidualComparison.verify(obj(),prompt,"仅当所有残差同号或至多一个非零时，平方和才可能等于先加后平方"));
+        var model=mock(AgentModelClients.class);
+        when(model.json(any(),anyString(),anyString(),anyList())).thenReturn(mark(5,5));
+        var ex=assertThrows(com.a3.multi_agent_backend.common.BusinessException.class,()->Rubric.grade(model,obj().put("prompt",prompt),key(5),
+                com.fasterxml.jackson.databind.node.TextNode.valueOf("只要两个残差同号，两值就相等")));
+        assertEquals("COMPARISON",Rubric.reason(ex));
+    }
+    @Test void onlyRepairBasis() {
+        var model=mock(AgentModelClients.class);
+        var bad=mark(4,5);
+        ((ObjectNode)bad.at("/items/0")).put("basis","零的平方为正");
+        when(model.json(any(),anyString(),anyString(),anyList())).thenReturn(bad,obj().put("basis","零的平方为零").put("uncertain",false),approved());
+        var scale=key(5);
+        assertEquals(80,Rubric.grade(model,obj(),scale,obj()).path("score").asInt());
+        assertEquals(key(5),scale);
+        verify(model,times(3)).json(any(),anyString(),anyString(),anyList());
+    }
     @Test void percentAndRounding() {
         for(var example:new int[][]{{5,5,100},{5,100,5},{4,5,80},{8,8,100},{999,1000,99},{2,3,66}}) {
             var result=Rubric.calculate(key(example[1]).get("pointsV1"),mark(example[0],example[1]));
@@ -77,11 +125,11 @@ class RubricTest {
     }
     @Test void dayProgressResetsOnlyTheConsecutiveRetryBudget() {
         var p=obj();
-        var job=new LessonQueue.Job("j","owner","p",1,p,4);
+        var job=new LessonQueue.Job("j","owner","p",1,p,4,0);
         assertEquals(4,LessonQueue.failures(job));
         p.put("progressAttempt",4);
         assertEquals(1,LessonQueue.failures(job));
-        assertEquals(3,LessonQueue.failures(new LessonQueue.Job("j","owner","p",1,p,6)));
+        assertEquals(3,LessonQueue.failures(new LessonQueue.Job("j","owner","p",1,p,6,0)));
     }
     @Test void accumulateFractionalSegmentsAndOverlapsBeforeRounding() {
         var day=obj();

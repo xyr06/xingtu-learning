@@ -36,6 +36,10 @@ class ProjectController {
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<BaseResponse<?>> failure(BusinessException e) {
         int status=e.getCode();
+        if(e.getData()==null&&(status==403||status==404||status==409)) {
+            String reason=status==403?"FORBIDDEN":status==404?"NOT_FOUND":"OTHER_CONFLICT";
+            return ResponseEntity.status(status).body(new BaseResponse<>(status,Map.of("reason",reason,"recovery","STOP"),e.getMessage()));
+        }
         return ResponseEntity.status(status>=400&&status<600?status:503)
                 .body(new BaseResponse<>(status,e.getData(),e.getMessage()));
     }
@@ -158,6 +162,27 @@ class ProjectController {
         return ResultUtils.success(workflow.confirm(owner(),body));
     }
 
+    // The day selects the exam. Never substitute a more recent unit exercise or another exam.
+    private void assessmentViews(String user,String pid,JsonNode days) {
+        var selected=new HashMap<String,ObjectNode>();
+        for(var day:days) if(day.at("/assessment/practiceId").isTextual())
+            selected.put(required(day,"dayId"),(ObjectNode)day.get("assessment"));
+        if(selected.isEmpty()) return;
+        store.db.query("""
+            select id,paper->>'$.dayId',state_json->>'$.state',state_json->>'$.gradingStatus',
+                   state_json->>'$.revision',state_json->>'$.reviewAttempts',state_json->>'$.canRetry'
+            from practice_instance where owner_id=? and project_id=? and unit_id is null
+            """,rs->{
+                var a=selected.get(rs.getString(2));
+                if(a==null||!rs.getString(1).equals(a.path("practiceId").asText())) return;
+                String state=rs.getString(3);
+                boolean pending="IN_PROGRESS".equals(state)&&"REVIEW_PENDING".equals(rs.getString(4));
+                a.put("status",state).put("practiceRevision",rs.getInt(5))
+                    .put("gradingStatus",pending?"REVIEW_PENDING":"IN_PROGRESS".equals(state)?"NOT_SUBMITTED":state)
+                    .put("reviewAttempts",rs.getInt(6)).put("canRetry",pending&&Boolean.parseBoolean(rs.getString(7)));
+            },user,pid);
+    }
+
     @GetMapping("/v2/projects/{pid}/{view:path|calendar|knowledge|report}")
     BaseResponse<?> curriculum(@PathVariable String pid,@PathVariable String view,
             @RequestParam(required=false) String dayId,@RequestParam(required=false) String scope,
@@ -176,6 +201,7 @@ class ProjectController {
                 data.setAll(records.report(owner(),p,scope,dayId,phaseId));
             }
         }
+        assessmentViews(owner(),pid,data.path("days"));
         return ResultUtils.success(data);
     }
 
@@ -229,6 +255,13 @@ class ProjectController {
     }
 
     @org.springframework.beans.factory.annotation.Autowired NoteExports exports;
+
+    @org.springframework.beans.factory.annotation.Autowired MistakeExports mistakes;
+    @PostMapping("/v2/mistakes/exports")
+    ResponseEntity<byte[]> downloadMistakes(@RequestBody ObjectNode input) {
+        owner();
+        return mistakes.download(input);
+    }
 
     @GetMapping("/v2/notes/{noteId}/exports")
     ResponseEntity<byte[]> download(@PathVariable String noteId,@RequestParam(defaultValue="markdown") String format) {
@@ -311,6 +344,12 @@ class ProjectController {
                         .put("todaySecondsDone",sec)
                         .put("todayCompletedUnits",day.path("completedUnits").asInt()).put("todayTotalUnits",day.get("units").size())
                         .put("dayId",required(day,"dayId")).put("todayTheme",required(day,"title")));
+                if(day.has("assessment")) {
+                    var card=(ObjectNode)projects.get(projects.size()-1);
+                    card.set("assessment",day.get("assessment").deepCopy());
+                    assessmentViews(user,pid,obj().arrayNode().add(card));
+                    card.set("assessmentStatus",card.at("/assessment/status"));
+                }
                 for(var unit:day.get("units")) if(!data.has("continueItem")&&!Set.of("SKIPPED","COMPLETED").contains(required(unit,"status"))) {
                     data.putObject("continueItem").put("projectId",pid).put("projectTitle",ProjectLifecycle.title(p)).put("dayId",required(day,"dayId"))
                             .put("unitId",required(unit,"unitId")).put("unitTitle",required(unit,"title")).put("minutes",unit.get("minutes").asInt());
@@ -345,6 +384,7 @@ class ProjectController {
         for(var day:p.at("/plan/days")) if(did.equals(required(day,"dayId"))) {
             var result=view(p);
             result.setAll((ObjectNode)day);
+            assessmentViews(owner(),required(p,"projectId"),obj().arrayNode().add(result));
             result.put("secondsDone",daySeconds(day));
             result.put("projectStatus",required(p,"status")).put("dayStatus",day.path("status").asText("NOT_STARTED"));
             return ResultUtils.success(result.put("projectTitle",ProjectLifecycle.title(p)));
@@ -401,7 +441,7 @@ class ProjectController {
 
     ObjectNode snapshot(String user,String jobId) {
         return store.db.query("""
-            select o.state,o.attempts,o.payload,o.input_rev,o.project_id from generation_outbox o
+            select o.state,o.attempts,o.payload,o.input_rev,o.project_id,p.status,p.state_json->>'$.planRev' from generation_outbox o
             join learning_project p on p.id=o.project_id where o.id=? and p.owner_id=?
             """,(rs,i)->{
                 var payload=store.parse(rs.getString(3));
@@ -411,6 +451,16 @@ class ProjectController {
                         .put("done","READY".equals(state)?1:0).put("total",1).put("canRetry",Set.of("FAILED","CANCELLED").contains(state))
                         .put("projectId",rs.getString(5)).put("revision",rs.getLong(4)).put("traceId",id())
                         .put("serverTime",Instant.now().toString());
+                if("lesson".equals(payload.path("kind").asText())) {
+                    boolean stale=rs.getLong(7)!=rs.getLong(4);
+                    if(stale) state="STALE";
+                    int retries=payload.path("manualRetries").asInt();
+                    job.put("state",state).put("unitId",required(payload,"unitId")).put("retryLimit",2)
+                            .put("done","READY".equals(state)?1:0)
+                            .put("canRetry","ACTIVE".equals(rs.getString(6))&&retries<2&&Set.of("FAILED","CANCELLED").contains(state));
+                    if(stale) job.put("message","学习计划已更新，请刷新后继续。");
+                    else if("FAILED".equals(state)) job.put("message",retries>=2?"本节暂未准备好，重试次数已用尽。":"本节内容尚未通过核对，进度已保存，可重新准备。");
+                }
                 int phase=switch(state) {
                     case "RUNNING" -> 1;
                     case "PENDING" -> 2;
@@ -466,19 +516,33 @@ class ProjectController {
     }
 
     @PostMapping("/v2/jobs/{jobId}/retry")
-    BaseResponse<?> retry(@PathVariable String jobId) {
-        return ResultUtils.success(retryJob(owner(),jobId));
+    BaseResponse<?> retry(@PathVariable String jobId,@RequestBody(required=false) ObjectNode expected) {
+        return ResultUtils.success(retryJob(owner(),jobId,expected));
     }
 
-    ObjectNode retryJob(String user,String jobId) {
+    ObjectNode retryJob(String user,String jobId) { return retryJob(user,jobId,null); }
+
+    ObjectNode retryJob(String user,String jobId,ObjectNode expected) {
         store.writable();
-        store.db.update("""
-            update generation_outbox o join learning_project p on p.id=o.project_id
-            set o.state='PENDING',o.next_at=utc_timestamp(6),
-                o.payload=json_set(o.payload,'$.manualRetries',coalesce(o.payload->>'$.manualRetries',0)+1,'$.progressAttempt',o.attempts+1)
-            where o.id=? and p.owner_id=? and p.status<>'ARCHIVED' and o.state in ('FAILED','CANCELLED')
-            """,jobId,user);
-        return snapshot(user,jobId);
+        String pid=required(snapshot(user,jobId),"projectId");
+        return store.tx.execute(tx->{
+            var project=store.read(user,pid,true);
+            var job=snapshot(user,jobId);
+            if("lesson".equals(job.path("step").asText())) {
+                if("STALE".equals(job.path("state").asText())||expected!=null&&expected.has("revision")
+                        &&expected.path("revision").asLong(-1)!=job.path("revision").asLong()) throw stale(project);
+                if(expected!=null&&expected.has("manualRetries")&&expected.path("manualRetries").asInt(-1)!=job.path("manualRetries").asInt())
+                    return job;
+            }
+            if(!job.path("canRetry").asBoolean()) return job;
+            store.db.update("""
+                update generation_outbox o join learning_project p on p.id=o.project_id
+                set o.state='PENDING',o.next_at=utc_timestamp(6),
+                    o.payload=json_set(o.payload,'$.manualRetries',coalesce(o.payload->>'$.manualRetries',0)+1,'$.progressAttempt',o.attempts+1)
+                where o.id=? and p.owner_id=? and p.status<>'ARCHIVED' and o.state in ('FAILED','CANCELLED')
+                """,jobId,user);
+            return snapshot(user,jobId);
+        });
     }
 
     @org.springframework.beans.factory.annotation.Autowired EvidenceIndex evidence;

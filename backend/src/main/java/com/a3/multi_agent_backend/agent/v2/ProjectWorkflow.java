@@ -196,7 +196,13 @@ class ProjectWorkflow {
         var input=request.deepCopy();
         if(!input.hasNonNull("requestId")) input.put("requestId",required(input,"clientTurnId"));
         var receipt=store.once(owner,"chat",input,()->decideTurn(owner,input));
-        if(input.hasNonNull("contextRef")) selections.resolve(owner,store.read(owner,required(input,"projectId"),false),input.get("contextRef"));
+        if(input.hasNonNull("contextRef")) {
+            var current=store.read(owner,required(input,"projectId"),false);
+            selections.verifyReferences(current,selections.resolve(owner,current,input.get("contextRef")),receipt);
+            if(store.db.queryForList("select session_id from project_session where owner_id=? and project_id=? and session_id=? and deleted=false",
+                    String.class,owner,required(input,"projectId"),required(receipt,"sessionId")).isEmpty())
+                throw new BusinessException(404,"会话不可用");
+        }
         attachments.verify(owner,input,receipt);
         return receipt;
     }
@@ -209,10 +215,23 @@ class ProjectWorkflow {
         long version=before.path("version").asLong();
         boolean unbound=!input.hasNonNull("projectId");
         long chatRev=unbound?general.revision(owner,input.path("sessionId").asText(""),false):version;
-        if(input.path("expectedVersion").asLong(chatRev)!=chatRev) throw stale(before);
+        if("ARCHIVED".equals(before.path("status").asText())) throw conflict("ARCHIVED","归档项目只读，请先恢复项目");
+        long requested=input.hasNonNull("expectedVersion")?input.path("expectedVersion").asLong(-1):chatRev;
+        if(requested!=chatRev) {
+            // START_UNIT may commit after the reader fetched the block but before its first question.
+            // Keep the original version for a second, locked check when the answer is saved.
+            if(unbound||!"ACTIVE".equals(before.path("status").asText())
+                    ||!input.path("expectedVersion").isIntegralNumber()
+                    ||input.at("/contextRef/unitRev").asLong(-1)!=before.path("planRev").asLong()
+                    ||input.hasNonNull("attachmentId")||!input.path("attachmentIds").isEmpty()
+                    ||!store.onlyStudySince(before,requested)) throw stale(before);
+        }
         store.enabled(before,"conversationV2");
-        if("ARCHIVED".equals(before.path("status").asText())) throw new BusinessException(409,"归档项目只读，请先恢复项目");
+
         guard.check(owner,input,input.at("/contextRef/unitId").asText(null));
+        boolean selectionTurn=input.hasNonNull("contextRef");
+        if(selectionTurn&&unbound) throw new BusinessException(422,"选区必须绑定学习项目");
+        if(selectionTurn&&!input.hasNonNull("sessionId")) before.remove(List.of("sessionId","history"));
         if(!input.hasNonNull("sessionId")&&before.has("sessionId")&&store.db.queryForList("""
                 select session_id from project_session where owner_id=? and project_id=? and session_id=? and deleted=false
                 """,String.class,owner,required(before,"projectId"),required(before,"sessionId")).isEmpty()) {
@@ -225,10 +244,12 @@ class ProjectWorkflow {
             var rows=store.db.queryForList("select coalesce(unit_id,'') from project_session where owner_id=? and project_id=? and session_id=? and deleted=false",
                     String.class,owner,pid,session);
             if(rows.isEmpty()) throw new BusinessException(404,"会话不可用");
+            if(selectionTurn&&rows.get(0).isEmpty())
+                throw conflict("SESSION_MISMATCH","请使用当前单元的答疑会话");
             if(!rows.get(0).isEmpty()) {
                 String actual=rows.get(0);
                 if(input.hasNonNull("contextRef")&&!actual.equals(input.at("/contextRef/unitId").asText()))
-                    throw new BusinessException(404,"选区不属于当前单元会话");
+                    throw conflict("SESSION_MISMATCH","选区不属于当前单元会话");
                 guard.check(owner,input,actual);
                 before.set("sessionUnit",UnitAuthor.unit(before,actual));
             }
@@ -245,6 +266,9 @@ class ProjectWorkflow {
             var day=StudyEvents.day(before,required(selection.get("unit"),"dayId"));
             if("IN_PROGRESS".equals(day.at("/assessment/status").asText())) throw new BusinessException(403,"请交卷后再进行相关答疑");
             context.set("selection",selection);
+            if(selection.at("/block/body").hasNonNull("materialId")
+                    ||content.matches("(?s).*(资料|课件|原文|原页|文档|上传的文件).*"))
+                context.set("referencePages",selections.references(before,selection));
         }
         var preview=attachments.inspect(owner,input,false);
         var guarded=ChatAttachments.context(input,preview,context);
@@ -276,7 +300,24 @@ class ProjectWorkflow {
             throw new BusinessException(422,"请说明选区中的具体疑问");
         if(unbound&&"answer".equals(decision.path("action").asText()))
             return general.save(owner,session,chatRev,input,preview,requiredText(decision,"answer",24000));
-        return store.mutate(owner,"chat",input,version,p->{
+        java.util.function.Consumer<ObjectNode> checkStudy=null;
+        if(input.hasNonNull("contextRef")&&preview==null&&"ACTIVE".equals(before.path("status").asText())
+                &&"answer".equals(decision.path("action").asText())&&!decision.has("proposedPatch")) {
+            checkStudy=current->{
+                if(!"ACTIVE".equals(current.path("status").asText())||!current.path("planRev").equals(before.path("planRev")))
+                    throw stale(current);
+                var selected=selections.resolve(owner,current,input.get("contextRef"));
+                if(!selected.path("block").equals(context.at("/selection/block"))) throw stale(current);
+                guard.check(owner,input,required(selected.get("unit"),"unitId"));
+                var d=StudyEvents.day(current,required(selected.get("unit"),"dayId"));
+                if("IN_PROGRESS".equals(d.at("/assessment/status").asText()))
+                    throw new BusinessException(403,"请交卷后再进行相关答疑");
+            };
+        }
+        return store.mutate(owner,"chat",input,unbound?version:requested,checkStudy,p->{
+            // Keep project-level history independent of the reader's transient session.
+            var projectSession=p.get("sessionId");
+            var projectHistory=p.get("history");
             if(unbound&&!session.isEmpty()) general.bind(owner,session,chatRev,p);
             if(!session.isEmpty()) {
                 p.put("sessionId",session);
@@ -286,11 +327,16 @@ class ProjectWorkflow {
             if(!p.has("sessionId")) {
                 p.put("sessionId",id());
                 store.db.update("""
-                    insert into project_session(session_id,project_id,owner_id,scope,title,updated)
-                    values(?,?,?,'project','学习对话',utc_timestamp(6))
-                    """,required(p,"sessionId"),required(p,"projectId"),owner);
+                    insert into project_session(session_id,project_id,owner_id,scope,unit_id,title,updated)
+                    values(?,?,?,?,?,'学习对话',utc_timestamp(6))
+                    """,required(p,"sessionId"),required(p,"projectId"),owner,selectionTurn?"unit":"project",
+                        selectionTurn?required(input.get("contextRef"),"unitId"):null);
             }
             var result=apply(p,decision,input);
+            if(context.has("referencePages")) {
+                result.put("referenceDigest",hash(context.get("referencePages")));
+                selections.verifyReferences(p,context.get("selection"),result);
+            }
             var history=p.withArray("history");
             history.addObject().put("id",required(input,"requestId")).put("user",content).put("assistant",result.path("message").asText());
             String sid=required(p,"sessionId");
@@ -301,12 +347,26 @@ class ProjectWorkflow {
             turn.put("action",result.path("action").asText());
             if(decision.hasNonNull("topicId")) turn.set("topicId",decision.get("topicId"));
             if(p.has("pending")&&!result.has("proposedPatch")) turn.set("pendingHash",p.at("/pending/contentHash"));
+            if(result.has("referenceDigest")) turn.set("referenceDigest",result.get("referenceDigest"));
             if(input.has("contextRef")) turn.set("contextRef",input.get("contextRef"));
             store.db.update("insert into project_turn values(?,?,?,?,?,?)",owner,required(p,"projectId"),sid,
                     required(input,"requestId"),p.get("version").asLong()+p.path("turnOffsets").path(sid).asLong(),turn.toString());
             if(history.size()>6) history.remove(0);
-            return result.put("sessionId",required(p,"sessionId"));
+            if(selectionTurn) {
+                p.remove(List.of("sessionId","history"));
+                if(projectSession!=null) p.set("sessionId",projectSession);
+                if(projectHistory!=null) p.set("history",projectHistory);
+            }
+            return result.put("sessionId",sid);
         });
+    }
+
+    static int explicitUnitCount(String request) {
+        var m=java.util.regex.Pattern.compile("(?:^|[，。；,;])(?:请|希望|今天|当天|课程|学习|计划|共|只|要|将课程|安排)*(?:分成|分为|分|安排|改为)([一二两12])个?(?:学习|教学)?单元(?![吗？?])")
+                .matcher(request.replaceAll("\\s+",""));
+        if(!m.find()) return 0;
+        int n="一1".contains(m.group(1))?1:2;
+        return m.find()?0:n;
     }
 
     private ObjectNode apply(ObjectNode p,ObjectNode d,ObjectNode input) {
@@ -380,6 +440,11 @@ class ProjectWorkflow {
                     &&prior.path("kind").equals(clean.path("kind"))) facts.put(fid,prior);
             else facts.put(fid,clean);
         }
+        int units=explicitUnitCount(input.path("content").asText());
+        if(units>0&&d.path("calendar").path("days").asInt(p.at("/calendar/days").asInt())==1)
+            facts.put("unitCount",obj().put("factId","unitCount").put("label","当天学习单元数")
+                    .put("typedValue",String.valueOf(units)).put("kind","stated").put("impact","按指定数量安排当天教学单元")
+                    .put("sourceRef",required(input,"requestId")));
         boolean progress=!original.equals(facts)||d.hasNonNull("calendar")&&!d.get("calendar").equals(p.get("calendar"))
                 ||d.hasNonNull("title")&&!d.get("title").equals(p.get("title"));
         if(progress) p.remove("pending");

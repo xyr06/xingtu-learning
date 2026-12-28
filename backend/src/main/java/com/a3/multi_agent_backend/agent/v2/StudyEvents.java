@@ -24,7 +24,9 @@ class StudyEvents {
     ObjectNode apply(String user,ObjectNode input) {
         if(!input.hasNonNull("requestId")) input.put("requestId",required(input,"eventId"));
         var p=store.read(user,required(input,"projectId"),false);
-        return store.mutate(user,"study",input,input.path("expectedVersion").asLong(p.get("version").asLong()),state->{
+        return store.mutate(user,"study",input,input.path("expectedVersion").asLong(p.get("version").asLong()),current->{
+            if(!current.path("planRev").equals(p.path("planRev"))) throw stale(current);
+        },state->{
             if(!"ACTIVE".equals(state.path("status").asText())) throw stale(state);
             var d=day(state,required(input,"dayId"));
             boolean wasComplete="COMPLETED".equals(d.path("status").asText());

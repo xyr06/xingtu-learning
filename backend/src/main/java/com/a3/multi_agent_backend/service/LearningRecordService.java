@@ -17,6 +17,8 @@ public interface LearningRecordService {
 
     List<Map<String, Object>> listMistakeRecords(LocalDate date);
 
+    List<Map<String, Object>> listMistakeRecords(LocalDate date, List<String> ids);
+
     Map<String, Object> createMistakeRecord(MistakeRecordSaveDTO dto);
 
     Map<String, Object> reviewMistakeRecord(String mistakeId);

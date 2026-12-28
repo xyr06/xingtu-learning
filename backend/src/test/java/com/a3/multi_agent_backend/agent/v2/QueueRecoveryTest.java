@@ -57,7 +57,10 @@ class QueueRecoveryTest {
 
     @Autowired UnitAuthor author;
 
-    @Test void masteryChangeDuringWritingRequiresFreshLesson() {
+    @Test void masteryChangeDuringWritingRequiresFreshLesson() { writeLesson(false); }
+    @Test void concurrentRetryOfFailedLesson() { writeLesson(true); }
+
+    private void writeLesson(boolean retry) {
         String user=id(),uid=id();
         var initial=store.mutate(user,"chat",obj().put("requestId",id()),0,p->{
             p.put("title","统计入门").put("status","ACTIVE").put("planRev",1);
@@ -68,6 +71,7 @@ class QueueRecoveryTest {
         });
         String pid=required(initial,"projectId"),job=required(initial,"job");
         var changed=new java.util.concurrent.atomic.AtomicBoolean();
+        var malformed=new java.util.concurrent.atomic.AtomicInteger();
         org.mockito.Mockito.when(models.json(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyList())).thenAnswer(call->{
             if(call.<String>getArgument(1).contains("approved")) {
@@ -77,7 +81,8 @@ class QueueRecoveryTest {
                 for(int i=0;i<6;i++) marks.add(2);
                 return verdict;
             }
-            if(changed.compareAndSet(false,true)) store.mutate(user,"study",obj().put("projectId",pid).put("requestId",id()),1,p->{
+            if(retry&&malformed.getAndIncrement()<2) return null;
+            if(!retry&&changed.compareAndSet(false,true)) store.mutate(user,"study",obj().put("projectId",pid).put("requestId",id()),1,p->{
                 p.putObject("mastery").put("n","REVIEW");
                 return obj();
             });
@@ -87,6 +92,33 @@ class QueueRecoveryTest {
                     .putObject("body").put("text","教学内容"+i);
             return lesson;
         });
+        if(retry) {
+            store.db.update("update generation_outbox set state='FAILED', attempts=3 where id=?",job);
+            var expected=obj().put("revision",1).put("manualRetries",0);
+            assertThrows(BusinessException.class,()->controller.retryJob(id(),job,expected));
+            assertThrows(BusinessException.class,()->controller.retryJob(user,job,expected.deepCopy().put("revision",2)));
+            Runnable run=()->{
+                assertEquals(1,controller.retryJob(user,job,expected).path("manualRetries").asInt());
+                queue.consume(pid);
+            };
+            var first=java.util.concurrent.CompletableFuture.runAsync(run);
+            var second=java.util.concurrent.CompletableFuture.runAsync(run);
+            java.util.concurrent.CompletableFuture.allOf(first,second).join();
+            var ready=controller.snapshot(user,job);
+            assertEquals("READY",required(ready,"state"));
+            assertEquals(4,ready.path("attempts").asInt());
+            assertFalse(ready.has("diagnostics"));
+            assertEquals(3,malformed.get());
+            assertTrue(store.db.queryForObject("select payload from generation_outbox where id=?",String.class,job).contains("INVALID_JSON"));
+            assertEquals(1,store.db.queryForObject("select count(*) from lesson_snapshot where unit_id=?",Integer.class,uid));
+            store.db.update("update generation_outbox set state='FAILED',payload=json_set(payload,'$.manualRetries',2) where id=?",job);
+            assertFalse(controller.retryJob(user,job).path("canRetry").asBoolean());
+            assertEquals("FAILED",required(controller.snapshot(user,job),"state"));
+            store.db.update("update generation_outbox set input_rev=0 where id=?",job);
+            assertEquals("STALE",required(controller.snapshot(user,job),"state"));
+            assertThrows(BusinessException.class,()->controller.retryJob(user,job));
+            return;
+        }
         queue.consume(pid);
         assertTrue(changed.get());
         assertEquals("PENDING",store.db.queryForObject("select state from generation_outbox where id=?",String.class,job));

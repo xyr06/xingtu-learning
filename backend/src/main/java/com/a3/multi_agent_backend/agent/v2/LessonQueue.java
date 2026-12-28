@@ -23,7 +23,7 @@ class LessonQueue {
         this.designer=designer;
         this.author=author;
     }
-    record Job(String id,String owner,String project,long rev,ObjectNode payload,int attempt) {}
+    record Job(String id,String owner,String project,long rev,ObjectNode payload,int attempt,long waitMs) {}
 
     private final java.util.concurrent.ExecutorService workers=java.util.concurrent.Executors.newFixedThreadPool(2,r->{
         var t=new Thread(r,"xingtu-lesson");
@@ -52,13 +52,13 @@ class LessonQueue {
         if(store.readOnly()) return;
         Job job=store.tx.execute(tx->{
             var jobs=store.db.query("""
-                select o.id,p.owner_id,p.id,o.input_rev,o.payload,o.attempts
+                select o.id,p.owner_id,p.id,o.input_rev,o.payload,o.attempts,greatest(0,timestampdiff(microsecond,if(o.state='RUNNING',o.lease_until,o.next_at),utc_timestamp(6)) div 1000)
                 from generation_outbox o join learning_project p on p.id=o.project_id
                 where (? is null or p.id=?) and p.status not in ('PAUSED','ARCHIVED') and
                 ((o.state='PENDING' and o.next_at<=utc_timestamp(6)) or (o.state='RUNNING' and o.lease_until<utc_timestamp(6)))
                 order by o.priority,o.next_at,o.id limit 1 for update skip locked
                 """,(rs,i)->new Job(rs.getString(1),rs.getString(2),rs.getString(3),rs.getLong(4),
-                        store.parse(rs.getString(5)),rs.getInt(6)+1),project,project);
+                        store.parse(rs.getString(5)),rs.getInt(6)+1,rs.getLong(7)),project,project);
             if(jobs.isEmpty()) return null;
             var j=jobs.get(0);
             store.db.update("update generation_outbox set state='RUNNING',attempts=?,lease_until=utc_timestamp(6)+interval 5 minute where id=?",
@@ -68,10 +68,14 @@ class LessonQueue {
         if(job==null) return;
         String kind=required(job.payload,"kind");
         long start=System.nanoTime();
+        var trace=new LessonTrace(kind.equals("lesson")?job.payload.withArray("diagnostics"):obj().arrayNode(),job.attempt);
+        if(kind.equals("lesson")) job.payload.withArray("diagnostics").addObject()
+                .put("attempt",job.attempt).put("draft",0).put("stage","QUEUE").put("code","OK").put("ms",job.waitMs);
         try {
             var p=store.read(job.owner,job.project,false);
             if(deferPaused(job,p)) return;
             if(!valid(job,p,kind)) {finish(job,"STALE");return;}
+            if(kind.equals("lesson")) trace.begin(0,"INPUT");
             var lessonInput=kind.equals("lesson")?author.inputs(p,required(job.payload,"unitId")):null;
             var pathRegions=kind.equals("path")?designer.evidence.regions(p):null;
             var product=switch(kind) {
@@ -107,9 +111,10 @@ class LessonQueue {
                             and other.status not in ('PAUSED','ARCHIVED')
                             """,job.id,job.attempt)==1) throw new YieldPlan();
                 });
-                case "lesson" -> author.write(lessonInput);
+                case "lesson" -> author.write(lessonInput,trace);
                 default -> throw new IllegalArgumentException();
             };
+            trace.end("OK");
             store.tx.executeWithoutResult(tx->{
                 var current=store.read(job.owner,job.project,true);
                 if(deferPaused(job,current)) return;
@@ -144,7 +149,8 @@ class LessonQueue {
             org.slf4j.LoggerFactory.getLogger(getClass()).info("Plan checkpoint yielded days={}",job.payload.path("days").size());
         } catch(RuntimeException failure) {
             if(deferPaused(job,store.read(job.owner,job.project,false))) return;
-            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Project job {} failed: {}",job.id,failure instanceof BusinessException b?kind+" code="+b.getCode()+" cause="+category(b)+" reason="+reason(b):failure.getClass().getSimpleName());
+            trace.end(failure instanceof BusinessException b?"HTTP_"+b.getCode():"EXCEPTION");
+            org.slf4j.LoggerFactory.getLogger(getClass()).warn("Project job {} failed: {}",job.id,failure instanceof BusinessException b?kind+" code="+b.getCode()+" cause="+category(b):failure.getClass().getSimpleName());
             finish(job,failures(job)<3?"PENDING":"FAILED");
         } finally {
             org.slf4j.LoggerFactory.getLogger(getClass()).info("R3job kind={} attempt={} elapsedMs={} completedDays={}",
@@ -184,8 +190,8 @@ class LessonQueue {
     }
     private int finish(Job j,String state) {
         return store.db.update("""
-            update generation_outbox set state=?,lease_until=null,next_at=timestampadd(second,?,utc_timestamp(6))
+            update generation_outbox set state=?,payload=if(payload->>'$.kind'='lesson',cast(? as json),payload),lease_until=null,next_at=timestampadd(second,?,utc_timestamp(6))
             where id=? and attempts=? and state='RUNNING' and lease_until>utc_timestamp(6)
-            """,state,10*Math.min(3,failures(j))*Math.min(3,failures(j)),j.id,j.attempt);
+            """,state,j.payload.toString(),10*Math.min(3,failures(j))*Math.min(3,failures(j)),j.id,j.attempt);
     }
 }

@@ -404,7 +404,7 @@
 	} from '@dcloudio/uni-app';
 	import { isDevMockMode } from '@/utils/dataSource.js';
 	import { sumMinutes, formatMonthDay } from '@/utils/format.js';
-	import { getToday, getDay } from '@/api/v2/index.js';
+	import { getToday, getDay, getV2Practice } from '@/api/v2/index.js';
     import { openDay, openPath, openUnit, openReport } from '@/utils/nav.js';
 	import { OLS_DAY_META } from '@/api/v2/mock/lesson-ols.js';
 	import { MOCK_ARTICLES } from '@/api/v2/mock/projects.js';
@@ -515,6 +515,22 @@ import AppLoadingState from '@/components/AppLoadingState.vue';
 		const completedIndexes = tasks
 			.map((t, idx) => (t.status === 'COMPLETED' ? idx : -1))
 			.filter(idx => idx >= 0);
+		let resolvedAssessStatus = day?.assessment?.status || '';
+		let assessGradingStatus = String(day?.assessment?.gradingStatus || '').toUpperCase();
+		let assessCanRetry = day?.assessment?.canRetry;
+		if (day?.assessment?.practiceId && (resolvedAssessStatus === 'IN_PROGRESS' || resolvedAssessStatus === 'REVIEW_PENDING' || !assessGradingStatus)) {
+			try {
+				const pDoc = await getV2Practice(day.assessment.practiceId);
+				if (pDoc) {
+					assessGradingStatus = String(pDoc.gradingStatus || '').toUpperCase();
+					assessCanRetry = Boolean(pDoc.canRetry);
+					if (pDoc.state === 'GRADED') resolvedAssessStatus = 'GRADED';
+				}
+			} catch (_) {}
+		}
+		if (assessGradingStatus === 'REVIEW_PENDING') {
+			resolvedAssessStatus = assessCanRetry ? 'REVIEW_PENDING_RETRY' : 'REVIEW_PENDING_EXHAUSTED';
+		}
 		return {
 			_source: 'v2',
 			_loadError: loadError,
@@ -535,7 +551,7 @@ import AppLoadingState from '@/components/AppLoadingState.vue';
 				estimatedMinutes: Number(day?.minutes ?? day?.minutesPlanned ?? p.todayMinutesPlanned ?? 0),
 				actualMinutes: Number(day?.minutesDone ?? p.todayMinutesDone ?? 0),
 				actualSeconds: Number(day?.secondsDone ?? p.todaySecondsDone ?? 0),
-				assessmentStatus: day?.assessment?.status || '',
+				assessmentStatus: resolvedAssessStatus,
 				completedTaskIndexes: completedIndexes,
 				tasks
 			}
@@ -643,6 +659,9 @@ import AppLoadingState from '@/components/AppLoadingState.vue';
 	const assessmentStatusLabel = (status) => ({
 		GRADED: '已判分',
 		SKIPPED: '未检测（已跳过）',
+		REVIEW_PENDING: '待复核',
+		REVIEW_PENDING_RETRY: '待复核（可重评）',
+		REVIEW_PENDING_EXHAUSTED: '待复核（次数已用尽）',
 		IN_PROGRESS: '作答中',
 		PENDING: '待检测'
 	}[status] || '待检测');

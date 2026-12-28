@@ -10,10 +10,18 @@
 		</XtTopBar>
 
 		<view v-if="loading" class="unit-main"><text>正在准备教学内容并核验例题，可以暂时返回，稍后继续。</text><XtState kind="skeleton" /></view>
-		<XtState v-else-if="errorMsg" kind="error" :desc="errorMsg" primary-label="重试" @primary="loadInitialUnit" />
+		<XtState
+			v-else-if="errorMsg"
+			kind="error"
+			:desc="errorMsg"
+			:primary-label="(unitMissingFromDay || (prepFailure?.scope === 'initial' && prepFailure?.canRetry === false)) ? '返回今日概览' : '重试'"
+			:secondary-label="(!unitMissingFromDay && !(prepFailure?.scope === 'initial' && prepFailure?.canRetry === false)) ? '返回今日概览' : ''"
+			@primary="(unitMissingFromDay || (prepFailure?.scope === 'initial' && prepFailure?.canRetry === false)) ? goBackToDay() : loadInitialUnit({ manualRetry: true })"
+			@secondary="goBackToDay"
+		/>
 
 		<template v-else-if="loadedUnits.length">
-			<view class="unit-main">
+			<view class="unit-main" :class="{ 'is-dark': readerPrefs.theme === 'dark' }">
 				<!-- 轻量计时与补录时间条 -->
 				<view class="timer-bar">
 					<view class="timer-bar__left">
@@ -57,7 +65,10 @@
 							:project-id="u.projectId"
 							:day-id="u.dayId"
 							:unit-id="u.unitId"
+							:material-map="materialMetaMap"
+							:duplicate-file-names="duplicateFileNameSet(u)"
 							:folded-check="isVerificationBlock(u.blocks, bIdx)"
+							:check-ordinal="verificationOrdinal(u.blocks, bIdx)"
 							:practice-submitted="Boolean(practiceSubmittedMap[u.unitId])"
 							@ask="p => onOpenAsk({ ...p, unitId: u.unitId, projectId: u.projectId })"
 							@open-source="p => onOpenSource({ ...p, unitId: u.unitId, projectId: u.projectId })"
@@ -77,9 +88,40 @@
 							<view class="next-boundary__copy">
 								<text class="t-caption">下一单元</text>
 								<text class="t-section">{{ u.next.title }}</text>
-								<text class="t-meta t-num">预计 {{ u.next.minutes }} 分钟</text>
+								<text v-if="u.next.minutes > 0" class="t-meta t-num">预计 {{ u.next.minutes }} 分钟</text>
 							</view>
-							<XtButton variant="secondary" :loading="loadingNext" label="翻页进入下一单元 →" @click="appendNextUnit(u.next.unitId)" />
+							<view
+								v-if="prepFailure && prepFailure.scope === 'next' && prepFailure.unitId === u.next.unitId"
+								class="next-prep-error"
+							>
+								<text class="t-caption next-prep-error__text">{{ prepFailure.message }}</text>
+								<view class="next-prep-error__actions">
+									<XtButton
+										v-if="prepFailure.canRetry"
+										variant="primary"
+										:loading="loadingNext"
+										:disabled="loadingNext || prepRetrying"
+										loading-text="重试生成中…"
+										label="重试生成下一单元"
+										@click="retryNextUnit(u.next.unitId)"
+									/>
+									<XtButton
+										v-else
+										variant="secondary"
+										label="返回今日概览"
+										@click="goBackToDay"
+									/>
+								</view>
+							</view>
+							<XtButton
+								v-else
+								variant="secondary"
+								:loading="loadingNext"
+								:disabled="loadingNext"
+								loading-text="准备下一单元…"
+								label="翻页进入下一单元 →"
+								@click="appendNextUnit(u.next.unitId)"
+							/>
 						</view>
 					</view>
 				</view>
@@ -301,11 +343,15 @@
 		<AskSheet
 			v-model="askOpen"
 			:project-id="askContext.projectId || currentUnit?.projectId || ''"
+			:day-id="askContext.dayId || currentUnit?.dayId || ''"
 			:unit-id="askContext.unitId || currentUnit?.unitId || ''"
+			:unit-rev="currentUnit?.planRev || currentUnit?.revision || ''"
+			:project-version="projectVersion"
 			:block-id="askContext.blockId"
 			:selected-cell="askContext.selectedCell"
 			:quote="askContext.quote"
 			:default-question="askContext.defaultQuestion"
+			@context-refreshed="onAskContextRefreshed"
 		/>
 	</XtPage>
 </template>
@@ -321,7 +367,8 @@ import XtState from '@/components/xt/XtState.vue';
 import XtSheet from '@/components/xt/XtSheet.vue';
 import UnitBlockRenderer from '@/components/reader/UnitBlockRenderer.vue';
 import AskSheet from '@/components/reader/AskSheet.vue';
-import { getUnit, postStudyEvent, prepareUnit, getJob, retryJob, getDay } from '@/api/v2/index.js';
+import { getUnit, postStudyEvent, prepareUnit, getJob, retryJob, getDay, getProject } from '@/api/v2/index.js';
+import { onAccountScopeReset } from '@/utils/accountScope.js';
 import { isDevMockMode } from '@/utils/dataSource.js';
 import { useReaderPrefs } from '@/utils/theme.js';
 import { openSource, openDay, goBackOr } from '@/utils/nav.js';
@@ -334,8 +381,79 @@ const loading = ref(true);
 const loadingNext = ref(false);
 const pageTurnPhase = ref(''); // '' | 'turn-out' | 'turn-in'
 const errorMsg = ref('');
+const unitMissingFromDay = ref(false);
+const prepFailure = ref(null);
+const prepRetrying = ref(false);
+const projectVersion = ref(null);
 const unitStatusMap = reactive({});
 const practiceSubmittedMap = reactive({});
+const materialMetaMap = ref({});
+let loadedMaterialProjectId = '';
+
+function currentAccountKey() {
+	try {
+		return `${uni.getStorageSync('userId') || ''}:${uni.getStorageSync('token') || ''}`;
+	} catch (_) {
+		return '';
+	}
+}
+
+onAccountScopeReset(() => {
+	materialMetaMap.value = {};
+	loadedMaterialProjectId = '';
+	prepFailure.value = null;
+	prepRetrying.value = false;
+	projectVersion.value = null;
+	loadedUnits.value = [];
+	errorMsg.value = '';
+	activeTimerUnit = null;
+	startedAt = 0;
+	pendingEventIds.clear();
+});
+
+function goBackToDay() {
+	const pid = routeOptions.value?.projectId || currentUnit.value?.projectId || '';
+	const did = routeOptions.value?.dayId || currentUnit.value?.dayId || '';
+	const stack = getCurrentPages();
+	if (stack[stack.length - 2]?.route === 'pages/profile/study-day') {
+		uni.navigateBack();
+		return;
+	}
+	if (pid && did) {
+		openDay({ projectId: pid, dayId: did });
+		return;
+	}
+	goBackOr(() => uni.switchTab({ url: '/pages/learn/index' }));
+}
+
+async function loadMaterialMeta(projectId, unit) {
+	if (!projectId || unit?.__sample) return;
+	const hasRefs = Boolean(
+		(Array.isArray(unit?.materialIds) && unit.materialIds.length)
+		|| (Array.isArray(unit?.blocks) && unit.blocks.some(b => b?.body?.materialId))
+	);
+	if (!hasRefs) return;
+	if (loadedMaterialProjectId === projectId && Object.keys(materialMetaMap.value).length) return;
+	try {
+		const proj = await getProject(projectId, routeOptions.value);
+		if (proj?.version !== undefined && proj?.version !== null && Number.isFinite(Number(proj.version))) {
+			projectVersion.value = Number(proj.version);
+		}
+		const mats = Array.isArray(proj?.materials) ? proj.materials : [];
+		const nextMap = { ...materialMetaMap.value };
+		for (const m of mats) {
+			const id = String(m?.sourceId || m?.materialId || m?.id || '').trim();
+			if (!id) continue;
+			nextMap[id] = {
+				title: String(m?.title || m?.fileName || m?.originalName || m?.name || '').trim(),
+				materialVersion: String(m?.materialVersion || m?.version || '').trim(),
+				fileRev: String(m?.fileRev || m?.version || '').trim()
+			};
+		}
+		materialMetaMap.value = nextMap;
+		loadedMaterialProjectId = projectId;
+	} catch (_) {}
+}
 
 const tocOpen = ref(false);
 const tocDragging = ref(false);
@@ -402,18 +520,50 @@ function onTocMouseDown(e) {
 }
 const readerToolsOpen = ref(false);
 const askOpen = ref(false);
-const askContext = ref({ projectId: '', unitId: '', blockId: '', selectedCell: '', quote: '', defaultQuestion: '' });
+const askContext = ref({ projectId: '', dayId: '', unitId: '', blockId: '', selectedCell: '', quote: '', defaultQuestion: '' });
 const activeBlockId = ref('');
 
 function isVerificationBlock(blocks, idx) {
-	if (!Array.isArray(blocks) || idx <= 0) return false;
+	if (!Array.isArray(blocks) || idx < 0 || idx >= blocks.length) return false;
 	const cur = blocks[idx];
-	const prev = blocks[idx - 1];
-	if (!cur || cur.type !== 'paragraph') return false;
+	if (!cur) return false;
 	if (cur.body?.collapsed === true || Boolean(cur.body?.checkFor)) return true;
+	if (cur.type !== 'paragraph') return false;
+	const prev = idx > 0 ? blocks[idx - 1] : null;
 	if (prev?.type === 'practice') return true;
 	const txt = String(cur.body?.text || '').trim();
-	return /^(?:【?核对】?|参考核对|核对参考)\s*[：:]/.test(txt);
+	return /^(?:【?核对】?|参考核对|核对参考|参考答案|做完再核对)\s*[：: ]?/.test(txt);
+}
+
+function duplicateFileNameSet(u) {
+	const ownersByName = new Map();
+	const register = (name, id) => {
+		const n = String(name || '').trim();
+		const m = String(id || '').trim();
+		if (!n || !m) return;
+		if (!ownersByName.has(n)) ownersByName.set(n, new Set());
+		ownersByName.get(n).add(m);
+	};
+	for (const [mid, meta] of Object.entries(materialMetaMap.value || {})) {
+		register(meta?.title, mid);
+	}
+	for (const blk of (u?.blocks || [])) {
+		register(blk?.body?.fileName || blk?.body?.sourceFile || blk?.body?.materialTitle, blk?.body?.materialId);
+	}
+	const dups = [];
+	for (const [name, set] of ownersByName.entries()) {
+		if (set.size > 1) dups.push(name);
+	}
+	return dups;
+}
+
+function verificationOrdinal(blocks, idx) {
+	if (!isVerificationBlock(blocks, idx)) return 0;
+	let count = 0;
+	for (let i = 0; i <= idx; i++) {
+		if (isVerificationBlock(blocks, i)) count += 1;
+	}
+	return count;
 }
 
 // 滚动时轻收起底栏，向上滚动重新浮现
@@ -430,7 +580,30 @@ onPageScroll((e) => {
 const elapsedSeconds = ref(0);
 const timerPaused = ref(false);
 let visible = true, startedAt = 0, activeTimerUnit = null, lastFlushedEndMs = 0;
-onShow(() => { visible = true; });
+let pendingReturnScrollTop = -1;
+let pendingReturnBlockId = '';
+onShow(() => {
+	visible = true;
+	if (pendingReturnScrollTop >= 0 || pendingReturnBlockId) {
+		const targetTop = pendingReturnScrollTop;
+		const targetBlockId = pendingReturnBlockId;
+		pendingReturnScrollTop = -1;
+		pendingReturnBlockId = '';
+		nextTick(() => {
+			setTimeout(() => {
+				if (disposed) return;
+				if (targetTop > 0) {
+					const currentTop = typeof window !== 'undefined' ? Number(window.scrollY || window.pageYOffset || 0) : 0;
+					if (Math.abs(currentTop - targetTop) > 40) {
+						uni.pageScrollTo({ scrollTop: targetTop, duration: 0, fail: () => {} });
+					}
+				} else if (targetBlockId) {
+					uni.pageScrollTo({ selector: `#blk-${targetBlockId}`, duration: 0, fail: () => {} });
+				}
+			}, 90);
+		});
+	}
+});
 onHide(() => { visible = false; void flushTime(); });
 onBeforeUnmount(() => { void flushTime(); });
 function toggleTimer() {
@@ -500,7 +673,11 @@ const formattedElapsed = computed(() => {
 });
 
 const currentUnit = computed(() => loadedUnits.value[loadedUnits.value.length - 1] || null);
-const isLastUnitDone = computed(() => Boolean(currentUnit.value && unitStatusMap[currentUnit.value.unitId] === 'COMPLETED'));
+const isLastUnitDone = computed(() => {
+	const st = currentUnit.value ? unitStatusMap[currentUnit.value.unitId] : '';
+	return st === 'COMPLETED' || st === 'SKIPPED';
+});
+const bottomBusy = ref(false);
 
 const bottomPrimaryLabel = computed(() => {
 	if (!currentUnit.value) return '完成本单元';
@@ -511,15 +688,32 @@ const bottomPrimaryLabel = computed(() => {
 });
 
 const tocHeadings = computed(() => {
-	const list = [];
+	const headings = [];
+	const fallback = [];
 	for (const u of loadedUnits.value) {
-		for (const b of (u.blocks || [])) {
+		const blocks = Array.isArray(u.blocks) ? u.blocks : [];
+		let checkSeq = 0;
+		for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
+			const b = blocks[bIdx];
+			if (!b || !b.id) continue;
+			if (isVerificationBlock(blocks, bIdx)) {
+				checkSeq += 1;
+				const item = { id: b.id, text: `第 ${checkSeq} 题核对与错因`, isCheck: true };
+				headings.push(item);
+				fallback.push(item);
+				continue;
+			}
 			if (b.type === 'heading' && b.body?.text) {
-				list.push({ id: b.id, text: b.body.text });
+				headings.push({ id: b.id, text: b.body.text });
+			} else {
+				const raw = String(b.body?.title || b.body?.explain || b.body?.text || b.body?.caption || '').replace(/\s+/g, ' ').trim();
+				const label = raw ? raw.slice(0, 24) + (raw.length > 24 ? '…' : '') : (b.type === 'formula' ? '核心公式' : b.type === 'practice' ? '随堂练习' : '');
+				if (label) fallback.push({ id: b.id, text: label });
 			}
 		}
 	}
-	return list;
+	const hasRealHeading = headings.some(h => !h.isCheck);
+	return hasRealHeading ? headings : fallback.slice(0, 12);
 });
 
 function anchorStorageKey(unit) {
@@ -561,9 +755,277 @@ function getStableEventId(unitId, kind) {
 	return pendingEventIds.get(key);
 }
 
-let disposed=false, failedJob=null;
-onUnload(()=>{disposed=true});
-async function loadInitialUnit() {
+async function enrichUnitFromDay(unit) {
+	if (!unit || unit.__sample || !unit.projectId || !unit.dayId) return unit;
+	let day = await getDay({ projectId: unit.projectId, dayId: unit.dayId });
+	let list = Array.isArray(day?.units) ? day.units : [];
+	let idx = list.findIndex(u => u.unitId === unit.unitId);
+	if (idx < 0) {
+		day = await getDay({ projectId: unit.projectId, dayId: unit.dayId });
+		list = Array.isArray(day?.units) ? day.units : [];
+		idx = list.findIndex(u => u.unitId === unit.unitId);
+	}
+	if (idx >= 0) {
+		unitMissingFromDay.value = false;
+		unit.total = list.length;
+		unit.ordinal = unit.ordinal || (idx + 1);
+		unit.status = list[idx]?.status || unit.status;
+		for (const item of list) {
+			if (item?.unitId && item?.status) unitStatusMap[item.unitId] = item.status;
+		}
+		const nextItem = idx + 1 < list.length ? list[idx + 1] : null;
+		const nextMins = Number(nextItem?.minutes);
+		unit.next = nextItem?.unitId
+			? {
+				unitId: nextItem.unitId,
+				title: nextItem.title || '',
+				minutes: Number.isFinite(nextMins) && nextMins > 0 ? Math.round(nextMins) : null
+			}
+			: null;
+	} else {
+		unitMissingFromDay.value = true;
+		loadedUnits.value = [];
+		activeTimerUnit = null;
+		startedAt = 0;
+		const err = new Error('当前学习单元已不在今日安排中，请返回今日概览查看最新计划。');
+		err.unitMissingFromDay = true;
+		throw err;
+	}
+	return unit;
+}
+
+let disposed = false;
+let prepRequestSeq = 0;
+onUnload(() => { disposed = true; });
+
+function isUnitContentReady(unit, expectedUnitId) {
+	if (!unit || typeof unit !== 'object') return false;
+	if (expectedUnitId && unit.unitId && unit.unitId !== expectedUnitId) return false;
+	if (unit.__sample) return true;
+	return unit.generationState === 'READY' && Array.isArray(unit.blocks) && unit.blocks.length > 0;
+}
+
+async function ensureUnitPrepared({ unitId, projectId = '', scope = 'initial', manualRetry = false } = {}) {
+	const reqAccount = currentAccountKey();
+	const mySeq = ++prepRequestSeq;
+	const isStale = () => disposed || reqAccount !== currentAccountKey() || mySeq !== prepRequestSeq;
+	const prevFail = prepFailure.value;
+	const targetDayId = routeOptions.value.dayId || currentUnit.value?.dayId || '';
+	const dayMatches = !prevFail?.dayId || !targetDayId || prevFail.dayId === targetDayId;
+	const canRetryPrevJob = Boolean(
+		manualRetry
+		&& prevFail
+		&& prevFail.accountKey === reqAccount
+		&& prevFail.unitId === unitId
+		&& dayMatches
+		&& prevFail.canRetry
+		&& prevFail.jobId
+	);
+
+	const recordFailure = ({ metaUnit = null, jobId = '', canRetry = true, state = 'FAILED', revision = null, manualRetries = null, retryLimit = null, isStalePlan = false, message = '' } = {}) => {
+		const fallbackMsg = isStalePlan
+			? '学习计划已更新，请返回今日概览刷新最新计划。'
+			: (canRetry
+				? (scope === 'next' ? '下一单元教学内容未通过核验，当前阅读进度已保留，可点击重试。' : '教学内容未通过核验，请点击重试重新生成。')
+				: '该单元当前无法自动重试，请返回今日概览核对计划或资料状态。');
+		let finalMsg = String(message || '').trim() || fallbackMsg;
+		const parsedRetries = Number(manualRetries);
+		const parsedLimit = Number(retryLimit);
+		if (!isStalePlan && canRetry && Number.isFinite(parsedLimit) && parsedLimit > 0 && Number.isFinite(parsedRetries)) {
+			const remain = Math.max(0, parsedLimit - parsedRetries);
+			if (!finalMsg.includes('剩余') && remain > 0) {
+				finalMsg = `${finalMsg}（剩余可重试 ${remain} 次）`;
+			}
+		}
+		prepFailure.value = {
+			scope,
+			accountKey: reqAccount,
+			projectId: metaUnit?.projectId || projectId || routeOptions.value.projectId || '',
+			dayId: metaUnit?.dayId || targetDayId,
+			unitId,
+			title: metaUnit?.title || currentUnit.value?.next?.title || '',
+			version: metaUnit?.planRev ?? metaUnit?.version ?? null,
+			jobId: String(jobId || '').trim(),
+			state: String(state || 'FAILED').toUpperCase(),
+			revision: Number.isFinite(Number(revision)) ? Number(revision) : null,
+			manualRetries: Number.isFinite(parsedRetries) ? parsedRetries : null,
+			retryLimit: Number.isFinite(parsedLimit) ? parsedLimit : null,
+			isStalePlan: Boolean(isStalePlan),
+			canRetry: Boolean(canRetry && !isStalePlan),
+			message: finalMsg
+		};
+		const err = new Error(finalMsg);
+		err.isPrepFailure = true;
+		err.canRetry = Boolean(canRetry && !isStalePlan);
+		return err;
+	};
+
+	const pollJobUntilTerminal = async (jobId, metaUnit) => {
+		const maxPolls = 160;
+		for (let i = 0; i < maxPolls && !isStale(); i++) {
+			let progress;
+			try {
+				progress = await getJob(jobId);
+			} catch (e) {
+				if (isStale()) return { stale: true };
+				throw recordFailure({
+					metaUnit,
+					jobId,
+					state: 'FAILED',
+					revision: metaUnit?.revision ?? null,
+					manualRetries: metaUnit?.manualRetries ?? null,
+					retryLimit: metaUnit?.retryLimit ?? null,
+					canRetry: true,
+					message: e?.message || '网络连接异常，未能获取单元生成状态，请稍后重试。'
+				});
+			}
+			if (isStale()) return { stale: true };
+			const state = String(progress?.state || '').toUpperCase();
+			if (state === 'READY') {
+				return { ready: true, jobId: progress?.jobId || jobId };
+			}
+			if (state === 'STALE') {
+				throw recordFailure({
+					metaUnit,
+					jobId: progress?.jobId || jobId,
+					state: 'STALE',
+					revision: progress?.revision ?? null,
+					manualRetries: progress?.manualRetries ?? null,
+					retryLimit: progress?.retryLimit ?? null,
+					isStalePlan: true,
+					canRetry: false,
+					message: progress?.message || '学习计划已更新，请返回今日概览刷新最新计划。'
+				});
+			}
+			if (state === 'FAILED' || state === 'CANCELLED' || progress?.canRetry) {
+				const retryable = Boolean(progress?.canRetry);
+				const detail = progress?.error || progress?.reason || progress?.message || '';
+				throw recordFailure({
+					metaUnit,
+					jobId: progress?.jobId || jobId,
+					state: state || 'FAILED',
+					revision: progress?.revision ?? null,
+					manualRetries: progress?.manualRetries ?? null,
+					retryLimit: progress?.retryLimit ?? null,
+					canRetry: retryable,
+					message: detail
+				});
+			}
+			await new Promise(done => setTimeout(done, 1500));
+		}
+		if (isStale()) return { stale: true };
+		throw recordFailure({
+			metaUnit,
+			jobId,
+			state: 'FAILED',
+			revision: metaUnit?.revision ?? null,
+			manualRetries: metaUnit?.manualRetries ?? null,
+			retryLimit: metaUnit?.retryLimit ?? null,
+			canRetry: true,
+			message: scope === 'next' ? '下一单元准备耗时较长，请稍后点击重试。' : '教学内容准备超时，请稍后重试。'
+		});
+	};
+
+	let activeJobId = '';
+	let unit = null;
+
+	if (canRetryPrevJob) {
+		if (prepRetrying.value) return { stale: true };
+		prepRetrying.value = true;
+		try {
+			activeJobId = prevFail.jobId;
+			let retryRes = null;
+			try {
+				retryRes = await retryJob(activeJobId, {
+					revision: prevFail.revision,
+					manualRetries: prevFail.manualRetries
+				});
+			} catch (e) {
+				if (isStale()) return { stale: true };
+				const code = Number(e?.code || e?.statusCode || 0);
+				const nonRetryable = code === 400 || code === 403 || code === 404 || code === 409 || code === 422;
+				throw recordFailure({
+					metaUnit: prevFail,
+					jobId: activeJobId,
+					state: code === 409 ? 'STALE' : 'FAILED',
+					revision: prevFail.revision,
+					manualRetries: prevFail.manualRetries,
+					retryLimit: prevFail.retryLimit,
+					isStalePlan: code === 409,
+					canRetry: !nonRetryable,
+					message: e?.message || '重试生成任务失败，请稍后再试。'
+				});
+			}
+			if (isStale()) return { stale: true };
+			const retryState = String(retryRes?.state || '').toUpperCase();
+			if (retryState === 'STALE') {
+				throw recordFailure({
+					metaUnit: prevFail,
+					jobId: activeJobId,
+					state: 'STALE',
+					isStalePlan: true,
+					canRetry: false,
+					message: retryRes?.message || '学习计划已更新，请返回今日概览刷新最新计划。'
+				});
+			}
+			if (retryState !== 'READY') {
+				const retryMeta = {
+					...prevFail,
+					revision: retryRes?.revision ?? prevFail.revision,
+					manualRetries: retryRes?.manualRetries ?? prevFail.manualRetries,
+					retryLimit: retryRes?.retryLimit ?? prevFail.retryLimit
+				};
+				const polled = await pollJobUntilTerminal(activeJobId, retryMeta);
+				if (polled?.stale) return { stale: true };
+			}
+		} finally {
+			prepRetrying.value = false;
+		}
+		unit = await getUnit(unitId, routeOptions.value);
+	} else {
+		unit = await getUnit(unitId, routeOptions.value);
+		if (isStale()) return { stale: true };
+		if (!isUnitContentReady(unit, unitId)) {
+			const job = await prepareUnit({
+				projectId: unit?.projectId || projectId || routeOptions.value.projectId || '',
+				unitId,
+				unitRev: unit?.planRev ?? unit?.revision ?? currentUnit.value?.planRev
+			});
+			if (isStale()) return { stale: true };
+			activeJobId = String(job?.jobId || '').trim();
+			if (!activeJobId) {
+				throw recordFailure({
+					metaUnit: unit,
+					jobId: '',
+					canRetry: false,
+					message: '服务端未返回有效的单元准备任务编号，请返回今日概览重试。'
+				});
+			}
+			const polled = await pollJobUntilTerminal(activeJobId, unit);
+			if (polled?.stale) return { stale: true };
+			unit = await getUnit(unitId, routeOptions.value);
+		}
+	}
+
+	if (isStale()) return { stale: true };
+	if (!isUnitContentReady(unit, unitId)) {
+		throw recordFailure({
+			metaUnit: unit || prevFail,
+			jobId: activeJobId || prevFail?.jobId || '',
+			revision: prevFail?.revision ?? null,
+			manualRetries: prevFail?.manualRetries ?? null,
+			retryLimit: prevFail?.retryLimit ?? null,
+			canRetry: Boolean(activeJobId || prevFail?.canRetry),
+			message: scope === 'next' ? '下一单元内容尚未通过完整性校验，当前阅读进度已保留，请重试。' : '教学内容仍在准备中，请稍后重试。'
+		});
+	}
+
+	prepFailure.value = null;
+	return { ready: true, unit };
+}
+
+async function loadInitialUnit({ manualRetry = false } = {}) {
+	if (prepRetrying.value) return;
 	loading.value = true;
 	errorMsg.value = '';
 	try {
@@ -571,27 +1033,20 @@ async function loadInitialUnit() {
 		if (!id) {
 			throw new Error('缺少学习单元编号，请返回学习日重新选择。');
 		}
-		if(failedJob){await retryJob(failedJob);failedJob=null;}
-        let unit = await getUnit(id, routeOptions.value);
-        if(unit.generationState==='NOT_READY'){
-            const job=await prepareUnit({projectId:unit.projectId,unitId:id});
-            for(let i=0;i<100 && !disposed;i++){
-                const progress=await getJob(job.jobId);
-                if(progress.state==='READY')break;
-                if(progress.canRetry){failedJob=job.jobId;throw Error('教学内容未通过核验，请重试。');}
-                await new Promise(done=>setTimeout(done,3000));
-            }
-            if(disposed)return;
-            unit=await getUnit(id, routeOptions.value);
-            if(unit.generationState!=='READY')throw Error('教学内容仍在准备，请稍后重试。');
-        }
-		if(!unit.__sample){
-            const day=await getDay({projectId:unit.projectId,dayId:unit.dayId});
-            unit.total=day.units.length;
-            unit.status=day.units.find(u=>u.unitId===id)?.status;
-        }
-        loadedUnits.value = [unit];
-        activeTimerUnit = unit;
+		const prepared = await ensureUnitPrepared({
+			unitId: id,
+			projectId: routeOptions.value.projectId || '',
+			scope: 'initial',
+			manualRetry
+		});
+		if (prepared?.stale || !prepared?.unit) return;
+		const unit = prepared.unit;
+		unitMissingFromDay.value = false;
+		await enrichUnitFromDay(unit);
+		await loadMaterialMeta(unit.projectId, unit);
+		if (disposed) return;
+		loadedUnits.value = [unit];
+		activeTimerUnit = unit;
 		if (unit.status) unitStatusMap[unit.unitId] = unit.status;
 		activeBlockId.value = unit.blocks?.[0]?.id || '';
 		postStudyEvent(
@@ -647,46 +1102,47 @@ function changeLeading(ld) {
 	}
 }
 
-async function appendNextUnit(nextId) {
-	if (!nextId || loadingNext.value || currentUnit.value?.unitId === nextId) return;
+async function appendNextUnit(nextId, { manualRetry = false } = {}) {
+	if (!nextId || loadingNext.value || prepRetrying.value || currentUnit.value?.unitId === nextId) return;
+	const reqAccount = currentAccountKey();
+	const originUnitId = currentUnit.value?.unitId || '';
+	const originProjectId = currentUnit.value?.projectId || routeOptions.value.projectId || '';
 	loadingNext.value = true;
 	try {
 		await flushTime(activeTimerUnit || currentUnit.value);
-		let nextUnit = await getUnit(nextId, routeOptions.value);
-		if (nextUnit.generationState === 'NOT_READY') {
-			const job = await prepareUnit({ projectId: nextUnit.projectId, unitId: nextId });
-			for (let i = 0; i < 60 && !disposed; i++) {
-				const progress = await getJob(job.jobId);
-				if (progress.state === 'READY') break;
-				if (progress.canRetry) throw new Error('下一单元内容未通过核验，请稍后重试。');
-				await new Promise(done => setTimeout(done, 3000));
-			}
-			if (disposed) return;
-			nextUnit = await getUnit(nextId, routeOptions.value);
-			if (nextUnit.generationState !== 'READY') throw new Error('下一单元仍在准备中，请稍后再试。');
-		}
+		const prepared = await ensureUnitPrepared({
+			unitId: nextId,
+			projectId: originProjectId,
+			scope: 'next',
+			manualRetry
+		});
+		if (prepared?.stale || !prepared?.unit) return;
+		if (disposed || reqAccount !== currentAccountKey() || currentUnit.value?.unitId !== originUnitId) return;
+		const nextUnit = prepared.unit;
+		await enrichUnitFromDay(nextUnit);
+		await loadMaterialMeta(nextUnit.projectId, nextUnit);
+		if (disposed || reqAccount !== currentAccountKey() || currentUnit.value?.unitId !== originUnitId) return;
 		if (!nextUnit.__sample && !nextUnit.total && currentUnit.value?.total) {
 			nextUnit.total = currentUnit.value.total;
 		}
 		// 翻页动画：当前书页向左翻出 → 切换为新单元并回到顶部 → 新书页从右侧平滑翻入
 		pageTurnPhase.value = 'turn-out';
 		await new Promise(done => setTimeout(done, 220));
-		if (disposed) return;
+		if (disposed || reqAccount !== currentAccountKey() || currentUnit.value?.unitId !== originUnitId) return;
 		loadedUnits.value = [nextUnit];
 		activeTimerUnit = nextUnit;
 		if (nextUnit.status) unitStatusMap[nextUnit.unitId] = nextUnit.status;
 		const firstBlockId = nextUnit.blocks?.[0]?.id || '';
 		activeBlockId.value = firstBlockId;
-		if (askOpen.value) {
-			askContext.value = {
-				projectId: nextUnit.projectId,
-				unitId: nextUnit.unitId,
-				blockId: firstBlockId,
-				selectedCell: '',
-				quote: '',
-				defaultQuestion: ''
-			};
-		}
+		askContext.value = {
+			projectId: nextUnit.projectId,
+			dayId: nextUnit.dayId || '',
+			unitId: nextUnit.unitId,
+			blockId: firstBlockId,
+			selectedCell: '',
+			quote: '',
+			defaultQuestion: ''
+		};
 		bottomHidden.value = false;
 		tocOpen.value = false;
 		postStudyEvent(
@@ -704,10 +1160,32 @@ async function appendNextUnit(nextId) {
 		}, 320);
 	} catch (e) {
 		pageTurnPhase.value = '';
-		uni.showToast({ title: e?.message || '下一单元加载失败，请重试', icon: 'none' });
+		if (e?.unitMissingFromDay) {
+			errorMsg.value = e.message;
+			return;
+		}
+		if (!e?.isPrepFailure) {
+			prepFailure.value = {
+				scope: 'next',
+				accountKey: reqAccount,
+				projectId: originProjectId,
+				dayId: currentUnit.value?.dayId || routeOptions.value.dayId || '',
+				unitId: nextId,
+				title: currentUnit.value?.next?.title || '',
+				version: currentUnit.value?.planRev ?? currentUnit.value?.version ?? null,
+				jobId: prepFailure.value?.unitId === nextId ? (prepFailure.value?.jobId || '') : '',
+				canRetry: true,
+				message: e?.message || '下一单元加载失败，当前阅读进度已保留，请重试。'
+			};
+			uni.showToast({ title: e?.message || '下一单元加载失败，请重试', icon: 'none' });
+		}
 	} finally {
 		loadingNext.value = false;
 	}
+}
+
+function retryNextUnit(nextId) {
+	return appendNextUnit(nextId, { manualRetry: true });
 }
 
 async function markCompleted(u) {
@@ -719,6 +1197,11 @@ async function markCompleted(u) {
 		unitStatusMap[u.unitId] = 'COMPLETED';
 		uni.showToast({ title: '已完成本单元', icon: 'none' });
 	} catch (e) {
+		if (e?.code === 409 || e?.statusCode === 409) {
+			await enrichUnitFromDay(u).catch(() => {});
+			uni.showToast({ title: '单元状态已更新，已同步最新进度', icon: 'none' });
+			return;
+		}
 		if (prev !== undefined) unitStatusMap[u.unitId] = prev;
 		else delete unitStatusMap[u.unitId];
 		uni.showToast({ title: e?.message || '进度同步失败，请稍后重试', icon: 'none' });
@@ -734,6 +1217,11 @@ async function markSkipped(u) {
 		unitStatusMap[u.unitId] = 'SKIPPED';
 		uni.showToast({ title: '已标记跳过（不计入掌握）', icon: 'none' });
 	} catch (e) {
+		if (e?.code === 409 || e?.statusCode === 409) {
+			await enrichUnitFromDay(u).catch(() => {});
+			uni.showToast({ title: '单元状态已更新，已同步最新进度', icon: 'none' });
+			return;
+		}
 		if (prev !== undefined) unitStatusMap[u.unitId] = prev;
 		else delete unitStatusMap[u.unitId];
 		uni.showToast({ title: e?.message || '进度同步失败，请稍后重试', icon: 'none' });
@@ -742,18 +1230,31 @@ async function markSkipped(u) {
 
 async function handlePrimaryBottom() {
 	const u = currentUnit.value;
-	if (!u) return;
-	if (!isLastUnitDone.value) {
-		await flushTime();
-        await markCompleted(u);
-		return;
-	}
-	if (u.next) {
-		await appendNextUnit(u.next.unitId);
-	} else {
-		const stack=getCurrentPages();
-        if(stack[stack.length-2]?.route==='pages/profile/study-day')uni.navigateBack();
-        else openDay({ projectId: u.projectId, dayId: u.dayId });
+	if (!u || bottomBusy.value || loadingNext.value) return;
+	bottomBusy.value = true;
+	try {
+		if (!isLastUnitDone.value) {
+			await flushTime();
+			await markCompleted(u);
+			return;
+		}
+		if (u.next) {
+			if (prepFailure.value?.scope === 'next' && prepFailure.value.unitId === u.next.unitId) {
+				if (prepFailure.value.canRetry) {
+					await retryNextUnit(u.next.unitId);
+				} else {
+					uni.showToast({ title: prepFailure.value.message || '该单元暂不可重试，请返回今日概览', icon: 'none' });
+				}
+			} else {
+				await appendNextUnit(u.next.unitId);
+			}
+		} else {
+			const stack = getCurrentPages();
+			if (stack[stack.length - 2]?.route === 'pages/profile/study-day') uni.navigateBack();
+			else openDay({ projectId: u.projectId, dayId: u.dayId });
+		}
+	} finally {
+		bottomBusy.value = false;
 	}
 }
 
@@ -761,11 +1262,16 @@ function onOpenAsk(payload) {
 	if (payload?.blockId) saveAnchor(payload.blockId);
 	const targetUnit = loadedUnits.value.find(u => u.unitId === payload?.unitId) || currentUnit.value;
 	const targetBlockId = payload?.blockId || activeBlockId.value;
-	const targetBlock = targetUnit?.blocks?.find(b => b.id === targetBlockId);
-	const rawQuote = String(payload?.quote || '');
-	const blockText = String(targetBlock?.body?.text || targetBlock?.body?.title || targetBlock?.body?.caption || '');
+	const targetBlockIdx = Array.isArray(targetUnit?.blocks)
+		? targetUnit.blocks.findIndex(b => b.id === targetBlockId)
+		: -1;
+	const targetBlock = targetBlockIdx >= 0 ? targetUnit.blocks[targetBlockIdx] : null;
+	const isHiddenCheck = targetBlockIdx >= 0 && isVerificationBlock(targetUnit.blocks, targetBlockIdx) && !payload?.checkExpanded;
+	const rawQuote = isHiddenCheck ? '' : String(payload?.quote || '');
+	const blockText = isHiddenCheck ? '' : String(targetBlock?.body?.text || targetBlock?.body?.title || targetBlock?.body?.caption || '');
 	askContext.value = {
 		projectId: payload?.projectId || targetUnit?.projectId || '',
+		dayId: payload?.dayId || targetUnit?.dayId || '',
 		unitId: payload?.unitId || targetUnit?.unitId || '',
 		blockId: targetBlockId,
 		selectedCell: payload?.selectedCell || '',
@@ -775,12 +1281,49 @@ function onOpenAsk(payload) {
 	askOpen.value = true;
 }
 
+function onAskContextRefreshed(payload = {}) {
+	if (payload?.project?.version !== undefined && payload?.project?.version !== null && Number.isFinite(Number(payload.project.version))) {
+		projectVersion.value = Number(payload.project.version);
+	}
+	const cur = currentUnit.value;
+	const freshUnit = payload?.unit;
+	if (cur && freshUnit && freshUnit.unitId === cur.unitId && isUnitContentReady(freshUnit, cur.unitId)) {
+		const mergedUnit = {
+			...cur,
+			...freshUnit,
+			total: cur.total,
+			ordinal: cur.ordinal,
+			next: cur.next
+		};
+		loadedUnits.value = [mergedUnit];
+		activeTimerUnit = mergedUnit;
+	} else if (cur && payload?.day?.planRev) {
+		cur.planRev = payload.day.planRev;
+	}
+	if (payload?.clearSelection) {
+		const fallbackBlockId = currentUnit.value?.blocks?.[0]?.id || '';
+		askContext.value = {
+			...askContext.value,
+			blockId: fallbackBlockId,
+			selectedCell: '',
+			quote: ''
+		};
+	}
+}
+
 function onOpenSource(payload) {
 	if (payload?.blockId) saveAnchor(payload.blockId);
+	const currentWinTop = typeof window !== 'undefined' ? Number(window.scrollY || window.pageYOffset || 0) : 0;
+	pendingReturnScrollTop = Math.max(lastScrollTop, currentWinTop);
+	pendingReturnBlockId = payload?.blockId || activeBlockId.value || '';
 	openSource({
 		materialId: payload.materialId,
+		fileRev: payload.fileRev,
 		page: payload.page,
 		label: payload.label,
+		region: payload.region,
+		quote: payload.quote,
+		version: payload.version,
 		projectId: payload.projectId || currentUnit.value?.projectId,
 		unitId: payload.unitId || currentUnit.value?.unitId,
 		blockId: payload.blockId
@@ -1056,6 +1599,29 @@ function handleBack() {
 	transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease;
 }
 
+.unit-main.is-dark {
+	background-color: var(--paper-sunk);
+}
+
+.unit-main.is-dark .timer-bar {
+	background-color: var(--paper-raised);
+	border-color: var(--line);
+}
+
+.unit-main.is-dark .timer-bar__text {
+	color: var(--muted);
+}
+
+.unit-main.is-dark .timer-link {
+	color: var(--brand);
+}
+
+.unit-main.is-dark .unit-sheet {
+	background-color: var(--paper-raised);
+	border-color: var(--line);
+	box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
+
 .unit-sheet--turn-out {
 	transform: perspective(1200px) translateX(-16%) rotateY(-10deg) scale(0.97);
 	opacity: 0;
@@ -1179,6 +1745,30 @@ function handleBack() {
 
 .unit-sample {
 	text-align: center;
+}
+
+.next-prep-error {
+	width: 100%;
+	margin-top: 8px;
+	padding: 12px;
+	border-radius: 10px;
+	background-color: var(--danger-soft, #fff0ed);
+	border-left: 3px solid var(--danger, #b5473d);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	box-sizing: border-box;
+}
+
+.next-prep-error__text {
+	color: var(--danger, #b5473d);
+	line-height: 1.5;
+}
+
+.next-prep-error__actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 .unit-cta {

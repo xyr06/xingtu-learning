@@ -89,6 +89,11 @@ class MaterialPages {
                         } else {
                             BufferedImage page=text!=null?text.render(i):doc==null?image(file,ext):render(doc,i);
                             data.setAll(ocr.read(png(page)));
+                            if(text!=null) {
+                                var transcript=new StringBuilder();
+                                for(var region:data.path("regions")) transcript.append(region.path("text").asText());
+                                if(!text.matches(i,transcript.toString())) data.put("reviewRequired",true);
+                            }
                             data.put("width",page.getWidth()).put("height",page.getHeight());
                         }
                     } catch(MaterialException ex) {

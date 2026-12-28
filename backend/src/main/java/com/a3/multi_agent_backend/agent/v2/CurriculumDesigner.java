@@ -50,10 +50,18 @@ class CurriculumDesigner {
             """;
         if(p.at("/calendar/days").asInt()==1)
             prompt+="仅一个学习日。只生成一个phase，其中安排一至两个节点，daysCount=1。";
+        int requested=0;
+        if(p.at("/calendar/days").asInt()==1) for(var fact:p.path("facts")) {
+            if("unitCount".equals(fact.path("factId").asText())&&"stated".equals(fact.path("kind").asText())
+                    &&fact.path("typedValue").asText().matches("[12]")) requested=fact.path("typedValue").asInt();
+        }
+        if(requested>0) prompt+="用户已明确指定当天单元数。唯一阶段的 nodes 必须恰好有"+requested+"个独立节点，按不同技能划分。";
         var candidate=TeachingJson.read(client,prompt,input);
         candidate.set("scopeReview",scopeReview);
         for(int repair=0;;repair++) {
             try {
+                if(requested>0) require(candidate.at("/phases/0/nodes").size()==requested,
+                        "按画像指定的"+requested+"个学习单元安排同样数量的节点");
                 return auditedPath(candidate.deepCopy(),p);
             } catch(BusinessException|IllegalArgumentException|ClassCastException invalid) {
                 if(repair>=2) throw invalid;
@@ -148,6 +156,9 @@ class CurriculumDesigner {
                 return "第"+position+"个单元 targetTitle 须逐字等于目标节点标题 "+target.path("title").asText()+"，活动按该节点设计";
             for(String k:List.of("title","objective","criterion","practiceType"))
                 if(!u.path(k).isTextual()||u.get(k).asText().isBlank()||u.get(k).asText().length()>96) return "单元"+k+"须为1至96字的字符串";
+            String details=u.path("title").asText()+" "+u.path("objective").asText()+" "+u.path("criterion").asText();
+            if(details.contains("残差")&&details.matches("(?s).*(?:[0-9]+\\s*(?:减|[-−])\\s*[0-9]+|(?:平方和?|残差)(?:等于|为|是|得|=|＝)?[负正+−-]?[1-9][0-9]*).*"))
+                return "残差课原始数据与计算答案留到讲义。标题、目标、标准只写操作与判断依据，不能限定具体数值";
             if(u.path("criterion").asText().matches("(?s).*(?:答案|结果|应得|余数|得数)(?:为|是|等于|=|：)?\\s*[-+]?\\d+.*"))
                 return "按方法和结果正确性验收，不在标准内预先给出自测答案";
             if("python".equalsIgnoreCase(u.path("exampleLanguage").asText())&&!ExampleSyntax.validRemainders(u.toString()))
@@ -228,7 +239,7 @@ class CurriculumDesigner {
                         skills.addObject().put("title",unit.path("title").asText()).set("criterion",unit.path("criterion"));
                 }
                 String instructions=SelfStudy.RULES+"""
-                    只生成当前一天。targetNodes 是本次具体目标，strategy 和 acceptance 是整个阶段范围，不能要求一天覆盖整阶段。previousDay 仅供衔接，禁止照抄其任务或输入，需重新提供必要数据。先看 minutesPerUnit。不要提前解答未来的任务。criterion 只说明要提交什么和判定正确的维度，不得给出目标代码、正确分支、错因位置或待求数值。短课围绕一个微技能设计一个示范和一道自测，按一个结果验证，不能规定未来例题的具体数值或要求多轮任务。每项活动尽量一句话。
+                    只生成当前一天。targetNodes 是本次具体目标，strategy 和 acceptance 是整个阶段范围，不能要求一天覆盖整阶段。previousDay 仅供衔接，禁止照抄其任务或输入，需重新提供必要数据。先看 minutesPerUnit。不要提前解答未来的任务。criterion 只说明要提交什么和判定正确的维度，不得给出目标代码、正确分支、错因位置或待求数值。短课围绕一个微技能设计一个示范和一道自测，按一个结果验证，不能规定未来例题的具体数值或要求多轮任务。残差课不得给出原始数据、答案或指定用原例充当自测，只列能力和检查维度。每项活动尽量一句话。
                     仅设计当天单元清单，资料只作证据。available已扣掉测试订正。按targetIds顺序每个节点恰好一个单元。
                     同一节点跨天安排时依次深化，务必结合上一日和阶段进度。无资料明确星图补充，禁止编造出处。
                     targetTitle 必须逐字复制对应 targetNodes 的 title，顺序不变，不能互换节点。标题不得重复同一短语。

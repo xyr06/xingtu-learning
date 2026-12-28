@@ -46,6 +46,13 @@ final class TextPages {
 
     int count() {return (lines.size()+ROWS-1)/ROWS;}
 
+    boolean matches(int page,String transcription) {
+        int start=(page-1)*ROWS;
+        String literal=String.join("",lines.subList(start,Math.min(start+ROWS,lines.size())));
+        // Line wrapping is introduced by rendering. Never normalize away a sign, name or digit.
+        return literal.replaceAll("\\s+","").equals(transcription.replaceAll("\\s+",""));
+    }
+
     BufferedImage render(int page) throws IOException {
         if(page<1||page>count()) throw new IOException();
         var image=new BufferedImage(WIDTH,HEIGHT,BufferedImage.TYPE_INT_RGB);

@@ -26,7 +26,7 @@ class LessonSelection {
         var day=StudyEvents.day(p,required(unit,"dayId"));
         if(ref.hasNonNull("dayId")&&!ref.get("dayId").equals(day.get("dayId"))) throw new BusinessException(404,"日期不匹配");
         long rev=p.path("planRev").asLong();
-        if(ref.has("unitRev")&&ref.path("unitRev").asLong(-1)!=rev) throw stale(p);
+        if(ref.has("unitRev")&&ref.path("unitRev").asLong(-1)!=rev) throw conflict("SELECTION_INVALID","讲义版本已变化，请重新选取段落");
         var snapshots=store.db.queryForList("select blocks_json from lesson_snapshot where unit_id=? and rev=?",String.class,uid,rev);
         if(snapshots.isEmpty()) throw new BusinessException(404,"讲解尚未就绪");
         String bid=required(ref,"blockId");
@@ -37,7 +37,7 @@ class LessonSelection {
             selection.set("unit",unit);
             if(ref.hasNonNull("quote")) {
                 String quote=requiredText(ref,"quote",4000);
-                if(!block.at("/body/text").asText().contains(quote)) throw new BusinessException(409,"选中文字与当前段落不符");
+                if(!block.at("/body/text").asText().contains(quote)) throw conflict("SELECTION_INVALID","选中文字与当前段落不符");
                 selection.put("quote",quote);
             }
             if(ref.hasNonNull("selectedCell")) {
@@ -47,13 +47,22 @@ class LessonSelection {
             }
             return selection;
         }
-        throw new BusinessException(404,"选区不可用");
+        throw new BusinessException(404,"选区不可用",Map.of("reason","SELECTION_INVALID","recovery","STOP"));
+    }
+
+    ObjectNode references(ObjectNode p,JsonNode selection) {
+        return evidence.forLesson(p,selection.path("unit"));
+    }
+
+    void verifyReferences(ObjectNode p,JsonNode selection,JsonNode receipt) {
+        if(receipt.has("referenceDigest")&&!hash(references(p,selection)).equals(receipt.path("referenceDigest").asText()))
+            throw conflict("SELECTION_INVALID","关联资料已变更，请重新选取段落");
     }
 
     void redact(String owner,ObjectNode p,ObjectNode turn) {
         if(!turn.hasNonNull("contextRef")) return;
         try {
-            resolve(owner,p,turn.get("contextRef"));
+            verifyReferences(p,resolve(owner,p,turn.get("contextRef")),turn);
         } catch(BusinessException revoked) {
             turn.remove("contextRef");
             turn.put("sourceUnavailable",true).put("assistant","原选区已不可用，相关答复已隐藏。");

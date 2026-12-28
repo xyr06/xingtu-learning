@@ -35,9 +35,25 @@
 			</view>
 		</view>
 
-		<view v-if="filterProjectId" class="project-filter-bar">
-			<text class="project-filter-text">当前按项目筛选：{{ filterProjectTitle || filterProjectId }}</text>
-			<text class="project-filter-clear" @click="clearProjectFilter">查看全部</text>
+		<view v-if="filterProjectId || currentMistakes.length" class="project-filter-bar">
+			<text class="project-filter-text">
+				{{ filterProjectId ? `当前按项目筛选：${filterProjectTitle || filterProjectId}` : `共 ${currentMistakes.length} 道错题` }}
+			</text>
+			<view class="project-filter-actions">
+				<text v-if="currentMistakes.length" class="project-filter-clear" @click="exportMistakes('markdown')">{{ exportingMistakes === 'markdown' ? '导出中…' : '导出 MD' }}</text>
+				<text v-if="currentMistakes.length && !isMockMode" class="project-filter-clear" @click="exportMistakes('pdf')">{{ exportingMistakes === 'pdf' ? '导出中…' : '导出 PDF' }}</text>
+				<text v-if="filterProjectId" class="project-filter-clear" @click="clearProjectFilter">查看全部</text>
+			</view>
+		</view>
+
+		<view v-if="exportNotice" class="export-notice-banner" :class="{ 'is-error': exportNotice.level === 'error' }">
+			<text class="export-notice-title">{{ exportNotice.title }}</text>
+			<text class="export-notice-desc">{{ exportNotice.message }}</text>
+			<view class="export-notice-actions">
+				<text v-if="exportNotice.offerMarkdown" class="export-notice-btn primary" @click="exportMistakes('markdown')">导出完整 Markdown</text>
+				<text v-if="exportNotice.offerRetryPdf" class="export-notice-btn" @click="exportMistakes('pdf')">重试导出 PDF</text>
+				<text class="export-notice-btn ghost" @click="exportNotice = null">知道了</text>
+			</view>
 		</view>
 
 		<view v-if="!isHistoryMode" class="history-link" @click="goToHistory">
@@ -127,15 +143,28 @@
 	} from 'vue';
 	import {
 		onLoad,
-		onShow
+		onShow,
+		onUnload
 	} from '@dcloudio/uni-app';
 	import {
 		createMistakeRecordApi,
+		createStudyNoteApi,
+		deleteStudyNoteApi,
 		getMistakeRecordsApi,
 		reviewMistakeRecordApi,
 		uploadLearningImageApi
 	} from '@/api/learning-record.js';
+	import { exportMistakesFile, exportNoteFile } from '@/api/v2/index.js';
+	import request, { BASE_URL } from '@/api/request.js';
 	import { isDevMockMode } from '@/utils/dataSource.js';
+	import { onAccountScopeReset } from '@/utils/accountScope.js';
+	import {
+		MISTAKE_NOTE_CREATE_LIMIT,
+		MISTAKE_NOTE_PATCH_LIMIT,
+		buildMistakesMarkdownDocument,
+		planLegacyNotePdfFallback,
+		sanitizeExportFileName
+	} from '@/utils/mistakeExport.js';
 
 	const date = ref('');
 	const displayDate = ref('全部历史');
@@ -227,6 +256,306 @@
 		filterProjectId.value = '';
 		filterProjectTitle.value = '';
 		loadMistakes({ force: true });
+	};
+
+	const exportingMistakes = ref('');
+	const exportNotice = ref(null);
+	let exportEpoch = 0;
+
+	const currentAccountKey = () => {
+		try {
+			return `${uni.getStorageSync('userId') || ''}:${uni.getStorageSync('token') || ''}`;
+		} catch (_) {
+			return '';
+		}
+	};
+
+	const resetPageAccountState = () => {
+		exportEpoch += 1;
+		allMistakes.value = [];
+		exportNotice.value = null;
+		exportingMistakes.value = '';
+		mistakesRequest = null;
+		lastLoadAt = 0;
+	};
+	const unsubscribeAccountReset = onAccountScopeReset(resetPageAccountState);
+	onUnload(() => {
+		exportEpoch += 1;
+		if (typeof unsubscribeAccountReset === 'function') unsubscribeAccountReset();
+	});
+
+	const cleanupTempNote = async (noteId, capturedToken) => {
+		if (!noteId) return true;
+		const tryDelete = async () => {
+			if (!capturedToken || capturedToken === (uni.getStorageSync('token') || '')) {
+				await deleteStudyNoteApi(noteId);
+				return true;
+			}
+			// 若导出中途已切号，仍使用创建时的原 token 清理临时笔记，确保原账号无残留
+			await new Promise((resolve, reject) => {
+				uni.request({
+					url: `${BASE_URL}/learning-records/notes/${encodeURIComponent(noteId)}`,
+					method: 'DELETE',
+					header: { Token: capturedToken },
+					timeout: 10000,
+					success: (res) => {
+						const st = Number(res?.statusCode || 0);
+						if ((st >= 200 && st < 300) || st === 404) resolve(true);
+						else reject(new Error(`HTTP ${st}`));
+					},
+					fail: reject
+				});
+			});
+			return true;
+		};
+		try {
+			return await tryDelete();
+		} catch (_) {
+			try {
+				return await tryDelete();
+			} catch (__) {
+				return false;
+			}
+		}
+	};
+
+	const deliverMarkdownText = async (markdownText, safeTitle, totalCount) => {
+		if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof Blob !== 'undefined') {
+			const blob = new Blob([markdownText], { type: 'text/markdown; charset=utf-8' });
+			const blobUrl = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = blobUrl;
+			a.download = `${safeTitle}.md`;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+			uni.showToast({ title: `已导出完整 Markdown（共 ${totalCount} 题）`, icon: 'none' });
+			return;
+		}
+		let savedToDoc = false;
+		// #ifdef APP-PLUS
+		if (typeof plus !== 'undefined' && plus.io) {
+			try {
+				savedToDoc = await new Promise((resolve) => {
+					plus.io.resolveLocalFileSystemURL('_doc/', (docDir) => {
+						docDir.getDirectory('exports', { create: true }, (exportDir) => {
+							const fileName = `${safeTitle}.md`;
+							exportDir.getFile(fileName, { create: true }, (fileEntry) => {
+								fileEntry.createWriter((writer) => {
+									writer.onwriteend = () => resolve(true);
+									writer.onerror = () => resolve(false);
+									writer.truncate(0);
+									writer.write(markdownText);
+								}, () => resolve(false));
+							}, () => resolve(false));
+						}, () => resolve(false));
+					}, () => resolve(false));
+				});
+			} catch (_) {
+				savedToDoc = false;
+			}
+		}
+		// #endif
+		uni.setClipboardData({
+			data: markdownText,
+			success: () => uni.showToast({
+				title: savedToDoc ? `已导出 ${safeTitle}.md（共 ${totalCount} 题）并复制` : `已复制完整 Markdown（共 ${totalCount} 题）`,
+				icon: 'none',
+				duration: 2400
+			})
+		});
+	};
+
+	const promptFallbackToMarkdown = ({ title, message, markdownText, safeTitle, totalCount, offerRetryPdf = false }) => {
+		exportNotice.value = {
+			level: 'error',
+			title,
+			message,
+			offerMarkdown: true,
+			offerRetryPdf
+		};
+		uni.showModal({
+			title,
+			content: message,
+			confirmText: '导出完整MD',
+			cancelText: '取消',
+			success: (res) => {
+				if (res.confirm) {
+					exportNotice.value = null;
+					void deliverMarkdownText(markdownText, safeTitle, totalCount);
+				}
+			}
+		});
+	};
+
+	const buildMistakesMarkdown = () => {
+		return buildMistakesMarkdownDocument({
+			mistakes: currentMistakes.value,
+			filterProjectId: filterProjectId.value,
+			filterProjectTitle: filterProjectTitle.value,
+			date: date.value,
+			exportedAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
+		});
+	};
+
+	const exportMistakes = async (format = 'markdown') => {
+		if (exportingMistakes.value) return;
+		if (!currentMistakes.value.length) {
+			uni.showToast({ title: '暂无可导出的错题', icon: 'none' });
+			return;
+		}
+		const fmt = format === 'pdf' ? 'pdf' : 'markdown';
+		const exportTitle = filterProjectTitle.value ? `${filterProjectTitle.value}-错题整理` : '星图错题整理';
+		const safeTitle = sanitizeExportFileName(exportTitle, 'mistake-book');
+		const doc = buildMistakesMarkdown();
+		const markdownText = doc.markdown;
+		const totalCount = doc.totalCount;
+		const recordIds = currentMistakes.value.map(item => String(item?.id || '').trim()).filter(Boolean);
+		const reqEpoch = ++exportEpoch;
+		const reqAccount = currentAccountKey();
+		const reqToken = uni.getStorageSync('token') || '';
+		const isAborted = () => reqEpoch !== exportEpoch || reqAccount !== currentAccountKey();
+
+		exportNotice.value = null;
+		exportingMistakes.value = fmt;
+		try {
+			if (fmt === 'markdown') {
+				await deliverMarkdownText(markdownText, safeTitle, totalCount);
+				return;
+			}
+
+			// 1. 优先走后端专用错题导出契约（POST /v2/mistakes/exports），不创建任何用户可见临时笔记
+			try {
+				const dedicatedRes = await exportMistakesFile({
+					format: 'pdf',
+					date: date.value || '',
+					projectId: filterProjectId.value || '',
+					recordIds,
+					title: exportTitle,
+					expectedCount: totalCount
+				});
+				if (isAborted()) return;
+				if (dedicatedRes?.ok) {
+					uni.showToast({ title: `已导出完整 PDF（共 ${totalCount} 题）`, icon: 'none' });
+					return;
+				}
+			} catch (dedicatedErr) {
+				if (isAborted()) return;
+				if (dedicatedErr?.overLimit || dedicatedErr?.truncated) {
+					promptFallbackToMarkdown({
+						title: 'PDF 导出超出限制',
+						message: dedicatedErr?.message || `当前共 ${totalCount} 道错题（${doc.charLength} 字符），超出单次 PDF 导出上限。为避免内容截断未生成残缺 PDF，可改为导出完整 Markdown。`,
+						markdownText,
+						safeTitle,
+						totalCount,
+						offerRetryPdf: false
+					});
+					return;
+				}
+				if (!dedicatedErr?.endpointUnavailable) {
+					exportNotice.value = {
+						level: 'error',
+						title: '错题 PDF 导出失败',
+						message: dedicatedErr?.message || '导出中断或网络异常，未生成残缺文件，可重试或改为导出完整 Markdown。',
+						offerMarkdown: true,
+						offerRetryPdf: true
+					};
+					uni.showToast({ title: dedicatedErr?.message || '错题 PDF 导出失败，请重试', icon: 'none' });
+					return;
+				}
+			}
+
+			// 2. 专用接口尚未就绪（404/405/501）：严格按字符上限判定，禁止任何静默 slice 截断
+			const fallbackPlan = planLegacyNotePdfFallback(doc.charLength);
+			if (!fallbackPlan.allowed) {
+				promptFallbackToMarkdown({
+					title: '暂无法直接导出完整 PDF',
+					message: `当前共 ${totalCount} 道错题（共 ${doc.charLength} 字符），已超过临时 PDF 导出上限（${MISTAKE_NOTE_PATCH_LIMIT} 字符），且专用错题导出接口尚未就绪。为防止内容被截断，本次未新建临时笔记也未生成残缺 PDF，请改为导出完整 Markdown（包含全部 ${totalCount} 题）。`,
+					markdownText,
+					safeTitle,
+					totalCount,
+					offerRetryPdf: false
+				});
+				return;
+			}
+
+			const todayIso = new Date().toISOString().slice(0, 10);
+			const initialContent = fallbackPlan.needsPatch
+				? markdownText.slice(0, MISTAKE_NOTE_CREATE_LIMIT)
+				: markdownText;
+			const created = await createStudyNoteApi({
+				recordDate: date.value || todayIso,
+				title: exportTitle.slice(0, 96),
+				content: initialContent,
+				images: []
+			});
+			const tempNoteId = created?.data?.id || created?.data?.noteId || '';
+			if (!tempNoteId) {
+				throw new Error('临时错题导出任务创建失败，未生成 PDF。');
+			}
+
+			let cleanupOk = true;
+			try {
+				if (isAborted()) return;
+				if (fallbackPlan.needsPatch) {
+					const patchRes = await request({
+						url: `/v2/notes/${encodeURIComponent(tempNoteId)}`,
+						method: 'PATCH',
+						header: { 'X-Xingtu-Version': '2' },
+						data: {
+							title: exportTitle.slice(0, 96),
+							content: markdownText
+						},
+						timeout: 30000,
+						hideToast: true
+					});
+					if (isAborted()) return;
+					if (!patchRes || Number(patchRes?.code) !== 200) {
+						const patchErr = new Error(patchRes?.message || '完整错题内容写入失败，已中止 PDF 导出以防内容截断。');
+						patchErr.patchFailed = true;
+						throw patchErr;
+					}
+				}
+				if (isAborted()) return;
+				const fileRes = await exportNoteFile(tempNoteId, 'pdf', safeTitle);
+				if (isAborted()) return;
+				if (!fileRes?.ok) {
+					throw new Error('PDF 文件校验未通过，未确认导出成功。');
+				}
+				uni.showToast({ title: `已导出完整 PDF（共 ${totalCount} 题）`, icon: 'none' });
+			} catch (fallbackErr) {
+				if (isAborted()) return;
+				const errMsg = fallbackErr?.message || 'PDF 导出失败，已中止导出以避免生成残缺文件。';
+				promptFallbackToMarkdown({
+					title: fallbackErr?.patchFailed ? '完整内容写入失败' : '错题 PDF 导出失败',
+					message: `${errMsg} 已清理临时记录，可重试或改为导出完整 Markdown（共 ${totalCount} 题）。`,
+					markdownText,
+					safeTitle,
+					totalCount,
+					offerRetryPdf: true
+				});
+			} finally {
+				cleanupOk = await cleanupTempNote(tempNoteId, reqToken);
+				if (!cleanupOk && !isAborted()) {
+					uni.showToast({ title: '临时导出记录自动清理失败，请在学习笔记中检查删除', icon: 'none', duration: 2800 });
+				}
+			}
+		} catch (err) {
+			if (isAborted()) return;
+			exportNotice.value = {
+				level: 'error',
+				title: '错题导出失败',
+				message: err?.message || '导出失败，请重试或改用完整 Markdown 导出。',
+				offerMarkdown: fmt === 'pdf',
+				offerRetryPdf: fmt === 'pdf'
+			};
+			uni.showToast({ title: err?.message || '错题导出失败，请重试', icon: 'none' });
+		} finally {
+			if (reqEpoch === exportEpoch) {
+				exportingMistakes.value = '';
+			}
+		}
 	};
 
 	onShow(() => {
@@ -1139,13 +1468,77 @@
 	color: #5b4338;
 }
 
+.project-filter-actions {
+	display: flex;
+	align-items: center;
+	gap: 18rpx;
+	flex-shrink: 0;
+}
+
 .project-filter-clear {
 	font-size: 24rpx;
 	font-weight: 600;
 	color: #d26f4b;
 	flex-shrink: 0;
+	cursor: pointer;
+}
+
+.export-notice-banner {
+	margin-top: 16rpx;
+	padding: 20rpx 24rpx;
+	border-radius: 22rpx;
+	background: #fff7f2;
+	border: 1rpx solid rgba(210, 111, 75, .28);
+	display: flex;
+	flex-direction: column;
+	gap: 10rpx;
+}
+
+.export-notice-banner.is-error {
+	background: #fff3f0;
+	border-color: rgba(181, 71, 61, .32);
+}
+
+.export-notice-title {
+	font-size: 25rpx;
+	font-weight: 700;
+	color: #9f3d32;
+}
+
+.export-notice-desc {
+	font-size: 22rpx;
+	line-height: 1.55;
+	color: #5d4740;
+}
+
+.export-notice-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 14rpx;
+	margin-top: 4rpx;
+}
+
+.export-notice-btn {
+	padding: 10rpx 20rpx;
+	border-radius: 999rpx;
+	font-size: 22rpx;
+	font-weight: 600;
+	color: #9f3d32;
+	background: rgba(210, 111, 75, .12);
+	cursor: pointer;
+}
+
+.export-notice-btn.primary {
+	background: #d26f4b;
+	color: #ffffff;
+}
+
+.export-notice-btn.ghost {
+	background: transparent;
+	color: #7d6a62;
 }
 
 /* 电脑与平板：内容列居中 */
-.hero-card, .project-filter-bar, .mistake-list, .empty-card, .history-link, .create-entry, .summary-row { @include a3-desktop($a3-reading-max); }
+.hero-card, .project-filter-bar, .export-notice-banner, .mistake-list, .empty-card, .history-link, .create-entry, .summary-row { @include a3-desktop($a3-reading-max); }
 </style>

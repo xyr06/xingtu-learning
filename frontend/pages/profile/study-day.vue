@@ -168,15 +168,15 @@
 					</view>
 				</view>
 
-				<!-- 短列表（如仅 2 项）：主操作紧跟列表，不撑出大面积空白 -->
+				<!-- 短列表（如仅 2 项）：主操作紧跟列表，气泡置于流式布局避免遮挡单元行 -->
+				<view v-if="!showStickyBar && showAskBubble" class="ask-bubble ask-bubble--flow" @click="handleAskStar">
+					<view class="ask-bubble__pulse" />
+					<text class="ask-bubble__text">{{ currentAskTip }}</text>
+					<text class="ask-bubble__close" @click.stop="dismissAskBubble">×</text>
+					<view class="ask-bubble__arrow" />
+				</view>
 				<view v-if="!showStickyBar" class="inline-actions">
 					<view class="ask-btn-wrap">
-						<view v-if="showAskBubble" class="ask-bubble" @click="handleAskStar">
-							<view class="ask-bubble__pulse" />
-							<text class="ask-bubble__text">{{ currentAskTip }}</text>
-							<text class="ask-bubble__close" @click.stop="dismissAskBubble">×</text>
-							<view class="ask-bubble__arrow" />
-						</view>
 						<view class="ask-btn" role="button" aria-label="问星图" title="问星图" @click="handleAskStar">
 							<view class="ask-btn__ai-icon" />
 						</view>
@@ -191,16 +191,16 @@
 			</template>
 		</view>
 
-		<!-- 长列表：吸底操作栏，安全区与正文不重叠 -->
+		<!-- 长列表：吸底操作栏，气泡在流式顶部避免遮挡 -->
 		<view v-if="showStickyBar" class="sticky-bottom-bar">
+			<view v-if="showAskBubble" class="ask-bubble ask-bubble--flow" @click="handleAskStar">
+				<view class="ask-bubble__pulse" />
+				<text class="ask-bubble__text">{{ currentAskTip }}</text>
+				<text class="ask-bubble__close" @click.stop="dismissAskBubble">×</text>
+				<view class="ask-bubble__arrow" />
+			</view>
 			<view class="sticky-bottom-bar__inner">
 				<view class="ask-btn-wrap">
-					<view v-if="showAskBubble" class="ask-bubble" @click="handleAskStar">
-						<view class="ask-bubble__pulse" />
-						<text class="ask-bubble__text">{{ currentAskTip }}</text>
-						<text class="ask-bubble__close" @click.stop="dismissAskBubble">×</text>
-						<view class="ask-bubble__arrow" />
-					</view>
 					<view class="ask-btn" role="button" aria-label="问星图" title="问星图" @click="handleAskStar">
 						<view class="ask-btn__ai-icon" />
 					</view>
@@ -268,7 +268,7 @@
 import { computed, onUnmounted, ref } from 'vue';
 import { onLoad, onShow, onPullDownRefresh } from '@dcloudio/uni-app';
 import TimeBackground from '@/components/TimeBackground.vue';
-import { getDay } from '@/api/v2/index.js';
+import { getDay, getV2Practice } from '@/api/v2/index.js';
 import { V2_CAPABILITIES } from '@/api/v2/capabilities.js';
 import { isDevMockMode } from '@/utils/dataSource.js';
 import { formatDate, formatMinutes } from '@/utils/format.js';
@@ -426,7 +426,14 @@ const primaryCtaLabel = computed(() => {
 	if (!units.length) return '开始学习';
 	const doneCount = units.filter(u => u.status === 'COMPLETED').length;
 	if (doneCount === 0) return '开始学习';
-	if (doneCount >= units.length) return dayData.value.assessment?.status==='GRADED'?'查看今日报告':'进入综合测试';
+	if (doneCount >= units.length) {
+		const assess = dayData.value?.assessment || {};
+		if (assess.status === 'GRADED') return '查看今日报告';
+		if (String(assess.gradingStatus || '').toUpperCase() === 'REVIEW_PENDING') {
+			return assess.canRetry ? '原卷重新评分' : '查看待复核答卷';
+		}
+		return '进入综合测试';
+	}
 	return '继续学习';
 });
 
@@ -468,6 +475,19 @@ async function loadDay() {
 			dayData.value = data;
 			viewState.value = 'empty';
 			return;
+		}
+		if (!devMock && data?.assessment?.practiceId && data.assessment.status === 'IN_PROGRESS' && !data.assessment.gradingStatus) {
+			try {
+				const pDoc = await getV2Practice(data.assessment.practiceId, opts);
+				if (token.isValid() && pDoc) {
+					data.assessment = {
+						...data.assessment,
+						gradingStatus: pDoc.gradingStatus || '',
+						canRetry: Boolean(pDoc.canRetry),
+						status: pDoc.state === 'GRADED' ? 'GRADED' : data.assessment.status
+					};
+				}
+			} catch (_) {}
 		}
 		dayData.value = data;
 		viewState.value = 'ready';
@@ -1174,12 +1194,22 @@ function onMenuReport() {
 	animation: askPulse 2s ease-in-out infinite;
 }
 
+.ask-bubble--flow {
+	position: relative;
+	left: 0;
+	bottom: auto;
+	margin-bottom: 10px;
+	align-self: flex-start;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
 .ask-bubble__text {
 	font-size: 12px;
 	font-weight: 500;
 	line-height: 16px;
 	color: #1f2937;
-	white-space: nowrap;
+	white-space: normal;
 }
 
 .ask-bubble__close {
